@@ -1,133 +1,151 @@
-/* Direction A — "Form Desk" (Pranto's reversal pick, 20 Dec 2026).
-   White paper, navy ink, red stamp accent, yellow highlighter underline.
-   IBM Plex Sans + IBM Plex Mono; familiar to BD job-form users. */
+/* Direction E — "Gallery Studio" (Pranto's pick, 20 Dec 2026).
+   Light grey gallery wall, black ink, magenta accent.
+   Space Grotesk display + Inter body; editorial, premium, photo-studio. */
 *{box-sizing:border-box;margin:0}
-:root{--ink:#16233f;--red:#c1272d;--yellow:#f2c94c;--paper:#fdfdfa;--muted:#3d4c6e;--faint:#5a6a8a;--line:#d8dcea}
-body{font-family:"IBM Plex Sans","Hind Siliguri",system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+:root{--ink:#141414;--magenta:#e6007e;--wall:#f3f3f0;--muted:#444;--faint:#666;--line:#dcdcd6}
+body{font-family:Inter,"Hind Siliguri",system-ui,sans-serif;background:var(--wall);color:var(--ink)}
 a{color:inherit;text-decoration:none}
-.wrap{max-width:1180px;margin:auto;padding:0 24px}
-header{border-bottom:3px double var(--ink)}
-.head-in{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0}
-.logo{font-weight:700;font-size:22px;letter-spacing:-.5px;white-space:nowrap}
-.logo span{color:var(--red)}
-.file-no{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
-nav{display:flex;gap:22px;flex-wrap:wrap}
+.wrap{max-width:1240px;margin:auto;padding:0 28px}
+header{border-bottom:1.5px solid var(--ink)}
+.head-in{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 0}
+.logo{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-weight:700;font-size:24px;letter-spacing:-.5px;white-space:nowrap}
+.logo span{color:var(--magenta)}
+.file-no{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);white-space:nowrap;font-weight:600}
+nav{display:flex;gap:28px;flex-wrap:wrap}
 nav a{font-weight:500;font-size:14px;padding:2px 0;border-bottom:2px solid transparent}
-nav a:hover{border-bottom-color:var(--yellow)}
-.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:48px;align-items:start;padding:52px 0 44px;border-bottom:1px solid var(--line)}
+nav a:hover{border-bottom-color:var(--magenta)}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:56px;align-items:start;padding:48px 0 64px}
 .hero>*,.toolgrid>*{min-width:0}
-.badge{display:block;font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--red);margin-bottom:14px}
-h1{font-size:clamp(36px,4.6vw,58px);line-height:1.04;letter-spacing:-1.5px;font-weight:700}
-h1 .hl{border-bottom:4px solid var(--yellow)}
-h1 .teal{color:var(--ink)}
-.lede{margin-top:16px;font-size:17px;line-height:1.55;color:var(--muted);max-width:52ch}
-.spec{margin-top:26px;border-top:1px solid var(--ink)}
-.spec div{display:flex;justify-content:space-between;gap:16px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:14px}
-.spec b{font-family:"IBM Plex Mono",monospace;font-weight:600;white-space:nowrap}
-.ticks{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:22px;font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
-.ticks span:before{content:"✓ ";color:var(--red);font-weight:600}
-.drop{border:2px dashed var(--ink);background:#fff;padding:30px 26px;position:relative}
-.drop:before{content:"PHOTO / ছবি";position:absolute;top:-11px;left:18px;background:var(--paper);padding:0 8px;
-  font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.14em}
-.drop.file:before{content:"FILE / ফাইল"}
-.drop.drag{background:#fffbe9;border-color:var(--red)}
-.stamp{position:absolute;top:18px;right:16px;border:2px solid var(--red);color:var(--red);
-  font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;letter-spacing:.1em;padding:4px 8px;
-  transform:rotate(6deg);text-transform:uppercase;pointer-events:none}
-.drop h2{font-size:21px;letter-spacing:-.3px;margin-bottom:6px;padding-right:104px}
-.drop p{font-size:14px;color:var(--muted);line-height:1.5}
-.btn{margin-top:18px;background:var(--red);color:#fff;border:1px solid var(--red);
-  font:600 15px "IBM Plex Sans","Hind Siliguri",sans-serif;padding:13px 26px;cursor:pointer;min-width:0}
-.btn:hover:not(:disabled){background:var(--ink);border-color:var(--ink)}
+.badge{display:block;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--magenta);font-weight:600;margin-bottom:20px}
+h1{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-size:clamp(44px,5.6vw,76px);line-height:.98;letter-spacing:-2px;font-weight:700}
+h1 .hl{color:var(--magenta)}
+h1 .teal{color:var(--magenta)}
+.lede{margin:24px 0 30px;font-size:18px;line-height:1.55;color:var(--muted);max-width:540px}
+.frame{background:var(--ink);padding:14px;border-radius:4px}
+.frame .photo{aspect-ratio:4/5;background:linear-gradient(160deg,#ffd9ec 0%,#ff8fc7 45%,#e6007e 100%);position:relative;overflow:hidden}
+.frame .photo:after{content:"300 × 300";position:absolute;left:16px;bottom:14px;background:#fff;padding:5px 12px;
+  font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:14px}
+.frame .photo:before{content:"";position:absolute;width:62%;height:62%;border-radius:50%;background:rgba(255,255,255,.35);top:12%;left:19%}
+.frame .caption{display:flex;justify-content:space-between;color:#fff;font-size:12.5px;padding:12px 4px 2px;letter-spacing:.06em;text-transform:uppercase}
+.spec{margin-top:26px;border-top:2px solid var(--ink)}
+.spec div{display:flex;justify-content:space-between;gap:16px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.spec b{font-family:"Space Grotesk",sans-serif;font-weight:700;white-space:nowrap}
+.ticks{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:20px;font-size:13px;color:#555}
+.ticks span:before{content:"✓ ";color:var(--magenta);font-weight:700}
+.drop{background:#fff;border:1.5px solid var(--ink);border-radius:4px;padding:34px 28px;position:relative;box-shadow:8px 8px 0 var(--ink)}
+.drop.drag{background:#fff0f7;border-color:var(--magenta);box-shadow:8px 8px 0 var(--magenta)}
+.stamp{position:absolute;top:18px;right:16px;background:var(--magenta);color:#fff;border-radius:999px;
+  font-size:11px;font-weight:600;letter-spacing:.08em;padding:5px 11px;text-transform:uppercase;pointer-events:none}
+.drop h2{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-size:22px;letter-spacing:-.3px;margin-bottom:6px;padding-right:104px}
+.drop p{font-size:14px;color:var(--faint);line-height:1.5}
+.btn{margin-top:18px;background:var(--magenta);color:#fff;border:0;border-radius:999px;
+  font:600 16px Inter,"Hind Siliguri",sans-serif;padding:15px 30px;cursor:pointer;min-width:0}
+.btn:hover:not(:disabled){background:var(--ink)}
 .btn:disabled{opacity:.55;cursor:wait}
-.btn.ghost{background:#fff;color:var(--ink)}
-.btn.ghost:hover:not(:disabled){background:var(--yellow);color:var(--ink)}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
+.btn.ghost:hover:not(:disabled){background:var(--ink);color:#fff}
 .drop .btn{width:auto}
-.drop small{display:block;margin-top:12px;font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
-.chip{font-family:"IBM Plex Mono",monospace;font-size:13px;border:1px solid var(--ink);padding:7px 12px;background:#fff;cursor:pointer;color:var(--ink)}
-.chip:hover,.chip.on{background:var(--yellow)}
-.tools{padding:44px 0 56px}
-.tools-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:8px}
-.tools h2,.section h2{font-size:26px;font-weight:700;letter-spacing:-.6px}
-.tools h2 span,.section h2 span{color:var(--red)}
-.tools-head span{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--faint);text-transform:uppercase;letter-spacing:.12em}
+.drop small{display:block;margin-top:12px;font-size:12.5px;color:var(--faint)}
+.chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}
+.chip{border:1.5px solid var(--ink);background:#fff;padding:8px 16px;border-radius:999px;
+  font:600 13.5px Inter,"Hind Siliguri",sans-serif;cursor:pointer;color:var(--ink)}
+.chip:hover{background:#ffe3f1}
+.chip.on{background:var(--ink);color:#fff}
+.tools{border-top:2px solid var(--ink);padding:44px 0 56px}
+.tools-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:26px}
+.tools h2,.section h2{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-size:32px;font-weight:700;letter-spacing:-1px}
+.tools h2 span,.section h2 span{color:var(--magenta)}
+.tools-head>span{font-size:12px;color:var(--faint);text-transform:uppercase;letter-spacing:.14em;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.card{background:#fff;border:1.5px solid var(--ink);border-radius:4px;padding:22px;min-height:132px;display:block;transition:box-shadow .15s,transform .15s}
+.card:hover{box-shadow:6px 6px 0 var(--ink);transform:translate(-2px,-2px)}
+.card .tag{font-size:12px;color:var(--magenta);font-weight:700;letter-spacing:.14em}
+.card h3{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-size:18px;margin:10px 0 6px;letter-spacing:-.3px}
+.card p{font-size:13.5px;color:var(--faint);line-height:1.45}
 .index{border-top:2px solid var(--ink)}
 .irow{display:grid;grid-template-columns:52px 1fr 1.4fr 40px;gap:12px;align-items:baseline;
   padding:13px 6px;border-bottom:1px solid var(--line);font-size:15px}
-.irow:hover{background:#f6f7fc}
-.irow .no{font-family:"IBM Plex Mono",monospace;color:var(--faint)}
+.irow:hover{background:#fff}
+.irow .no{color:var(--magenta);font-weight:700;font-size:13px}
 .irow .name{font-weight:600}
 .irow .desc{color:var(--muted)}
-.irow .go{text-align:right;font-family:"IBM Plex Mono",monospace;color:var(--red)}
-footer{border-top:3px double var(--ink);padding:26px 0 40px;margin-top:20px}
-.foot{display:flex;justify-content:space-between;align-items:center;gap:16px 24px;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
-.foot .logo{font-size:18px;color:var(--ink)}
-.foot nav{gap:16px}
+.irow .go{text-align:right;color:var(--magenta);font-weight:700}
+footer{border-top:1.5px solid var(--ink);padding:26px 0 40px;margin-top:20px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:16px 24px;flex-wrap:wrap;font-size:13.5px;color:#555}
+.foot .logo{font-size:19px;color:var(--ink)}
+.foot nav{gap:18px}
 .foot nav a{font-size:13.5px}
 /* tool pages */
-.toolpage{padding:44px 0 10px}
-.toolgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:48px;align-items:start}
-.panel{background:#fff;border:1px solid var(--line);border-top:2px solid var(--ink);padding:26px;position:relative}
-.panel h2{font-size:21px;font-weight:700;letter-spacing:-.3px;margin-bottom:6px}
+.toolpage{padding:48px 0 10px}
+.toolgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:56px;align-items:start}
+.toolpage h1{font-size:clamp(40px,4.6vw,64px)}
+.panel{background:#fff;border:1.5px solid var(--ink);border-radius:4px;box-shadow:8px 8px 0 var(--ink);padding:28px;position:relative;min-width:0}
+.panel h2{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-size:22px;font-weight:700;letter-spacing:-.3px;margin-bottom:6px}
 .panel .sub{color:var(--muted);font-size:14.5px;line-height:1.55}
+.panel .drop{box-shadow:none}
 .controls{margin-top:18px;display:grid;gap:14px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
-.field{display:grid;gap:6px;font-size:12px;font-weight:600;font-family:"IBM Plex Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.field input[type=number],.field input[type=text],.field select{font:500 15px "IBM Plex Mono",monospace;border:1px solid var(--ink);
-  padding:9px 11px;background:#fff;color:var(--ink);width:118px;border-radius:0}
-.field input[type=text]{width:210px;font-family:"IBM Plex Sans","Hind Siliguri",sans-serif}
-.field select{font-family:"IBM Plex Sans","Hind Siliguri",sans-serif}
-.field input[type=range]{accent-color:var(--red);width:min(260px,100%)}
-.field input[type=color]{width:52px;height:40px;border:1px solid var(--ink);background:#fff;padding:2px;cursor:pointer;border-radius:0}
+.field{display:grid;gap:6px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.field input[type=number],.field input[type=text],.field select{font:500 15px Inter,"Hind Siliguri",sans-serif;border:1.5px solid var(--ink);
+  padding:9px 11px;background:#fff;color:var(--ink);width:118px;border-radius:4px}
+.field input[type=text]{width:210px}
+.field input[type=range]{accent-color:var(--magenta);width:min(260px,100%)}
+.field input[type=color]{width:52px;height:40px;border:1.5px solid var(--ink);background:#fff;padding:2px;cursor:pointer;border-radius:4px}
 .check{display:flex;gap:8px;align-items:center;font-weight:500;font-size:14.5px;cursor:pointer}
-.check input{width:18px;height:18px;accent-color:var(--ink)}
-.preview{margin-top:18px;border:1px dashed var(--faint);padding:14px;text-align:center;background:#fff}
+.check input{width:18px;height:18px;accent-color:var(--magenta)}
+.preview{margin-top:18px;border:1.5px solid var(--ink);border-radius:4px;padding:14px;text-align:center;background:#fff}
 .preview img{max-width:100%;max-height:380px}
-.preview .meta{margin-top:10px;font-family:"IBM Plex Mono",monospace;font-size:13.5px}
-.preview .meta .ok{color:var(--red);font-weight:600}
+.preview .meta{margin-top:10px;font-size:13.5px;color:var(--muted)}
+.preview .meta .ok{color:var(--magenta);font-weight:700}
 .preview .btn{width:100%}
-.err{margin-top:16px;background:#fdf0f0;border:1px solid var(--red);border-left:4px solid var(--red);padding:14px 16px;font-size:14.5px;line-height:1.5}
-.note{margin-top:14px;font-size:13px;color:var(--faint);font-family:"IBM Plex Mono",monospace;line-height:1.55}
-.filelist{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:0;border-top:1px solid var(--ink)}
+.err{margin-top:16px;background:#fff0f7;border:1.5px solid var(--magenta);border-left:5px solid var(--magenta);border-radius:4px;padding:14px 16px;font-size:14.5px;line-height:1.5}
+.note{margin-top:14px;font-size:13px;color:var(--faint);line-height:1.55}
+.filelist{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:0;border-top:2px solid var(--ink)}
 .filerow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;border-bottom:1px solid var(--line);padding:10px 4px}
-.filerow img{width:52px;height:52px;object-fit:cover;border:1px solid var(--ink);flex:none}
+.filerow img{width:52px;height:52px;object-fit:cover;border:1.5px solid var(--ink);border-radius:4px;flex:none}
 .filerow .grow{flex:1 1 130px;min-width:0}
 .filerow .name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.filerow .meta{font-size:12.5px;color:var(--muted);font-family:"IBM Plex Mono",monospace;overflow-wrap:anywhere}
+.filerow .meta{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .filerow .minibtn{flex:none}
-.panel{min-width:0}
 .row .btn{flex:1 1 auto}
-.done{background:#eef7ee;border:1px solid #2e7d32;border-left:4px solid #2e7d32;color:#1b4d1e;
+.done{background:#eef7ee;border:1.5px solid #2e7d32;border-left:5px solid #2e7d32;border-radius:4px;color:#1b4d1e;
   padding:11px 14px;font-weight:600;font-size:14.5px;margin-bottom:12px;text-align:left}
-.filerow .meta .ok{color:var(--red);font-weight:600}
-.minibtn{font:600 13px "IBM Plex Mono",monospace;border:1px solid var(--ink);background:var(--yellow);color:var(--ink);
-  padding:8px 13px;cursor:pointer;white-space:nowrap}
-.minibtn:hover{background:var(--ink);color:#fff}
-.minibtn.plain{background:#fff}
+.filerow .meta .ok{color:var(--magenta);font-weight:700}
+.minibtn{font:600 13px Inter,"Hind Siliguri",sans-serif;border:1.5px solid var(--ink);border-radius:999px;background:var(--ink);color:#fff;
+  padding:8px 15px;cursor:pointer;white-space:nowrap}
+.minibtn:hover{background:var(--magenta);border-color:var(--magenta)}
+.minibtn.plain{background:#fff;color:var(--ink)}
+.minibtn.plain:hover{background:var(--ink);color:#fff}
 .section{padding:44px 0 6px}
-.faq{max-width:820px;border-top:2px solid var(--ink)}
+.faq{max-width:820px;border-top:2px solid var(--ink);margin-top:22px}
 .faq details{border-bottom:1px solid var(--line);padding:15px 4px}
 .faq summary{font-weight:600;font-size:16px;cursor:pointer;letter-spacing:-.2px}
-.faq summary:hover{color:var(--red)}
+.faq summary:hover{color:var(--magenta)}
 .faq p{margin-top:10px;color:var(--muted);line-height:1.6;font-size:15px;max-width:68ch}
-.related{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
-.related a{font-family:"IBM Plex Mono",monospace;font-size:13px;border:1px solid var(--ink);background:#fff;padding:7px 12px}
-.related a:hover{background:var(--yellow)}
+.related{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}
+.related a{font-size:13.5px;font-weight:600;border:1.5px solid var(--ink);border-radius:999px;background:#fff;padding:8px 16px}
+.related a:hover{background:var(--ink);color:#fff}
 .howto{max-width:820px;color:var(--muted);line-height:1.65;font-size:15.5px;display:grid;gap:12px;margin-top:18px}
-@media(max-width:860px){
+.howto a{color:var(--magenta);font-weight:600}
+@media(max-width:900px){.grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:820px){
   header nav{display:none}
-  .hero,.toolgrid{grid-template-columns:minmax(0,1fr);gap:28px;padding:32px 0 36px}
-  h1{font-size:37px}
+  .head-in{padding:18px 0}
+  .hero,.toolgrid{grid-template-columns:minmax(0,1fr);gap:30px;padding:20px 0 40px}
+  h1{font-size:42px}
+  .lede{margin:16px 0 20px;font-size:16px}
   .spec{display:none}
-  .toolpage{padding:30px 0 6px}
-  .toolpage h1{font-size:33px}
+  .frame .photo{aspect-ratio:16/10}
+  .toolpage{padding:24px 0 6px}
+  .toolpage h1{font-size:36px}
   .toolpage .lede{font-size:15.5px;margin-top:12px}
   .toolpage .ticks{display:none}
-  .panel{padding:20px}
-  .drop{padding:24px 20px}
+  .panel{padding:22px 20px;box-shadow:6px 6px 0 var(--ink)}
+  .drop{padding:24px 20px;box-shadow:6px 6px 0 var(--ink)}
+  .grid{grid-template-columns:1fr 1fr}
   .irow{grid-template-columns:40px 1fr 32px}
   .irow .desc{display:none}
   .tools{padding:34px 0 44px}
+  .wrap{padding:0 20px}
 }
-@media(max-width:520px){.wrap{padding:0 18px}.file-no{display:none}.drop h2{padding-right:96px}}
+@media(max-width:520px){.file-no{display:none}.drop h2{padding-right:96px}.card{padding:18px;min-height:118px}}

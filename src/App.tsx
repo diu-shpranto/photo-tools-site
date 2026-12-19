@@ -36,28 +36,33 @@ function Home() {
   return (<>
     <section className="hero">
       <div>
-        <span className="badge">Photo resizer · Exact KB · Free</span>
+        <span className="badge">Exact size · Exact KB · Free</span>
         <h1>Resize your photo to the <span className="hl">exact size</span> the form asks for.</h1>
         <p className="lede">Job application wants 300×300 under 100KB? Signature 300×80? Pick the preset, drop the photo, download. ছবি আপনার ফোনেই থাকে — কোথাও upload হয় না।</p>
+        <HeroResizer />
+        <Ticks />
+      </div>
+      <div>
+        <div className="frame" aria-hidden="true">
+          <div className="photo"></div>
+          <div className="caption"><span>Job photo</span><span>Under 100 KB</span></div>
+        </div>
         <div className="spec">
           <div><span>Job photo (Teletalk / BPSC)</span><b>300×300 px · &lt;100 KB</b></div>
           <div><span>Signature</span><b>300×80 px · &lt;60 KB</b></div>
           <div><span>Passport photo</span><b>45×55 mm · print sheet</b></div>
           <div><span>Exact-KB compress</span><b>100 / 50 / 20 KB</b></div>
         </div>
-        <Ticks />
       </div>
-      <div><HeroResizer /></div>
     </section>
     <section className="tools">
-      <div className="tools-head"><h2>All tools <span>— সব free</span></h2><span>Index · A–Z</span></div>
-      <div className="index">
-        {CARDS.map(([, name, desc, href], i) => (
-          <a className="irow" key={href} href={href}>
-            <span className="no">{String(i + 1).padStart(2, '0')}</span>
-            <span className="name">{name}</span>
-            <span className="desc">{desc}</span>
-            <span className="go">→</span>
+      <div className="tools-head"><h2>Every tool, <span>one bench.</span></h2><span>সব free · No upload</span></div>
+      <div className="grid">
+        {CARDS.map(([tag, name, desc, href], i) => (
+          <a className="card" key={href} href={href}>
+            <span className="tag">{String(i + 1).padStart(2, '0')} · {tag}</span>
+            <h3>{name}</h3>
+            <p>{desc}</p>
           </a>
         ))}
       </div>

@@ -3,8 +3,9 @@ import { BRAND } from './config';
 import { loadImageFile, downloadBlob, drawStretch, drawCover, drawContain, fmtKB, type LoadedImage } from './core/image';
 
 export function Logo() {
-  const dot = BRAND.endsWith('.');
-  return <a className="logo" href="/">{dot ? BRAND.slice(0, -1) : BRAND}{dot && <span>.</span>}</a>;
+  // Gallery Studio wordmark: final X in magenta.
+  const x = BRAND.endsWith('X');
+  return <a className="logo" href="/">{x ? BRAND.slice(0, -1) : BRAND}{x && <span>X</span>}</a>;
 }
 
 const NAV = [
@@ -17,7 +18,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <header><div className="wrap head-in">
       <Logo />
       <nav>{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}</nav>
-      <span className="file-no">Form&nbsp;No.&nbsp;300×300</span>
+      <span className="file-no">Exact size · Exact KB</span>
     </div></header>
     <main className="wrap">{children}</main>
     <footer><div className="wrap foot">
