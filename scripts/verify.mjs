@@ -367,7 +367,7 @@ await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`); await page.wai
   const note = await page.locator('.cropstage .note[role=status]').textContent().catch(() => '');
   check('centre-face honest note (detect or fallback)',
     /Face found|No face found|cannot find faces/.test(note ?? ''), (note ?? '').trim().slice(0, 80));
-  await clickBtn('Reset'); await page.waitForTimeout(700);
+  await page.locator('.cropbtns button', { hasText: /^Reset$/ }).click(); await page.waitForTimeout(700);
   const s4 = await state();
   check('crop reset restores framing', Math.abs(s4.zoom - 1) < 0.02 && Math.abs(s4.rot) < 0.2, JSON.stringify(s4));
   const est = await page.locator('.cropmeta').textContent();
@@ -638,10 +638,10 @@ for (const path of ['/compress-pdf', '/merge-pdf', '/bn', '/bn/job-photo-resizer
 {
   const home = await (await fetch(base + '/')).text();
   check('home category sections + search + privacy/faq',
-    home.includes('Job forms') && home.includes('Compress and convert')
-    && home.includes('Fix a photo') && home.includes('Text and QR')
+    home.includes('Job Application') && home.includes('Resize &amp; Compress')
+    && home.includes('Convert') && home.includes('Edit Photo') && home.includes('More Tools')
     && home.includes('Search tools') && home.includes('stays on your phone')
-    && home.includes('Resize a photo to the exact size and KB')
+    && home.includes('Free Online Photo &amp; Image Tools')
     && home.includes('Common questions') && home.includes('Common sizes:'));
   check('footer tool categories', home.includes('foot-col') && home.includes('href="/batch-image-resizer"'));
   check('batch + 200/500KB pages in sitemap',
@@ -1280,7 +1280,7 @@ await page.screenshot({ path: join(root, 'screenshots/phase4-home-desktop.png') 
   check('no emoji in home/tool chrome', !emoji.test(home) && !emoji.test(job));
   check('realdev home: tool first, tiles, plain privacy',
     home.includes('Drop a photo here') && home.includes('ttile lead')
-    && home.includes('Most used')
+    && home.includes('Most used') && home.includes('Quick access')
     && home.includes('Your photo stays on your phone')
     && !home.includes('orbit') && !home.includes('badge'));
 }
@@ -1320,13 +1320,13 @@ await page.waitForTimeout(300);
   const t = await page.evaluate(() => {
     const tiles = [...document.querySelectorAll('.ttile')];
     const lead = [...document.querySelectorAll('.ttile.lead')];
-    const grid = document.querySelector('.tiles');
+    const grid = document.querySelector('.catblock:not(.quickblock) .tiles');
     return { n: tiles.length, lead: lead.length,
       cols: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0,
       leadNames: lead.map(e => e.querySelector('.name')?.textContent) };
   });
-  check('all-tools tiles desktop: 3 cols, 2 lead tiles', t.n > 25 && t.lead === 2 && t.cols === 3
-    && t.leadNames.join('|').includes('Photo + Signature') && t.leadNames.join('|').includes('Job Photo'),
+  check('all-tools tiles desktop: 3 cols, lead tile', t.n > 25 && t.lead === 1 && t.cols === 3
+    && t.leadNames.join('|').includes('Photo + Signature'),
     JSON.stringify(t));
 }
 await page.screenshot({ path: join(root, 'screenshots/tiles-live-desktop.png') });
@@ -1335,7 +1335,7 @@ await mobile.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
 await mobile.waitForTimeout(300);
 {
   const t = await mobile.evaluate(() => {
-    const grid = document.querySelector('.tiles');
+    const grid = document.querySelector('.catblock:not(.quickblock) .tiles');
     const first = document.querySelector('.ttile:not(.lead)');
     const second = first?.nextElementSibling;
     return { scrollW: document.documentElement.scrollWidth,
@@ -1359,6 +1359,142 @@ await mobile.waitForTimeout(300);
     t.scrollW <= 390 && t.tiles === 9 && t.lead === 2, JSON.stringify(t));
 }
 await mobile.screenshot({ path: join(root, 'screenshots/tiles-live-bn-mobile.png') });
+
+// --- UI cleanup: dedupe, language switcher, recent, filename, settings ---
+{
+  const home = await (await fetch(base + '/')).text();
+  check('cleanup: no separate Bangla tools section on homepage',
+    !home.includes('সব tool বাংলায়') && !home.includes('href="/bn/job-photo-resizer"')
+    && home.includes('lang-switch') && home.includes('>বাংলা</a>'));
+  check('cleanup: five categories only',
+    ['Job Application', 'Resize &amp; Compress', 'Convert', 'Edit Photo', 'More Tools']
+      .every(c => home.includes(c)));
+}
+await goto('/'); await page.evaluate(() => window.scrollTo(0, 0));
+{
+  const dup = await page.evaluate(() => {
+    const hrefs = [...document.querySelectorAll('#tools .ttile')].map(a => a.getAttribute('href'));
+    return { n: hrefs.length, unique: new Set(hrefs).size,
+      quick: document.querySelectorAll('.quickblock .ttile').length };
+  });
+  check('cleanup: each tool once on homepage (quick-access not repeated)',
+    dup.n === dup.unique && dup.quick === 4, JSON.stringify(dup));
+  const sw = await page.evaluate(() => {
+    const el = document.querySelector('.lang-switch');
+    return { text: el?.textContent?.replace(/\s+/g, ' ').trim(),
+      bnHref: el?.querySelector('a[lang="bn"]')?.getAttribute('href') };
+  });
+  check('cleanup: language switcher English | বাংলা -> /bn',
+    /English/.test(sw.text ?? '') && /বাংলা/.test(sw.text ?? '') && sw.bnHref === '/bn',
+    JSON.stringify(sw));
+}
+await goto('/bn/job-photo-resizer');
+{
+  const sw = await page.evaluate(() => {
+    const el = document.querySelector('.lang-switch');
+    return { enHref: el?.querySelector('a[lang="en"]')?.getAttribute('href'),
+      current: el?.querySelector('[aria-current]')?.textContent };
+  });
+  check('cleanup: bn page switcher links back to English twin',
+    sw.enHref === '/job-photo-resizer' && sw.current === 'বাংলা', JSON.stringify(sw));
+}
+// recently used: visit a tool, homepage row appears
+await goto('/signature-resizer'); await page.waitForTimeout(400);
+await goto('/'); await page.waitForTimeout(500);
+{
+  const recent = await page.evaluate(() => [...document.querySelectorAll('.recent-link')]
+    .map(a => a.getAttribute('href')));
+  check('cleanup: recently used row after tool visit',
+    recent.includes('/signature-resizer'), recent.join(','));
+}
+// custom filename + copy button on job result
+await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`);
+await clickBtn('Make 300×300'); await page.waitForTimeout(900);
+{
+  const copyBtn = await page.getByRole('button', { name: 'Copy image' }).count();
+  await page.locator('input[aria-label="File name"]').fill('my-job-photo.jpg');
+  const { name, bytes } = await downloadAfter(() =>
+    page.getByRole('button', { name: /Download my-job-photo\.jpg/ }).click());
+  check('cleanup: custom filename used in download + copy button present',
+    name === 'my-job-photo.jpg' && isJpg(bytes) && copyBtn === 1, `${name} copyBtn=${copyBtn}`);
+}
+// settings persist + reset (hero resizer width)
+await goto('/'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
+{
+  const width = page.locator('label.field', { hasText: 'Width (px)' }).locator('input').first();
+  await width.fill('450'); await page.waitForTimeout(400);
+  await goto('/'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
+  const kept = await page.locator('label.field', { hasText: 'Width (px)' }).locator('input').first().inputValue();
+  await clickBtn('Reset settings'); await page.waitForTimeout(300);
+  const reset = await page.locator('label.field', { hasText: 'Width (px)' }).locator('input').first().inputValue();
+  check('cleanup: hero settings remembered + reset works',
+    kept === '450' && reset === '300', `kept=${kept} reset=${reset}`);
+}
+// merged text/watermark tool: both URLs, mode toggle works
+await goto('/add-text-to-photo');
+{
+  const modes = await page.locator('button.chip', { hasText: 'Watermark' }).count();
+  await clickBtn('Watermark'); await page.waitForTimeout(300);
+  const pressed = await page.locator('button.chip[aria-pressed="true"]', { hasText: 'Watermark' }).count();
+  check('cleanup: add-text and watermark merged with mode toggle',
+    modes === 1 && pressed === 1, `modes=${modes} pressed=${pressed}`);
+}
+await goto('/'); await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/cleanup-home-desktop.png') });
+await page.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
+await page.waitForTimeout(400);
+await page.screenshot({ path: join(root, 'screenshots/cleanup-tools-desktop.png') });
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => window.scrollTo(0, 0));
+{
+  const m = await mobile.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    dropBottom: document.querySelector('.drop')?.getBoundingClientRect().bottom ?? 9999,
+    switcher: !!document.querySelector('.lang-switch'),
+  }));
+  check('cleanup mobile home: no overflow, upload above fold, switcher visible',
+    m.scrollW <= 390 && m.dropBottom <= 844 && m.switcher, JSON.stringify(m));
+}
+await mobile.screenshot({ path: join(root, 'screenshots/cleanup-home-mobile.png') });
+await mobile.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
+await mobile.waitForTimeout(400);
+await mobile.screenshot({ path: join(root, 'screenshots/cleanup-tools-mobile.png') });
+
+
+// premium structure + full-screen mobile menu
+{
+  const home = await (await fetch(base + '/')).text();
+  check('premium home structure: nav, quick/popular, job, how, privacy, faq',
+    home.includes('All Tools') && home.includes('Job Application')
+    && home.includes('Image Tools') && home.includes('PDF Tools')
+    && home.includes('Quick access') && home.includes('jobpanel')
+    && home.includes('How it works') && home.includes('Your photo stays on your phone')
+    && home.includes('Common questions'));
+}
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+await mobile.getByRole('button', { name: 'Open menu' }).click();
+await mobile.waitForTimeout(400);
+{
+  const m = await mobile.evaluate(() => {
+    const menu = document.querySelector('.mobile-menu');
+    const r = menu?.getBoundingClientRect();
+    return { open: !!menu, w: r?.width ?? 0, h: r?.height ?? 0,
+      big: document.querySelectorAll('.mm-big a').length,
+      scrollW: document.documentElement.scrollWidth,
+      expanded: document.querySelector('.menu-btn')?.getAttribute('aria-expanded') };
+  });
+  check('full-screen mobile menu opens (style 1)',
+    m.open && m.w >= 390 && m.h > 600 && m.big === 4 && m.scrollW <= 390 && m.expanded === 'true',
+    JSON.stringify(m));
+}
+await mobile.screenshot({ path: join(root, 'screenshots/cleanup-menu-mobile.png') });
+await mobile.keyboard.press('Escape');
+await mobile.waitForTimeout(300);
+{
+  const closed = await mobile.evaluate(() => !document.querySelector('.mobile-menu'));
+  check('full-screen menu closes with Esc', closed);
+}
+
 console.log('screenshots written');
 
 await browser.close();

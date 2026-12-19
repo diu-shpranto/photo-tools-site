@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, CropStage, useCropState, kbNote, plural, sizeChange, useAutoScroll, useResultUrls, type Result } from '../components';
+import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, CropStage, useCropState, kbNote, plural, sizeChange, useAutoScroll, useResultUrls, useSavedSettings, type Result } from '../components';
 import { makeCanvas, canvasToBlob, encodeUnderKB, drawStretch, renderCropCanvas, baseName, fmtKB, downloadBlob, type CropState } from '../core/image';
 import { FORM_PRESETS, FormPresetPicker, type FormPreset } from './jobform';
 import { makeZip } from '../core/zip';
@@ -18,25 +18,34 @@ async function renderResized(photo: Parameters<typeof renderCropCanvas>[0], w: n
 /** Hero photo resizer: presets + custom px + fit/fill/stretch + exact-KB ceiling. */
 export function HeroResizer({ bn }: { bn?: boolean }) {
   const { photo, previewUrl, error, busy, load } = usePhoto();
-  const [w, setW] = useState(300); const [h, setH] = useState(300);
-  const [kb, setKb] = useState(100); const [useKb, setUseKb] = useState(true);
-  const [mode, setMode] = useState<FitMode>('fill');
-  const [lockRatio, setLockRatio] = useState(false);
+  const { settings, setSettings, resetSettings } = useSavedSettings('hero-resizer', {
+    w: 300, h: 300, kb: 100, useKb: true, mode: 'fill' as FitMode,
+    lockRatio: false, activePreset: '300×300 job photo',
+  });
+  const { w, h, kb, useKb, mode, lockRatio, activePreset } = settings;
+  const patch = (part: Partial<typeof settings>) => setSettings(prev => ({ ...prev, ...part }));
+  const setKb = (v: number) => patch({ kb: v });
+  const setUseKb = (v: boolean) => patch({ useKb: v });
+  const setMode = (v: FitMode) => patch({ mode: v });
+  const setLockRatio = (v: boolean) => patch({ lockRatio: v });
   const { crop, setCrop, resetCrop } = useCropState(photo, Math.max(1, w), Math.max(1, h), 0.5, mode === 'fit');
-  const [activePreset, setActivePreset] = useState('300×300 job photo');
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
   const panelRef = useAutoScroll<HTMLDivElement>(photo);
 
   const preset = (label: string, pw: number, ph: number, pkb: number | null) => {
-    setActivePreset(label);
-    setW(pw); setH(ph);
-    if (pkb) { setKb(pkb); setUseKb(true); } else setUseKb(false);
+    patch(pkb
+      ? { activePreset: label, w: pw, h: ph, kb: pkb, useKb: true }
+      : { activePreset: label, w: pw, h: ph, useKb: false });
   };
   // Aspect lock keeps the photo's own proportions while typing px.
   const ratio = photo ? photo.width / photo.height : w / Math.max(1, h);
-  const setWidth = (v: number) => { setW(v); setActivePreset(''); if (lockRatio && v > 0) setH(Math.max(1, Math.round(v / ratio))); };
-  const setHeight = (v: number) => { setH(v); setActivePreset(''); if (lockRatio && v > 0) setW(Math.max(1, Math.round(v * ratio))); };
+  const setWidth = (v: number) => patch(lockRatio && v > 0
+    ? { w: v, activePreset: '', h: Math.max(1, Math.round(v / ratio)) }
+    : { w: v, activePreset: '' });
+  const setHeight = (v: number) => patch(lockRatio && v > 0
+    ? { h: v, activePreset: '', w: Math.max(1, Math.round(v * ratio)) }
+    : { h: v, activePreset: '' });
 
   const run = async () => {
     if (!photo) return;
@@ -101,7 +110,11 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
           <label className="check"><input type="checkbox" checked={lockRatio} onChange={e => setLockRatio(e.target.checked)} />
             Lock aspect ratio (keep shape same)</label>
           <label className="check"><input type="checkbox" checked={useKb} onChange={e => setUseKb(e.target.checked)} /> Keep file under KB limit</label>
-          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Resize photo'}</button>
+          <div className="row">
+            <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Resize photo'}</button>
+            <button className="minibtn plain" type="button" onClick={resetSettings}>Reset settings</button>
+          </div>
+          <p className="note">Your size settings are remembered on this device only.</p>
         </div>
         {result && <ResultPreview result={result} />}
       </div>
@@ -163,7 +176,10 @@ export function ExactKb({ targetKB, bn }: { targetKB: number; bn?: boolean }) {
 
 /** Fixed-spec form photo: exact px, right KB ceiling, JPG. */
 export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb?: number; cleanWhite?: boolean; noun: string; bn?: boolean }) {
-  const [preset, setPreset] = useState<FormPreset>(FORM_PRESETS[0]);
+  const { settings: savedPreset, setSettings: savePreset, resetSettings: resetPreset } =
+    useSavedSettings(`form-preset-${noun}`, { presetId: FORM_PRESETS[0].id });
+  const preset = FORM_PRESETS.find(p => p.id === savedPreset.presetId) ?? FORM_PRESETS[0];
+  const setPreset = (p: FormPreset) => savePreset({ presetId: p.id });
   const spec = cleanWhite ? preset.signature : preset.photo;
   const { w, h, kb } = spec;
   const { photo, previewUrl, error, busy, load } = usePhoto();
@@ -194,6 +210,8 @@ export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb
           buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
       </div>
       <FormPresetPicker preset={preset} setPreset={p => { setPreset(p); setResult(null); }} />
+      <p className="note">Form choice is remembered on this device. <button className="minibtn plain" type="button"
+        onClick={() => { resetPreset(); setResult(null); }}>Reset settings</button></p>
       {!cleanWhite && (
         <p className="note">{bn
           ? 'ছবি চারকোনা করে crop হবে — মুখ মাঝখানের দিকে রাখুন। ছবি দেওয়ার পর frame-এর ভিতরে টেনে ঠিক জায়গায় বসান, যাতে মুখ কেটে না যায়।'
@@ -217,7 +235,10 @@ export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb
 /** Batch image compressor with a quality slider. */
 export function Compressor() {
   const { items, busy, add, remove, clear } = usePhotos();
-  const [quality, setQuality] = useState(75);
+  const { settings: savedQ, setSettings: saveQ, resetSettings: resetQ } =
+    useSavedSettings('compressor', { quality: 75 });
+  const quality = savedQ.quality;
+  const setQuality = (v: number) => saveQ({ quality: v });
   const [results, setResults] = useState<Map<number, Result>>(new Map());
   useResultUrls(results.values());
   const [working, setWorking] = useState(false);
@@ -252,6 +273,7 @@ export function Compressor() {
           <div className="row">
             <button className="btn" style={{ flex: 1 }} disabled={working} onClick={run}>{working ? 'Compressing…' : `Compress ${plural(items.filter(i => i.photo).length, 'photo')}`}</button>
             <button className="minibtn plain" onClick={() => { clear(); setResults(new Map()); }}>Clear</button>
+            <button className="minibtn plain" type="button" onClick={resetQ}>Reset settings</button>
           </div>
           {results.size > 0 && (
             <div className="row">

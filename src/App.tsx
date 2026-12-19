@@ -1,6 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BRAND } from './config';
-import { Layout, ToolPage, Faq } from './components';
+import { Layout, ToolPage, Faq, readRecentTools, type RecentTool } from './components';
 import { HeroResizer, ExactKb, FixedSpec, Compressor } from './tools/resize';
 import { FormatConvert, ImageToPdf, PdfToJpg } from './tools/convert';
 import { Passport, Crop, Rotate, TextTool, Collage, SocialSize } from './tools/edit';
@@ -29,7 +29,10 @@ const FREE_FAQ: [string, string] = ['Is it free?',
 const HEIC_FAQ: [string, string] = ['My photo is from an iPhone (HEIC). Will it work?',
   'Yes. We change it to JPG on your phone first. It may take a few seconds.'];
 
-const LEAD_HREFS = new Set(['/job-photo-and-signature', '/job-photo-resizer']);
+const LEAD_HREFS = new Set(['/job-photo-and-signature']);
+/** Quick access = the popular section. These 4 are NOT repeated in the
+ *  category tiles below, so every tool appears once on the homepage. */
+const QUICK_HREFS = ['/job-photo-resizer', '/signature-resizer', '/compress-image-to-100kb', '/passport-size-photo-maker'];
 
 function ToolTiles({ tools, active, lead = false }: { tools: ToolEntry[]; active?: number; lead?: boolean }) {
   return (
@@ -55,9 +58,15 @@ function ToolTiles({ tools, active, lead = false }: { tools: ToolEntry[]; active
 function ToolFinder() {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  const [recent, setRecent] = useState<RecentTool[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const results = useMemo(() => searchTools(query), [query]);
   const searching = query.trim().length > 0;
+  const quick = QUICK_HREFS
+    .map(href => ALL_TOOLS.find(t => t.href === href))
+    .filter((t): t is ToolEntry => !!t);
+
+  useEffect(() => { setRecent(readRecentTools()); }, []);
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(results.length - 1, a + 1)); }
@@ -87,40 +96,66 @@ function ToolFinder() {
         </>) : (
           <p className="note" role="status">No tool found for “{query}”. Try “photo”, “kb” or “pdf”.</p>
         )
-      ) : (
-        CATEGORIES.map(cat => (
-          <div className="catblock" key={cat.id}>
-            <div className="cat-head"><h3>{cat.label}</h3></div>
-            <ToolTiles tools={cat.tools} lead />
+      ) : (<>
+        {recent.length > 0 && (
+          <div className="recent">
+            <span className="recent-label">Recently used</span>
+            {recent.map(r => <a key={r.href} className="recent-link" href={r.href}>{r.name}</a>)}
           </div>
-        ))
-      )}
+        )}
+        <div className="catblock quickblock">
+          <div className="cat-head"><h3>Quick access · Popular tools</h3></div>
+          <ToolTiles tools={quick} />
+        </div>
+        {CATEGORIES.map(cat => {
+          const tools = cat.tools.filter(t => !QUICK_HREFS.includes(t.href));
+          if (!tools.length) return null;
+          const isJob = cat.id === 'job';
+          return (
+            <div className={'catblock' + (isJob ? ' jobpanel' : '')} key={cat.id}
+              id={isJob ? 'job' : cat.id === 'resize' ? 'categories' : undefined}>
+              <div className="cat-head"><h3>{cat.label}</h3></div>
+              {isJob && <p className="note job-note">Prepare your photo and signature for
+                online job applications. Sizes match Teletalk, BPSC and NTRCA forms.</p>}
+              <ToolTiles tools={tools} lead />
+            </div>
+          );
+        })}
+      </>)}
     </section>
   );
 }
 
 function Home() {
   return (<>
-    <h1>Resize a photo to the exact size and KB</h1>
-    <p className="lede">For job forms, admission forms and portals that reject big files.
-      Everything runs in your browser — your photo is not uploaded anywhere.</p>
+    <h1>Free Online Photo &amp; Image Tools</h1>
+    <p className="lede">Resize a photo to the exact size and KB — 300×300 job photo,
+      300×80 signature, under 100KB. Free, no sign up, and your photo stays on your phone.</p>
     <HeroResizer />
     <ToolFinder />
-    <section className="privacyband">
-      <h2>Your photo stays on your phone</h2>
-      <p>PhotoResizeX has no server for your files. Resizing, compressing and converting
-        happen inside this browser tab, so a photo of your face or signature never leaves
-        your device. Close the tab and nothing is kept. The one exception is the OCR tool,
-        which downloads its reading engine the first time you use it — the image itself
-        still stays here. Details on the <a href="/privacy">privacy page</a>.</p>
+    <section className="howprivacy">
+      <div>
+        <h2>How it works</h2>
+        <div className="step"><span className="step-n">01</span>
+          <span><b>Choose a tool</b><br />Pick from the list, or search in English or বাংলা.</span></div>
+        <div className="step"><span className="step-n">02</span>
+          <span><b>Add your photo</b><br />Drop it in, paste it, or pick from your phone.</span></div>
+        <div className="step"><span className="step-n">03</span>
+          <span><b>Download</b><br />Exact size, exact KB — made in your browser.</span></div>
+      </div>
+      <div className="privacyband">
+        <h2>Your photo stays on your phone</h2>
+        <p>Every tool runs inside this browser tab — no upload, no account, no watermark,
+          nothing kept when you close it. One exception: the OCR tool downloads its
+          reading engine the first time you use it; your image still stays here.
+          Details on the <a href="/privacy">privacy page</a>.</p>
+      </div>
     </section>
     <Faq items={[
       ['Why does the job form reject my photo?', 'Most Bangladeshi job forms want exactly 300×300 pixels and under 100 KB, in JPG. A normal phone photo is ten times bigger than that. The job photo resizer makes it the right size in one step.'],
       ['Do you take my photo?', PRIVACY_FAQ[1]],
       ['Is it free?', FREE_FAQ[1]],
-      ['What size do job forms want?', 'Photo 300×300, less than 100KB. Signature 300×80, less than 60KB. Our Photo + Signature tool makes both together.'],
       ['My photo is from an iPhone (HEIC). Will it work?', HEIC_FAQ[1]],
-      ['Can I fix many photos at once?', 'Yes. Use Many Photos at Once. You get one ZIP file. All on your phone.'],
     ]} />
   </>);
 }

@@ -199,13 +199,17 @@ function drawTextOn(ctx: CanvasRenderingContext2D, w: number, h: number, text: s
 }
 
 /** Watermark (semi-transparent text, optional tiling) or caption text. */
-export function TextTool({ mode }: { mode: 'watermark' | 'text' }) {
+/** One merged tool: caption text OR watermark, switchable in place.
+ *  Both SEO URLs (/add-text-to-photo, /add-watermark) open this tool
+ *  with the matching mode preselected. */
+export function TextTool({ mode: initialMode }: { mode: 'watermark' | 'text' }) {
+  const [mode, setMode] = useState<'watermark' | 'text'>(initialMode);
   const { photo, previewUrl, error, busy, load } = usePhoto();
-  const [text, setText] = useState(mode === 'watermark' ? '© Your Name' : 'Your text here');
+  const [text, setText] = useState(initialMode === 'watermark' ? '© Your Name' : 'Your text here');
   const [pos, setPos] = useState<Pos>('bottom-right');
-  const [sizePct, setSizePct] = useState(mode === 'watermark' ? 4 : 6);
+  const [sizePct, setSizePct] = useState(initialMode === 'watermark' ? 4 : 6);
   const [color, setColor] = useState('#ffffff');
-  const [opacity, setOpacity] = useState(mode === 'watermark' ? 55 : 100);
+  const [opacity, setOpacity] = useState(initialMode === 'watermark' ? 55 : 100);
   const [tile, setTile] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
@@ -234,10 +238,15 @@ export function TextTool({ mode }: { mode: 'watermark' | 'text' }) {
   };
   return (
     <div className="panel">
-      <h2>{mode === 'watermark' ? 'Add watermark' : 'Add text to photo'}</h2>
-      <p className="sub">{mode === 'watermark'
-        ? 'Your name on the photo. People will know it is yours.'
-        : 'Name, date or words on the photo. Full size.'}</p>
+      <h2>Add text to photo</h2>
+      <p className="sub">Name, date or caption — or switch to watermark and put your
+        name across the photo so people know it is yours.</p>
+      <div className="chips" role="group" aria-label="Text mode">
+        <button type="button" className={'chip' + (mode === 'text' ? ' on' : '')}
+          aria-pressed={mode === 'text'} onClick={() => setMode('text')}>Caption text</button>
+        <button type="button" className={'chip' + (mode === 'watermark' ? ' on' : '')}
+          aria-pressed={mode === 'watermark'} onClick={() => setMode('watermark')}>Watermark</button>
+      </div>
       <div style={{ marginTop: 16 }}>
         <Dropzone title="Drop a photo here" hint="JPG, PNG, WebP or HEIC — stamped on your phone." onFiles={load} />
       </div>

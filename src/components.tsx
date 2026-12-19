@@ -5,7 +5,7 @@ import {
   cropGeometry, clampCrop, defaultCrop, renderCropCanvas, encodeUnderKB, canvasToBlob,
   type LoadedImage, type CropState,
 } from './core/image';
-import { CATEGORIES, breadcrumbFor } from './tools/catalog';
+import { CATEGORIES, breadcrumbFor, toolFor } from './tools/catalog';
 
 export function Logo() {
   const x = BRAND.endsWith('X');
@@ -13,9 +13,79 @@ export function Logo() {
 }
 
 const NAV = [
-  ['Job photo', '/job-photo-resizer'], ['Compress', '/compress-image-to-100kb'],
-  ['PDF tools', '/image-to-pdf'], ['All tools', '/#tools'], ['বাংলা', '/bn'],
+  ['All Tools', '/#tools'], ['Job Application', '/#job'],
+  ['Image Tools', '/#categories'], ['PDF Tools', '/#categories'],
 ];
+
+/** English <-> Bangla equivalents that really exist; else the other home. */
+const LANG_PAIRS: Record<string, string> = {
+  '/': '/bn', '/bn': '/',
+  '/job-photo-resizer': '/bn/job-photo-resizer', '/bn/job-photo-resizer': '/job-photo-resizer',
+  '/signature-resizer': '/bn/signature-resizer', '/bn/signature-resizer': '/signature-resizer',
+  '/compress-image-to-100kb': '/bn/compress-image-to-100kb',
+  '/bn/compress-image-to-100kb': '/compress-image-to-100kb',
+};
+
+export function LanguageSwitcher({ path }: { path: string }) {
+  const isBn = path === '/bn' || path.startsWith('/bn/');
+  const other = LANG_PAIRS[path] ?? (isBn ? '/' : '/bn');
+  return (
+    <span className="lang-switch" aria-label="Language">
+      {isBn
+        ? <><a href={other} lang="en">English</a><span aria-hidden="true">|</span><span aria-current="true">বাংলা</span></>
+        : <><span aria-current="true">English</span><span aria-hidden="true">|</span><a href={other} lang="bn">বাংলা</a></>}
+    </span>
+  );
+}
+
+export interface RecentTool { href: string; name: string }
+const RECENT_KEY = 'prx-recent-tools';
+
+/** Remember visited tools (this device only) for the homepage row. */
+export function recordRecentTool(path: string) {
+  try {
+    const found = toolFor(path);
+    if (!found) return;
+    const prev = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as RecentTool[];
+    const next = [{ href: path, name: found.tool.name },
+      ...prev.filter(r => r.href !== path)].slice(0, 6);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch { /* private mode etc. — recently used is optional */ }
+}
+
+export function readRecentTools(): RecentTool[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as RecentTool[];
+    return Array.isArray(list) ? list.filter(r => r && r.href && r.name).slice(0, 6) : [];
+  } catch { return []; }
+}
+
+/**
+ * Remember a tool's last settings on this device. Loads after mount
+ * (prerendered HTML stays identical), saves on change, reset clears.
+ */
+export function useSavedSettings<T extends object>(key: string, defaults: T) {
+  const [settings, setSettings] = useState<T>(defaults);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(`prx-settings-${key}`);
+      if (raw) setSettings({ ...defaults, ...JSON.parse(raw) });
+    } catch { /* ignore */ }
+    setLoaded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  useEffect(() => {
+    if (!loaded) return;
+    try { localStorage.setItem(`prx-settings-${key}`, JSON.stringify(settings)); } catch { /* ignore */ }
+  }, [key, settings, loaded]);
+  const resetSettings = useCallback(() => {
+    setSettings(defaults);
+    try { localStorage.removeItem(`prx-settings-${key}`); } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return { settings, setSettings, resetSettings };
+}
 
 export function Breadcrumb({ path }: { path: string }) {
   const crumbs = breadcrumbFor(path);
@@ -37,12 +107,53 @@ export function Breadcrumb({ path }: { path: string }) {
 }
 
 export function Layout({ children, path = '/' }: { children: React.ReactNode; path?: string }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => { recordRecentTool(path); }, [path]);
+  useEffect(() => {
+    document.body.style.overflow = menuOpen ? 'hidden' : '';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', onKey); };
+  }, [menuOpen]);
   return (<>
     <header><div className="wrap head-in">
       <Logo />
       <nav>{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}</nav>
       <span className="file-no">Free · No sign up</span>
-    </div></header>
+      <LanguageSwitcher path={path} />
+      <button type="button" className={'menu-btn' + (menuOpen ? ' x' : '')}
+        aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
+        aria-controls="mobile-menu" onClick={() => setMenuOpen(o => !o)}>
+        <span /><span /><span />
+      </button>
+    </div>
+    {menuOpen && (
+      <div className="mobile-menu" id="mobile-menu" ref={el => { if (el) el.scrollTop = 0; }}>
+        <div className="wrap mobile-menu-in">
+          <nav className="mm-big" aria-label="Menu">
+            {NAV.map(([label, href]) => (
+              <a key={href + label} href={href} onClick={() => setMenuOpen(false)}>
+                {label}<span aria-hidden="true">→</span></a>
+            ))}
+          </nav>
+          <div className="mm-cats">
+            {CATEGORIES.map(cat => (
+              <div key={cat.id}>
+                <h3>{cat.label}</h3>
+                {cat.tools.slice(0, 4).map(t => (
+                  <a key={t.href} href={t.href} onClick={() => setMenuOpen(false)}>{t.name}</a>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div className="mm-foot">
+            <LanguageSwitcher path={path} />
+            <span>Free · No sign up</span>
+          </div>
+        </div>
+      </div>
+    )}
+    </header>
     <main className="wrap"><Breadcrumb path={path} />{children}</main>
     <footer><div className="wrap">
       <div className="foot-grid">
@@ -53,7 +164,7 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
             <a href="/privacy">Privacy</a><a href="/about">About &amp; contact</a><a href="/bn">বাংলা version</a>
           </nav>
         </div>
-        {CATEGORIES.filter(c => c.id !== 'bn').map(cat => (
+        {CATEGORIES.map(cat => (
           <nav className="foot-col" key={cat.id} aria-label={cat.label}>
             <h3>{cat.label}</h3>
             {cat.tools.slice(0, 6).map(t => <a key={t.href} href={t.href}>{t.name}</a>)}
@@ -593,10 +704,40 @@ export function ResultPreview({ result, label }: { result: Result; label?: strin
   // upscale is what made 300×300 outputs look blurry in the preview even
   // when the file itself was sharp. Cap at natural size and say so.
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const [filename, setFilename] = useState(result.filename);
+  const [copyNote, setCopyNote] = useState('');
   const boxRef = useAutoScroll<HTMLDivElement>(result.url);
+  useEffect(() => { setFilename(result.filename); setCopyNote(''); }, [result.filename, result.url]);
   // Free the preview object URL when this result is replaced/unmounted.
   // (Download uses the Blob directly, so revoking the preview URL is safe.)
   useEffect(() => () => URL.revokeObjectURL(result.url), [result.url]);
+  const isImage = result.blob.type.startsWith('image/');
+  const safeName = () => {
+    const clean = filename.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '-');
+    return clean || result.filename;
+  };
+  const copyImage = async () => {
+    try {
+      if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+        throw new Error('unsupported');
+      }
+      // Clipboard image support is PNG-first; convert JPG etc. on device.
+      let blob = result.blob;
+      if (blob.type !== 'image/png') {
+        const bmp = await createImageBitmap(blob);
+        const c = document.createElement('canvas');
+        c.width = bmp.width; c.height = bmp.height;
+        c.getContext('2d')!.drawImage(bmp, 0, 0);
+        bmp.close();
+        blob = await new Promise<Blob>((resolve, reject) =>
+          c.toBlob(b => (b ? resolve(b) : reject(new Error('convert failed'))), 'image/png'));
+      }
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      setCopyNote('Copied ✓ Paste it where you need it.');
+    } catch {
+      setCopyNote('Copy does not work in this browser. Download the file instead.');
+    }
+  };
   return (
     <div className="preview" ref={boxRef}>
       {result.note && <div className="done" role="status">{result.note}</div>}
@@ -612,7 +753,17 @@ export function ResultPreview({ result, label }: { result: Result; label?: strin
         <div className="meta">Shown at real size ({natural.w}×{natural.h} px). Your download will look like this.</div>
       )}
       <div className="meta">{result.meta} · <span className="ok">{fmtKB(result.blob.size)}</span></div>
-      <button className="btn" onClick={() => downloadBlob(result.blob, result.filename)}>Download {result.filename}</button>
+      <div className="result-actions">
+        <label className="field filename-field">File name
+          <input type="text" value={filename} aria-label="File name"
+            onChange={e => setFilename(e.target.value)} />
+        </label>
+        <div className="row result-btns">
+          <button className="btn" onClick={() => downloadBlob(result.blob, safeName())}>Download {safeName()}</button>
+          {isImage && <button className="btn ghost" onClick={copyImage}>Copy image</button>}
+        </div>
+        {copyNote && <p className="note" role="status">{copyNote}</p>}
+      </div>
     </div>
   );
 }

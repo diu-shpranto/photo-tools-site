@@ -303,3 +303,75 @@ footer{margin-top:64px;border-top:1px solid var(--line);background:var(--panel)}
   .foot-brand{grid-column:1/-1}
 }
 @media(max-width:520px){.file-no{display:none}}
+
+/* cleanup: language switcher, recently used, quick access, result actions */
+.lang-switch{margin-left:auto;display:flex;gap:7px;align-items:center;font-size:13.5px;white-space:nowrap}
+.lang-switch a{color:var(--body)}
+.lang-switch [aria-current]{color:var(--ink);font-weight:650}
+.lang-switch span[aria-hidden]{color:var(--line-dark)}
+.file-no{margin-left:auto}
+.file-no + .lang-switch{margin-left:0}
+.recent{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-top:18px;font-size:13.5px}
+.recent-label{font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.recent-link{color:var(--body);text-decoration:underline;text-underline-offset:3px}
+.quickblock .tiles{grid-template-columns:repeat(4,1fr)}
+.tiles{grid-auto-rows:1fr}
+.ttile{min-height:44px}
+.chip{min-height:36px;display:inline-flex;align-items:center}
+.minibtn{min-height:38px}
+.searchbox input{padding:10px 12px;font-size:15px}
+.result-actions{margin-top:14px;display:grid;gap:10px;justify-items:center;text-align:left}
+.filename-field{width:min(340px,100%)}
+.filename-field input[type=text]{width:100%}
+.result-btns{justify-content:center;margin-top:0}
+.preview .result-actions .btn{margin-top:0}
+@media(max-width:760px){
+  .head-in{gap:14px}
+  .lang-switch{font-size:13px}
+  .quickblock .tiles{grid-template-columns:1fr 1fr}
+  .tools{margin-top:40px}
+  .catblock{margin-top:24px}
+  .result-btns{width:100%}
+  .result-btns .btn{flex:1}
+}
+@media(max-width:900px){.file-no{display:none}.lang-switch{margin-left:auto}}
+
+/* premium structure: sticky header, full-screen mobile menu, job panel, how/privacy */
+header{position:sticky;top:0;background:rgba(255,255,255,.97);z-index:30}
+.menu-btn{display:none;width:40px;height:40px;border:1px solid var(--line);border-radius:8px;
+  background:#fff;cursor:pointer;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0;flex:none}
+.menu-btn span{display:block;width:18px;height:2px;background:var(--ink);border-radius:1px;transition:transform .18s,opacity .18s}
+.menu-btn.x span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.menu-btn.x span:nth-child(2){opacity:0}
+.menu-btn.x span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.mobile-menu{position:fixed;inset:55px 0 0;background:#fff;z-index:29;overflow-y:auto}
+.mobile-menu-in{display:flex;flex-direction:column;min-height:100%;padding-top:10px;padding-bottom:22px}
+.mm-big a{display:flex;align-items:center;justify-content:space-between;padding:15px 2px;
+  font-size:27px;font-weight:750;letter-spacing:-.02em;color:var(--ink);border-bottom:1px solid var(--line)}
+.mm-big a:hover{text-decoration:none;color:var(--accent)}
+.mm-big a span{font-size:19px;color:var(--faint);font-weight:500}
+.mm-cats{margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:20px 22px}
+.mm-cats h3{font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin-bottom:7px}
+.mm-cats a{display:block;padding:5px 0;font-size:14.5px;font-weight:550;color:var(--body)}
+.mm-foot{margin-top:auto;padding-top:24px;display:flex;align-items:center;justify-content:space-between;
+  border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+.mm-foot .lang-switch{margin:0}
+.jobpanel{background:var(--accent-bg);border:1px solid #d8e6dd;border-radius:12px;padding:20px}
+.jobpanel .cat-head h3{font-size:15px;letter-spacing:-.01em;text-transform:none;color:var(--ink);font-weight:700}
+.job-note{margin-top:6px;max-width:560px}
+.howprivacy{display:grid;grid-template-columns:1.15fr 1fr;gap:48px;margin-top:52px;
+  border-top:1px solid var(--line);padding-top:26px}
+.howprivacy h2{font-size:17px;font-weight:700;margin-bottom:10px}
+.howprivacy .privacyband{margin-top:0}
+.step{display:grid;grid-template-columns:40px 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step-n{font-size:13px;font-weight:800;color:var(--accent);padding-top:2px}
+.step span{color:var(--muted);font-size:14px;line-height:1.55}
+.step b{color:var(--ink)}
+@media(max-width:860px){
+  header nav{display:none}
+  .menu-btn{display:flex}
+  .howprivacy{grid-template-columns:1fr;gap:28px;margin-top:40px}
+  .jobpanel{padding:16px}
+}
+header nav.mm-big{display:block}
