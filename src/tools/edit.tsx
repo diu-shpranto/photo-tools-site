@@ -1,0 +1,409 @@
+import React, { useState } from 'react';
+import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, type Result } from '../components';
+import { makeCanvas, canvasToBlob, drawCover, baseName, PASSPORT_SIZES, mmToPx } from '../core/image';
+
+function FocalControls({ fx, fy, zoom, setFx, setFy, setZoom }: {
+  fx: number; fy: number; zoom: number;
+  setFx: (n: number) => void; setFy: (n: number) => void; setZoom: (n: number) => void;
+}) {
+  return (<>
+    <label className="field">Zoom<input type="range" min={100} max={250} value={zoom * 100} onChange={e => setZoom(+e.target.value / 100)} /></label>
+    <label className="field">Move left ↔ right<input type="range" min={0} max={100} value={fx * 100} onChange={e => setFx(+e.target.value / 100)} /></label>
+    <label className="field">Move up ↔ down<input type="range" min={0} max={100} value={fy * 100} onChange={e => setFy(+e.target.value / 100)} /></label>
+  </>);
+}
+
+/** Passport size photo + 4×6 print sheet. Size/crop only — no background change. */
+export function Passport() {
+  const { photo, previewUrl, error, busy, load } = usePhoto();
+  const [sizeId, setSizeId] = useState('45x55');
+  const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(0.35); const [zoom, setZoom] = useState(1);
+  const [single, setSingle] = useState<Result | null>(null);
+  const [sheet, setSheet] = useState<Result | null>(null);
+  const [working, setWorking] = useState(false);
+  const size = PASSPORT_SIZES.find(s => s.id === sizeId)!;
+  const run = async () => {
+    if (!photo) return;
+    setWorking(true);
+    try {
+      const pw = mmToPx(size.mm[0]), ph = mmToPx(size.mm[1]);
+      const [c, ctx] = makeCanvas(pw, ph);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, pw, ph);
+      drawCover(ctx, photo.bitmap, pw, ph, fx, fy, zoom);
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+      setSingle(makeResult(blob, `passport-${sizeId}.jpg`, `${size.label} · ${pw}×${ph} px at 300 DPI`));
+      // 4×6 inch print sheet at 300 DPI with as many copies as fit.
+      const SW = 1200, SH = 1800, gap = 24;
+      const cols = Math.floor((SW + gap) / (pw + gap)), rows = Math.floor((SH + gap) / (ph + gap));
+      const [sc, sctx] = makeCanvas(SW, SH);
+      sctx.fillStyle = '#fff'; sctx.fillRect(0, 0, SW, SH);
+      const ox = (SW - (cols * pw + (cols - 1) * gap)) / 2, oy = (SH - (rows * ph + (rows - 1) * gap)) / 2;
+      for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
+        sctx.drawImage(c, ox + col * (pw + gap), oy + r * (ph + gap));
+      }
+      const sheetBlob = await canvasToBlob(sc, 'image/jpeg', 0.95);
+      setSheet(makeResult(sheetBlob, `passport-sheet-4x6.jpg`, `4×6 inch print sheet · ${cols * rows} copies`));
+    } finally { setWorking(false); }
+  };
+  return (
+    <div className="panel">
+      <h2>Passport size photo</h2>
+      <p className="sub">Exact print size at 300 DPI, plus a 4×6 sheet for the studio. This tool sizes and crops — it does not change your background, so shoot against a plain wall.</p>
+      <div style={{ marginTop: 16 }}>
+        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — done on your device." onFiles={load} />
+      </div>
+      {busy && <p className="note">{busy}</p>}
+      <ErrorBox error={error} />
+      {photo && (<>
+        <PhotoMeta photo={photo} />
+        {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
+        <div className="controls">
+          <div className="chips" style={{ marginTop: 0 }}>
+            {PASSPORT_SIZES.map(s => (
+              <button key={s.id} className={'chip' + (sizeId === s.id ? ' on' : '')} onClick={() => setSizeId(s.id)}>{s.label}</button>
+            ))}
+          </div>
+          <p className="note">{size.note}</p>
+          <FocalControls fx={fx} fy={fy} zoom={zoom} setFx={setFx} setFy={setFy} setZoom={setZoom} />
+          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Make passport photo + sheet'}</button>
+        </div>
+      </>)}
+      {single && <ResultPreview result={single} label="Passport photo" />}
+      {sheet && <ResultPreview result={sheet} label="Print sheet" />}
+    </div>
+  );
+}
+
+const RATIOS: [string, number | null][] = [['Square 1:1', 1], ['Circle', 1], ['4:3', 4 / 3], ['3:4', 3 / 4], ['16:9', 16 / 9], ['9:16', 9 / 16], ['3:2', 3 / 2]];
+
+/** Crop: square / circle / ratio with zoom + focal point. */
+export function Crop() {
+  const { photo, previewUrl, error, busy, load } = usePhoto();
+  const [ratioLabel, setRatioLabel] = useState('Square 1:1');
+  const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(0.5); const [zoom, setZoom] = useState(1);
+  const [result, setResult] = useState<Result | null>(null);
+  const [working, setWorking] = useState(false);
+  const run = async () => {
+    if (!photo) return;
+    setWorking(true);
+    try {
+      const ratio = RATIOS.find(([l]) => l === ratioLabel)![1] ?? 1;
+      const base = Math.min(photo.width, photo.height, 1600);
+      const w = ratio >= 1 ? base : Math.round(base * ratio);
+      const h = ratio >= 1 ? Math.round(base / ratio) : base;
+      const [c, ctx] = makeCanvas(w, h);
+      if (ratioLabel === 'Circle') {
+        ctx.beginPath(); ctx.arc(w / 2, h / 2, Math.min(w, h) / 2, 0, Math.PI * 2); ctx.clip();
+      }
+      drawCover(ctx, photo.bitmap, w, h, fx, fy, zoom);
+      const isPng = ratioLabel === 'Circle';
+      const blob = await canvasToBlob(c, isPng ? 'image/png' : 'image/jpeg', 0.95);
+      setResult(makeResult(blob, `${baseName(photo.name)}-cropped.${isPng ? 'png' : 'jpg'}`,
+        `${w}×${h} px ${ratioLabel}${isPng ? ' with transparent corners' : ''}`));
+    } finally { setWorking(false); }
+  };
+  return (
+    <div className="panel">
+      <h2>Crop image</h2>
+      <p className="sub">Square, circle or ratio crop — zoom and slide until the framing is right.</p>
+      <div style={{ marginTop: 16 }}>
+        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — cropped on your device." onFiles={load} />
+      </div>
+      {busy && <p className="note">{busy}</p>}
+      <ErrorBox error={error} />
+      {photo && (<>
+        <PhotoMeta photo={photo} />
+        {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
+        <div className="controls">
+          <div className="chips" style={{ marginTop: 0 }}>
+            {RATIOS.map(([label]) => (
+              <button key={label} className={'chip' + (ratioLabel === label ? ' on' : '')} onClick={() => setRatioLabel(label)}>{label}</button>
+            ))}
+          </div>
+          <FocalControls fx={fx} fy={fy} zoom={zoom} setFx={setFx} setFy={setFy} setZoom={setZoom} />
+          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Crop photo'}</button>
+        </div>
+      </>)}
+      {result && <ResultPreview result={result} />}
+    </div>
+  );
+}
+
+/** Rotate / flip. */
+export function Rotate() {
+  const { photo, previewUrl, error, busy, load } = usePhoto();
+  const [turns, setTurns] = useState(0);
+  const [flipH, setFlipH] = useState(false); const [flipV, setFlipV] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const [working, setWorking] = useState(false);
+  const run = async () => {
+    if (!photo) return;
+    setWorking(true);
+    try {
+      const swap = turns % 2 === 1;
+      const w = swap ? photo.height : photo.width, h = swap ? photo.width : photo.height;
+      const [c, ctx] = makeCanvas(w, h);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate((turns * Math.PI) / 2);
+      ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+      ctx.drawImage(photo.bitmap, -photo.width / 2, -photo.height / 2);
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+      setResult(makeResult(blob, `${baseName(photo.name)}-rotated.jpg`, `${w}×${h} px JPG`));
+    } finally { setWorking(false); }
+  };
+  return (
+    <div className="panel">
+      <h2>Rotate &amp; flip</h2>
+      <p className="sub">Sideways phone photo? Turn it upright, or mirror it — full resolution kept.</p>
+      <div style={{ marginTop: 16 }}>
+        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — fixed on your device." onFiles={load} />
+      </div>
+      {busy && <p className="note">{busy}</p>}
+      <ErrorBox error={error} />
+      {photo && (<>
+        <PhotoMeta photo={photo} />
+        {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
+        <div className="controls">
+          <div className="chips" style={{ marginTop: 0 }}>
+            <button className="chip" onClick={() => setTurns(t => (t + 3) % 4)}>⟲ Left 90°</button>
+            <button className="chip" onClick={() => setTurns(t => (t + 1) % 4)}>⟳ Right 90°</button>
+            <button className={'chip' + (flipH ? ' on' : '')} onClick={() => setFlipH(v => !v)}>Flip horizontal</button>
+            <button className={'chip' + (flipV ? ' on' : '')} onClick={() => setFlipV(v => !v)}>Flip vertical</button>
+          </div>
+          <p className="note">Rotation: {turns * 90}°{flipH ? ' · flipped ↔' : ''}{flipV ? ' · flipped ↕' : ''}</p>
+          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Apply & download-ready'}</button>
+        </div>
+      </>)}
+      {result && <ResultPreview result={result} />}
+    </div>
+  );
+}
+
+type Pos = 'bottom-right' | 'bottom-left' | 'bottom-center' | 'center' | 'top-right';
+const POSITIONS: [Pos, string][] = [['bottom-right', 'Bottom right'], ['bottom-left', 'Bottom left'], ['bottom-center', 'Bottom center'], ['center', 'Center'], ['top-right', 'Top right']];
+
+function drawTextOn(ctx: CanvasRenderingContext2D, w: number, h: number, text: string, pos: Pos,
+  sizePct: number, color: string, opacity: number, pill: boolean) {
+  const fontPx = Math.max(14, Math.round((w * sizePct) / 100));
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.font = `800 ${fontPx}px "Bricolage Grotesque", sans-serif`;
+  ctx.textBaseline = 'middle';
+  const tw = ctx.measureText(text).width;
+  const pad = fontPx * 0.7;
+  let x = w - tw - pad, y = h - fontPx;
+  if (pos === 'bottom-left') x = pad;
+  if (pos === 'bottom-center') x = (w - tw) / 2;
+  if (pos === 'center') { x = (w - tw) / 2; y = h / 2; }
+  if (pos === 'top-right') y = fontPx;
+  if (pill) {
+    ctx.fillStyle = 'rgba(18,59,58,0.72)';
+    const bx = x - pad * 0.7, by = y - fontPx * 0.85, bw = tw + pad * 1.4, bh = fontPx * 1.7;
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, bh / 2); ctx.fill();
+  }
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+/** Watermark (semi-transparent text, optional tiling) or caption text. */
+export function TextTool({ mode }: { mode: 'watermark' | 'text' }) {
+  const { photo, previewUrl, error, busy, load } = usePhoto();
+  const [text, setText] = useState(mode === 'watermark' ? '© Your Name' : 'Your text here');
+  const [pos, setPos] = useState<Pos>('bottom-right');
+  const [sizePct, setSizePct] = useState(mode === 'watermark' ? 4 : 6);
+  const [color, setColor] = useState('#ffffff');
+  const [opacity, setOpacity] = useState(mode === 'watermark' ? 55 : 100);
+  const [tile, setTile] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const [working, setWorking] = useState(false);
+  const run = async () => {
+    if (!photo || !text.trim()) return;
+    setWorking(true);
+    try {
+      const [c, ctx] = makeCanvas(photo.width, photo.height);
+      ctx.drawImage(photo.bitmap, 0, 0);
+      if (mode === 'watermark' && tile) {
+        for (let ry = 0.18; ry < 1; ry += 0.3) {
+          for (let rx = 0.05; rx < 1; rx += 0.42) {
+            ctx.save();
+            ctx.translate(photo.width * rx, photo.height * ry);
+            ctx.rotate(-0.42);
+            drawTextOn(ctx, photo.width * 0.4, 10, text, 'bottom-left', sizePct * 2.2, color, opacity / 100, false);
+            ctx.restore();
+          }
+        }
+      } else {
+        drawTextOn(ctx, photo.width, photo.height, text, pos, sizePct, color, opacity / 100, mode === 'text');
+      }
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+      setResult(makeResult(blob, `${baseName(photo.name)}-${mode}.jpg`, `${photo.width}×${photo.height} px JPG`));
+    } finally { setWorking(false); }
+  };
+  return (
+    <div className="panel">
+      <h2>{mode === 'watermark' ? 'Add watermark' : 'Add text to photo'}</h2>
+      <p className="sub">{mode === 'watermark'
+        ? 'Your name across the photo so reposts still point back to you.'
+        : 'A name, date or caption on the photo — clean pill label, full resolution.'}</p>
+      <div style={{ marginTop: 16 }}>
+        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — stamped on your device." onFiles={load} />
+      </div>
+      {busy && <p className="note">{busy}</p>}
+      <ErrorBox error={error} />
+      {photo && (<>
+        <PhotoMeta photo={photo} />
+        {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
+        <div className="controls">
+          <label className="field">Text<input type="text" value={text} onChange={e => setText(e.target.value)} /></label>
+          <div className="chips" style={{ marginTop: 0 }}>
+            {POSITIONS.map(([p, label]) => (
+              <button key={p} className={'chip' + (pos === p ? ' on' : '')} onClick={() => setPos(p)}>{label}</button>
+            ))}
+          </div>
+          <div className="row">
+            <label className="field">Size<input type="range" min={2} max={14} value={sizePct} onChange={e => setSizePct(+e.target.value)} /></label>
+            <label className="field">Opacity {opacity}%<input type="range" min={15} max={100} value={opacity} onChange={e => setOpacity(+e.target.value)} /></label>
+            <label className="field">Colour<input type="color" value={color} onChange={e => setColor(e.target.value)} /></label>
+          </div>
+          {mode === 'watermark' && (
+            <label className="check"><input type="checkbox" checked={tile} onChange={e => setTile(e.target.checked)} /> Tile it diagonally across the whole photo</label>
+          )}
+          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : mode === 'watermark' ? 'Add watermark' : 'Add text'}</button>
+        </div>
+      </>)}
+      {result && <ResultPreview result={result} />}
+    </div>
+  );
+}
+
+/** Collage: side-by-side or grid from 2–6 photos. */
+export function Collage() {
+  const { items, busy, add, remove, clear } = usePhotos();
+  const [layout, setLayout] = useState<'side' | 'grid'>('side');
+  const [gap, setGap] = useState(16);
+  const [bg, setBg] = useState('#ffffff');
+  const [result, setResult] = useState<Result | null>(null);
+  const [working, setWorking] = useState(false);
+  const usable = items.filter(i => i.photo);
+  const run = async () => {
+    if (usable.length < 2) return;
+    setWorking(true);
+    try {
+      const cell = 800;
+      const cols = layout === 'side' ? usable.length : Math.ceil(Math.sqrt(usable.length));
+      const rows = Math.ceil(usable.length / cols);
+      const w = cols * cell + gap * (cols + 1), h = rows * cell + gap * (rows + 1);
+      const [c, ctx] = makeCanvas(w, h);
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+      usable.forEach((item, i) => {
+        const col = i % cols, row = Math.floor(i / cols);
+        ctx.save();
+        ctx.translate(gap + col * (cell + gap), gap + row * (cell + gap));
+        ctx.beginPath(); ctx.rect(0, 0, cell, cell); ctx.clip();
+        drawCover(ctx, item.photo!.bitmap, cell, cell);
+        ctx.restore();
+      });
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
+      setResult(makeResult(blob, 'collage.jpg', `${w}×${h} px · ${usable.length} photos`));
+    } finally { setWorking(false); }
+  };
+  return (
+    <div className="panel">
+      <h2>Collage maker</h2>
+      <p className="sub">Before/after, product shots, family grid — 2 to 6 photos in one frame.</p>
+      <div style={{ marginTop: 16 }}>
+        <Dropzone multiple title="Drop your photos here" hint="JPG, PNG, WebP or HEIC — joined on your device." onFiles={add} />
+      </div>
+      {busy && <p className="note">{busy}</p>}
+      {items.length > 0 && (<>
+        <div className="filelist">
+          {items.map(item => (
+            <div className="filerow" key={item.id}>
+              {item.thumb && <img src={item.thumb} alt="" />}
+              <div className="grow">
+                <div className="name">{item.file.name}</div>
+                <div className="meta">{item.error ?? (item.photo ? `${item.photo.width}×${item.photo.height}` : '')}</div>
+              </div>
+              <button className="minibtn plain" onClick={() => remove(item.id)}>✕</button>
+            </div>
+          ))}
+        </div>
+        <div className="controls">
+          <div className="chips" style={{ marginTop: 0 }}>
+            <button className={'chip' + (layout === 'side' ? ' on' : '')} onClick={() => setLayout('side')}>Side by side</button>
+            <button className={'chip' + (layout === 'grid' ? ' on' : '')} onClick={() => setLayout('grid')}>Grid</button>
+          </div>
+          <div className="row">
+            <label className="field">Gap (px)<input type="number" min={0} max={80} value={gap} onChange={e => setGap(+e.target.value)} /></label>
+            <label className="field">Background<input type="color" value={bg} onChange={e => setBg(e.target.value)} /></label>
+          </div>
+          <div className="row">
+            <button className="btn" style={{ flex: 1, marginTop: 0 }} disabled={working || usable.length < 2} onClick={run}>
+              {working ? 'Working…' : usable.length < 2 ? 'Add at least 2 photos' : 'Make collage'}
+            </button>
+            <button className="minibtn plain" onClick={() => { clear(); setResult(null); }}>Clear</button>
+          </div>
+        </div>
+      </>)}
+      {result && <ResultPreview result={result} />}
+    </div>
+  );
+}
+
+const SOCIAL: [string, number, number][] = [
+  ['Facebook cover 820×312', 820, 312],
+  ['Facebook profile 720×720', 720, 720],
+  ['Facebook post 1200×630', 1200, 630],
+  ['YouTube thumbnail 1280×720', 1280, 720],
+  ['YouTube banner 2560×1440', 2560, 1440],
+  ['Instagram post 1080×1080', 1080, 1080],
+  ['Instagram portrait 1080×1350', 1080, 1350],
+  ['Instagram story 1080×1920', 1080, 1920],
+];
+
+/** Social media exact sizes, cover-crop with focal point. */
+export function SocialSize() {
+  const { photo, previewUrl, error, busy, load } = usePhoto();
+  const [preset, setPreset] = useState(SOCIAL[3]);
+  const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(0.5); const [zoom, setZoom] = useState(1);
+  const [result, setResult] = useState<Result | null>(null);
+  const [working, setWorking] = useState(false);
+  const run = async () => {
+    if (!photo) return;
+    setWorking(true);
+    try {
+      const [, w, h] = preset;
+      const [c, ctx] = makeCanvas(w, h);
+      drawCover(ctx, photo.bitmap, w, h, fx, fy, zoom);
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+      setResult(makeResult(blob, `${baseName(photo.name)}-${w}x${h}.jpg`, `${preset[0]} · ${w}×${h} px JPG`));
+    } finally { setWorking(false); }
+  };
+  return (
+    <div className="panel">
+      <h2>Social media sizes</h2>
+      <p className="sub">Exact platform dimensions, cropped to fill — no stretching, no surprise cut-offs.</p>
+      <div style={{ marginTop: 16 }}>
+        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — sized on your device." onFiles={load} />
+      </div>
+      {busy && <p className="note">{busy}</p>}
+      <ErrorBox error={error} />
+      {photo && (<>
+        <PhotoMeta photo={photo} />
+        {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
+        <div className="controls">
+          <div className="chips" style={{ marginTop: 0 }}>
+            {SOCIAL.map(p => (
+              <button key={p[0]} className={'chip' + (preset[0] === p[0] ? ' on' : '')} onClick={() => setPreset(p)}>{p[0]}</button>
+            ))}
+          </div>
+          <FocalControls fx={fx} fy={fy} zoom={zoom} setFx={setFx} setFy={setFy} setZoom={setZoom} />
+          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : `Make ${preset[1]}×${preset[2]}`}</button>
+        </div>
+      </>)}
+      {result && <ResultPreview result={result} />}
+    </div>
+  );
+}

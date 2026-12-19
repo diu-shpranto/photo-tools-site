@@ -1,0 +1,29 @@
+// Prerender every route to static HTML so title/H1/FAQ are in the raw markup.
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// TODO: replace with the real domain once Pranto buys it (keep in sync with src/config.ts SITE_ORIGIN).
+const ORIGIN = 'https://photolab.example';
+const template = readFileSync(join(root, 'dist/index.html'), 'utf8');
+const { render, ROUTES } = await import(join(root, 'dist-ssr/entry-server.js'));
+
+for (const route of ROUTES) {
+  const html = template
+    .replaceAll('<!--TITLE-->', route.title)
+    .replaceAll('<!--DESCRIPTION-->', route.description)
+    .replaceAll('<!--ORIGIN-->', ORIGIN)
+    .replaceAll('<!--PATH-->', route.path === '/' ? '/' : route.path)
+    .replace('<!--APP-->', render(route.path));
+  const out = route.path === '/' ? join(root, 'dist/index.html') : join(root, 'dist', route.path, 'index.html');
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, html);
+  console.log('prerendered', route.path);
+}
+const today = new Date().toISOString().slice(0, 10);
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${ROUTES.map(r =>
+  `  <url><loc>${ORIGIN}${r.path === '/' ? '/' : r.path}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`;
+writeFileSync(join(root, 'dist/sitemap.xml'), sitemap);
+writeFileSync(join(root, 'dist/robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`);
+console.log('sitemap.xml + robots.txt written');

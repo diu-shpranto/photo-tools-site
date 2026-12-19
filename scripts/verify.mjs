@@ -1,0 +1,222 @@
+// Headless verification: every route's prerendered HTML + real tool runs
+// with sample files in /tmp/pt-test (photo.jpg/png/heic, signature.jpg, doc.pdf).
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, statSync, mkdirSync } from 'node:fs';
+import { join, extname, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dist = join(root, 'dist');
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.xml': 'application/xml', '.txt': 'text/plain', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+const server = createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let file = join(dist, p);
+  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+  if (!existsSync(file)) { res.writeHead(404); return res.end('not found'); }
+  res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' });
+  res.end(readFileSync(file));
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}`;
+
+const { ROUTES } = await import(join(root, 'dist-ssr/entry-server.js'));
+let pass = 0, fail = 0;
+const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`); ok ? pass++ : fail++; };
+
+// --- raw prerendered HTML ---
+for (const route of ROUTES) {
+  const html = await (await fetch(base + route.path)).text();
+  const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
+  const h1 = html.match(/<h1>([\s\S]*?)<\/h1>/)?.[1].replace(/<[^>]+>/g, '') ?? '';
+  check(`route ${route.path}`, title === route.title && h1.length > 3, `title="${title.slice(0, 60)}" h1="${h1.slice(0, 50)}"`);
+}
+const sitemap = await (await fetch(base + '/sitemap.xml')).text();
+check('sitemap.xml', (sitemap.match(/<url>/g) ?? []).length === ROUTES.length, `${ROUTES.length} urls`);
+check('robots.txt', (await (await fetch(base + '/robots.txt')).text()).includes('Sitemap:'));
+
+// --- image dimension parsers ---
+function pngDims(b) { return [b.readUInt32BE(16), b.readUInt32BE(20)]; }
+function jpgDims(b) {
+  let i = 2;
+  while (i < b.length - 9) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const marker = b[i + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+    }
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return [0, 0];
+}
+const isJpg = b => b[0] === 0xff && b[1] === 0xd8;
+const isPng = b => b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG';
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || `${process.env.HOME}/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome` });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+page.on('pageerror', e => console.log('PAGEERROR', e.message));
+
+async function downloadAfter(clickFn) {
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), clickFn()]);
+  const path = await dl.path();
+  return { name: dl.suggestedFilename(), bytes: readFileSync(path) };
+}
+async function goto(path) { await page.goto(base + path, { waitUntil: 'networkidle' }); }
+async function upload(file) {
+  await page.setInputFiles('input[type=file]', file);
+  await page.waitForTimeout(600);
+}
+const clickBtn = text => page.getByRole('button', { name: text, exact: false }).first().click();
+const T = '/tmp/pt-test';
+
+// hero resize 300x300 exact (defaults) under 100KB
+await goto('/'); await upload(`${T}/photo.jpg`);
+await clickBtn('Resize photo'); await page.waitForTimeout(800);
+{
+  const { name, bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('hero resize 300×300 <100KB', w === 300 && h === 300 && bytes.length <= 100 * 1024, `${name} ${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
+}
+// job photo
+await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`);
+await clickBtn('Make 300×300'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('job photo 300×300 <100KB', w === 300 && h === 300 && bytes.length <= 100 * 1024, `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
+}
+// signature
+await goto('/signature-resizer'); await upload(`${T}/signature.jpg`);
+await clickBtn('Make 300×80'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('signature 300×80 <60KB', w === 300 && h === 80 && bytes.length <= 60 * 1024, `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
+}
+// exact KB 100 and 20
+for (const kb of [100, 20]) {
+  await goto(`/compress-image-to-${kb}kb`); await upload(`${T}/photo.jpg`);
+  await clickBtn(`Compress under ${kb}KB`); await page.waitForTimeout(1500);
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check(`compress ≤${kb}KB`, isJpg(bytes) && bytes.length <= kb * 1024, `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB (from 927KB)`);
+}
+// passport single + sheet
+await goto('/passport-size-photo-maker'); await upload(`${T}/photo.jpg`);
+await clickBtn('Make passport photo'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => page.getByRole('button', { name: /Download passport-45x55/ }).click());
+  const [w, h] = jpgDims(bytes);
+  check('passport 45×55mm @300dpi', w === 531 && h === 650, `${w}×${h}`);
+  const sheet = await downloadAfter(() => page.getByRole('button', { name: /Download passport-sheet/ }).click());
+  const [sw, sh] = jpgDims(sheet.bytes);
+  check('passport 4×6 sheet', sw === 1200 && sh === 1800, `${sw}×${sh}`);
+}
+// jpg->png, png->jpg, heic->jpg
+await goto('/jpg-to-png'); await upload(`${T}/photo.jpg`);
+await clickBtn('Convert 1 photo'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = pngDims(bytes);
+  check('jpg→png', isPng(bytes) && w === 1600 && h === 1200, `${w}×${h} ${(bytes.length / 1024).toFixed(0)}KB`);
+}
+await goto('/png-to-jpg'); await upload(`${T}/photo.png`);
+await clickBtn('Convert 1 photo'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  check('png→jpg', isJpg(bytes), `${(bytes.length / 1024).toFixed(0)}KB (from 3111KB)`);
+}
+await goto('/heic-to-jpg'); await upload(`${T}/photo.heic`);
+await page.waitForTimeout(4000);
+await clickBtn('Convert 1 photo'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('heic→jpg', isJpg(bytes) && w === 1600 && h === 1200, `${w}×${h} ${(bytes.length / 1024).toFixed(0)}KB`);
+}
+// image->pdf
+await goto('/image-to-pdf');
+await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`]);
+await page.waitForTimeout(800);
+await clickBtn('Make PDF'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const text = bytes.toString('latin1');
+  check('image→pdf valid 2 pages', text.startsWith('%PDF-') && text.includes('/Count 2') && text.trimEnd().endsWith('%%EOF'),
+    `${(bytes.length / 1024).toFixed(0)}KB`);
+}
+// pdf->jpg
+await goto('/pdf-to-jpg'); await upload(`${T}/doc.pdf`);
+await page.waitForSelector('.filerow', { timeout: 30000 });
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('pdf→jpg page 1', isJpg(bytes) && w > 1000 && h > w, `${w}×${h} ${(bytes.length / 1024).toFixed(0)}KB`);
+}
+// crop circle -> png with transparency
+await goto('/crop-image'); await upload(`${T}/photo.jpg`);
+await clickBtn('Circle'); await clickBtn('Crop photo'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = pngDims(bytes);
+  check('crop circle PNG', isPng(bytes) && w === h && w > 0, `${w}×${h}`);
+}
+// watermark
+await goto('/add-watermark'); await upload(`${T}/photo.jpg`);
+await clickBtn('Add watermark'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('watermark', isJpg(bytes) && w === 1600 && h === 1200, `${w}×${h}`);
+}
+// collage
+await goto('/collage-maker');
+await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`]);
+await page.waitForTimeout(800);
+await clickBtn('Make collage'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('collage side-by-side', isJpg(bytes) && w === 2 * 800 + 3 * 16 && h === 800 + 2 * 16, `${w}×${h}`);
+}
+// compressor batch (for screenshot too)
+await goto('/image-compressor');
+await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`]);
+await page.waitForTimeout(800);
+await clickBtn('Compress 2 photo'); await page.waitForTimeout(1000);
+{
+  const meta = await page.locator('.filerow .meta').first().textContent();
+  check('compressor batch result', /→/.test(meta ?? ''), meta?.trim() ?? '');
+}
+
+// --- mobile: no overflow, upload above fold ---
+const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
+for (const path of ['/', '/job-photo-resizer', '/compress-image-to-100kb']) {
+  await mobile.goto(base + path, { waitUntil: 'networkidle' });
+  const m = await mobile.evaluate(() => {
+    const drop = document.querySelector('.drop');
+    return { scrollW: document.documentElement.scrollWidth, dropBottom: drop ? drop.getBoundingClientRect().bottom + window.scrollY : 9999 };
+  });
+  check(`mobile ${path}`, m.scrollW <= 390 && m.dropBottom <= 844, `scrollW=${m.scrollW} dropBottom=${Math.round(m.dropBottom)}`);
+}
+
+// --- screenshots ---
+mkdirSync(join(root, 'screenshots'), { recursive: true });
+await goto('/'); await page.screenshot({ path: join(root, 'screenshots/home-desktop.png') });
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+await mobile.screenshot({ path: join(root, 'screenshots/home-mobile.png') });
+await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`);
+await clickBtn('Make 300×300'); await page.waitForTimeout(800);
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/job-photo.png') });
+await goto('/image-compressor');
+await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`]);
+await page.waitForTimeout(800);
+await clickBtn('Compress 2 photo'); await page.waitForTimeout(1000);
+await page.screenshot({ path: join(root, 'screenshots/compressor-result.png') });
+console.log('screenshots written');
+
+await browser.close();
+server.close();
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

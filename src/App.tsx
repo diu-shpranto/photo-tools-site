@@ -1,0 +1,388 @@
+import React from 'react';
+import { BRAND } from './config';
+import { Layout, ToolPage, Ticks } from './components';
+import { HeroResizer, ExactKb, FixedSpec, Compressor } from './tools/resize';
+import { FormatConvert, ImageToPdf, PdfToJpg } from './tools/convert';
+import { Passport, Crop, Rotate, TextTool, Collage, SocialSize } from './tools/edit';
+
+export interface Route { path: string; title: string; description: string }
+
+const PRIVACY_FAQ: [string, string] = ['Is my photo uploaded anywhere?',
+  'No. Every tool on this site runs inside your browser, on your own device. Your photo is never sent to a server, so there is nothing for anyone to see, store or leak.'];
+const FREE_FAQ: [string, string] = ['Is it really free, with no limit?',
+  'Yes. No sign-up, no daily limit, no watermark on the result. The tools are plain maths running on your device, so a photo costs us nothing to process.'];
+const HEIC_FAQ: [string, string] = ['My photo is HEIC from an iPhone. Will it work?',
+  'Yes. HEIC photos are converted to JPG on your device first, then the tool runs as normal. It takes a few seconds longer the first time.'];
+
+const CARDS: [string, string, string, string][] = [
+  ['KB', 'Compress to 100KB', 'Exact-KB compression that lands under the limit every time.', '/compress-image-to-100kb'],
+  ['300', 'Job photo resizer', '300×300 px under 100KB for Teletalk, BPSC and friends.', '/job-photo-resizer'],
+  ['✎', 'Signature resizer', '300×80 px under 60KB, background cleaned to white.', '/signature-resizer'],
+  ['ID', 'Passport size photo', '45×55 or 35×45 mm with a ready-to-print sheet.', '/passport-size-photo-maker'],
+  ['⇩', 'Image compressor', 'Batch compress with a quality slider and size readout.', '/image-compressor'],
+  ['HE', 'HEIC to JPG', 'iPhone photos converted on your device, not a server.', '/heic-to-jpg'],
+  ['⇄', 'JPG to PNG', 'Bulk format conversion, no queue, no account.', '/jpg-to-png'],
+  ['PDF', 'Image to PDF', 'Arrange your photos, get one tidy PDF.', '/image-to-pdf'],
+  ['▦', 'PDF to JPG', 'Every page out as a clean, sharp image.', '/pdf-to-jpg'],
+  ['✂', 'Crop image', 'Square, circle and ratio crops, framed your way.', '/crop-image'],
+  ['⟳', 'Rotate image', 'Turn sideways photos upright, flip them too.', '/rotate-image'],
+  ['Aa', 'Watermark & text', 'Your name or the date on the photo.', '/add-watermark'],
+  ['▥', 'Collage maker', 'Side-by-side and grid collages in seconds.', '/collage-maker'],
+  ['▶', 'Social media sizes', 'Facebook cover, profile pic, YouTube thumbnail.', '/social-media-image-size'],
+  ['W', 'WebP converter', 'To and from WebP for lighter web pages.', '/webp-converter'],
+];
+
+function Home() {
+  return (<>
+    <section className="hero">
+      <div>
+        <span className="badge">Photo resizer · Exact KB · Free</span>
+        <h1>Resize your photo to the <span className="hl">exact size</span> the form asks for.</h1>
+        <p className="lede">Job application wants 300×300 under 100KB? Signature 300×80? Pick the preset, drop the photo, download. ছবি আপনার ফোনেই থাকে — কোথাও upload হয় না।</p>
+        <div className="spec">
+          <div><span>Job photo (Teletalk / BPSC)</span><b>300×300 px · &lt;100 KB</b></div>
+          <div><span>Signature</span><b>300×80 px · &lt;60 KB</b></div>
+          <div><span>Passport photo</span><b>45×55 mm · print sheet</b></div>
+          <div><span>Exact-KB compress</span><b>100 / 50 / 20 KB</b></div>
+        </div>
+        <Ticks />
+      </div>
+      <div><HeroResizer /></div>
+    </section>
+    <section className="tools">
+      <div className="tools-head"><h2>All tools <span>— সব free</span></h2><span>Index · A–Z</span></div>
+      <div className="index">
+        {CARDS.map(([, name, desc, href], i) => (
+          <a className="irow" key={href} href={href}>
+            <span className="no">{String(i + 1).padStart(2, '0')}</span>
+            <span className="name">{name}</span>
+            <span className="desc">{desc}</span>
+            <span className="go">→</span>
+          </a>
+        ))}
+      </div>
+    </section>
+    <section className="section">
+      <h2>Why people <span>stay</span></h2>
+      <div className="howto">
+        <p>Most photo sites make you upload your picture to their server, wait in a queue, then hit a daily limit. Here the work happens in your own browser — the same maths, none of the waiting, and your photo never leaves your device.</p>
+        <p>Every tool is deterministic: ask for 300×300 under 100KB and you get exactly 300×300 under 100KB, every single time. No AI guessing, no blurry surprises.</p>
+      </div>
+    </section>
+  </>);
+}
+
+interface PageDef extends Route { render: () => React.ReactNode }
+
+const exactKbPage = (kb: number, blurb: string, faqExtra: [string, string][]): PageDef => ({
+  path: `/compress-image-to-${kb}kb`,
+  title: `Compress Image to ${kb}KB Online Free — No Upload | ${BRAND}`,
+  description: `Compress any JPG, PNG, WebP or HEIC photo to under ${kb}KB, free and unlimited. Runs in your browser — your photo never uploads.`,
+  render: () => (
+    <ToolPage badge={`Under ${kb}KB · Free · No upload`}
+      title={<>Compress image to <span className="hl">{kb}KB</span></>}
+      lede={blurb}
+      faq={[...faqExtra, PRIVACY_FAQ, FREE_FAQ, HEIC_FAQ]}
+      related={[['Compress to 100KB', '/compress-image-to-100kb'], ['Compress to 50KB', '/compress-image-to-50kb'],
+        ['Compress to 20KB', '/compress-image-to-20kb'], ['Job photo resizer', '/job-photo-resizer'],
+        ['Image compressor', '/image-compressor'], ['Photo resizer', '/']].filter(([, h]) => h !== `/compress-image-to-${kb}kb`) as [string, string][]}>
+      <ExactKb targetKB={kb} />
+    </ToolPage>
+  ),
+});
+
+export const PAGES: PageDef[] = [
+  {
+    path: '/',
+    title: `Photo Resizer & Compressor — Exact KB, Free, No Upload | ${BRAND}`,
+    description: 'Resize photos to 300×300, signatures to 300×80, compress under 100KB — free, unlimited, in your browser. Your photo never uploads.',
+    render: () => <Home />,
+  },
+  exactKbPage(100,
+    'The classic form limit. Job applications, exam portals and government forms love a 100KB ceiling — this tool lands your photo safely under it without turning it to mush.',
+    [['Will the quality survive?', 'We search for the highest JPG quality that still fits under 100KB, so you keep as much detail as the limit allows. For a normal phone photo the result still looks clean.'],
+     ['My photo is 5MB. Can it really get under 100KB?', 'Yes. Quality comes down first; if that is not enough, the dimensions shrink a little too. You always get a file under the limit.']]),
+  exactKbPage(50,
+    'A tighter limit for stricter portals. Fifty kilobytes is small, but with smart quality search your photo stays readable and recognisable.',
+    [['Where is 50KB asked for?', 'Some exam and admission portals, older government forms, and email systems with small attachment limits. If your form says 50KB, this page is built for it.'],
+     ['Will faces still be clear?', 'At 50KB a portrait stays recognisable, though fine detail softens. Cropping tighter around the face before compressing helps a lot.']]),
+  exactKbPage(20,
+    'The extreme limit — tiny files for the oldest portals. Twenty kilobytes means real squeezing, and this tool does it as gently as the maths allows.',
+    [['Who still asks for 20KB?', 'A few legacy admission and job portals, mostly for signatures and small ID photos. If the form insists, this is the page.'],
+     ['How bad will it look?', 'Honestly: soft. 20KB is very little room. A tight crop and a plain background give the best result — busy backgrounds waste the budget.']]),
+  {
+    path: '/job-photo-resizer',
+    title: `Job Photo Resizer — 300×300 px Under 100KB | ${BRAND}`,
+    description: 'Make a 300×300 px JPG under 100KB for Teletalk, BPSC, NTRCA and other job applications. Free, in your browser, no upload.',
+    render: () => (
+      <ToolPage badge="300×300 · Under 100KB · JPG"
+        title={<>Job photo <span className="hl">resizer</span></>}
+        lede="Teletalk, BPSC, NTRCA — the form wants 300×300 pixels, JPG, under 100KB. Drop your photo, download the exact spec, done. চাকরির আবেদনের ছবি এক ক্লিকে।"
+        faq={[['What exact spec do BD job forms want?', 'Most ask for a colour photo 300×300 px, JPG format, file size under 100KB. That is exactly what this tool produces.'],
+          ['My photo is a selfie with stuff behind me. OK?', 'The tool crops to a square around the centre. A plain background and your face filling most of the frame gives the safest result for any form.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Signature resizer', '/signature-resizer'], ['Compress to 100KB', '/compress-image-to-100kb'],
+          ['Passport size photo', '/passport-size-photo-maker'], ['Photo resizer', '/']]}>
+        <FixedSpec w={300} h={300} kb={100} noun="job photo" />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/signature-resizer',
+    title: `Signature Resizer — 300×80 px Under 60KB, White Background | ${BRAND}`,
+    description: 'Resize your signature to 300×80 px JPG under 60KB with the paper background cleaned to white. Free, in your browser, no upload.',
+    render: () => (
+      <ToolPage badge="300×80 · Under 60KB · White bg"
+        title={<>Signature <span className="hl">resizer</span></>}
+        lede="Sign on white paper, take a photo, drop it here. You get 300×80 pixels, under 60KB, with the grey paper cleaned to pure white and the ink kept dark."
+        faq={[['How do I photograph my signature?', 'Sign with a black or blue pen on plain white paper, in good light, and fill the frame. The cleaner the photo, the cleaner the result.'],
+          ['How does the white cleanup work?', 'Plain maths: bright pixels become pure white, dark ink stays dark. No AI, so your signature shape is never redrawn or changed.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Job photo resizer', '/job-photo-resizer'], ['Compress to 20KB', '/compress-image-to-20kb'],
+          ['Crop image', '/crop-image'], ['Photo resizer', '/']]}>
+        <FixedSpec w={300} h={80} kb={60} cleanWhite noun="signature" />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/image-compressor',
+    title: `Image Compressor — Batch Compress Photos Free | ${BRAND}`,
+    description: 'Batch compress JPG, PNG, WebP and HEIC photos with a quality slider. Free, unlimited, in your browser — nothing uploads.',
+    render: () => (
+      <ToolPage badge="Batch · Quality slider · No limit"
+        title={<>Image <span className="hl">compressor</span></>}
+        lede="A whole folder of heavy photos? Add them all, pick a quality, and download lighter JPGs. Seventy-five is the sweet spot for most photos."
+        faq={[['What quality should I pick?', 'Around 75 keeps photos looking clean at a fraction of the size. For web thumbnails 60 is fine; for print, stay at 90 or above.'],
+          ['Does compression change the dimensions?', 'No — pixels stay the same, only the file weight drops. If you also need smaller dimensions, use the photo resizer.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Compress to 100KB', '/compress-image-to-100kb'], ['Photo resizer', '/'],
+          ['WebP converter', '/webp-converter'], ['HEIC to JPG', '/heic-to-jpg']]}>
+        <Compressor />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/passport-size-photo-maker',
+    title: `Passport Size Photo Maker — 45×55mm + Print Sheet | ${BRAND}`,
+    description: 'Make 45×55mm, 35×45mm or 2×2 inch passport photos at 300 DPI with a 4×6 print sheet. Free, in your browser, no upload.',
+    render: () => (
+      <ToolPage badge="45×55mm · 300 DPI · Print sheet"
+        title={<>Passport size <span className="hl">photo maker</span></>}
+        lede="Exact passport and visa sizes at print resolution, plus a 4×6 sheet you can take to any studio. Shoot against a plain wall — this tool sizes and crops, it does not fake a background."
+        faq={[['Which size do I need?', 'Bangladesh and most EU passports use 45×55mm. UK and Schengen visas use 35×45mm. US passport and visa photos are 2×2 inch. Always check your form — requirements change.'],
+          ['Can you make my background white?', 'No, and we will not pretend otherwise. Background replacement needs AI and often looks wrong around hair. A plain light wall behind you beats any fake.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Job photo resizer', '/job-photo-resizer'], ['Crop image', '/crop-image'],
+          ['Compress to 100KB', '/compress-image-to-100kb'], ['Photo resizer', '/']]}>
+        <Passport />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/jpg-to-png',
+    title: `JPG to PNG Converter — Batch, Free, No Upload | ${BRAND}`,
+    description: 'Convert JPG photos to PNG in batch, free and unlimited. Runs in your browser — your photos never upload.',
+    render: () => (
+      <ToolPage badge="Batch · Lossless PNG out"
+        title={<>JPG to <span className="hl">PNG</span></>}
+        lede="Need PNG for a form, a design tool or a transparent-ready workflow? Convert a whole batch at once, right on your device."
+        faq={[['Will PNG make my photo sharper?', 'No. PNG is lossless from here on, but it cannot invent detail the JPG already threw away. The file will usually get bigger, not better.'],
+          ['Does the PNG get a transparent background?', 'No — conversion keeps the photo exactly as it is, background included.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['PNG to JPG', '/png-to-jpg'], ['WebP converter', '/webp-converter'],
+          ['Image compressor', '/image-compressor'], ['HEIC to JPG', '/heic-to-jpg']]}>
+        <FormatConvert fixed="image/png" title="Convert JPG to PNG" hint="Output is lossless PNG at the same dimensions." />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/png-to-jpg',
+    title: `PNG to JPG Converter — Batch, Free, No Upload | ${BRAND}`,
+    description: 'Convert PNG images to JPG in batch to shrink file size. Free, unlimited, in your browser — nothing uploads.',
+    render: () => (
+      <ToolPage badge="Batch · Much smaller files"
+        title={<>PNG to <span className="hl">JPG</span></>}
+        lede="PNG photos are heavy. Turn them into JPG and watch the megabytes fall off — handy for forms that only accept JPG."
+        faq={[['What happens to transparency?', 'JPG has no transparency, so clear areas become white. For logos on white that is usually exactly what you want.'],
+          ['How much smaller will it get?', 'For photos, often five to ten times smaller. For flat graphics with text, JPG can look fuzzy — keep those as PNG.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['JPG to PNG', '/jpg-to-png'], ['Compress to 100KB', '/compress-image-to-100kb'],
+          ['WebP converter', '/webp-converter'], ['Image compressor', '/image-compressor']]}>
+        <FormatConvert fixed="image/jpeg" title="Convert PNG to JPG" hint="Transparent areas become white. Output is high-quality JPG." />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/webp-converter',
+    title: `WebP Converter — To & From WebP, Free | ${BRAND}`,
+    description: 'Convert JPG and PNG to WebP for lighter web pages, or WebP back to JPG/PNG. Batch, free, in your browser.',
+    render: () => (
+      <ToolPage badge="Batch · Lighter web images"
+        title={<>WebP <span className="hl">converter</span></>}
+        lede="WebP files are roughly a third lighter than JPG at the same quality — great for websites. Or convert a downloaded WebP back to JPG when a form refuses it."
+        faq={[['Why convert to WebP?', 'Smaller pages load faster and rank better. Most modern browsers display WebP without trouble.'],
+          ['Why convert WebP back to JPG?', 'Some forms, printers and older apps still reject WebP. JPG works everywhere.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['JPG to PNG', '/jpg-to-png'], ['PNG to JPG', '/png-to-jpg'],
+          ['Image compressor', '/image-compressor'], ['HEIC to JPG', '/heic-to-jpg']]}>
+        <FormatConvert title="Convert to or from WebP" hint="Pick the output format, add photos, convert the batch." />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/heic-to-jpg',
+    title: `HEIC to JPG Converter — iPhone Photos, No Upload | ${BRAND}`,
+    description: 'Convert iPhone HEIC photos to JPG in batch, on your own device. Free, unlimited, nothing uploads.',
+    render: () => (
+      <ToolPage badge="Batch · On-device conversion"
+        title={<>HEIC to <span className="hl">JPG</span></>}
+        lede="iPhone photos that Windows and job forms refuse to open? Convert HEIC to JPG right here — the conversion happens on your device, not on some stranger's server."
+        faq={[['What is HEIC?', 'Apple\'s photo format since iOS 11. Great compression, poor compatibility — many forms and older apps cannot open it. JPG fixes that.'],
+          ['Is quality lost?', 'A little, as with any JPG save, but at high quality the difference is invisible for normal use.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Compress to 100KB', '/compress-image-to-100kb'], ['Job photo resizer', '/job-photo-resizer'],
+          ['PNG to JPG', '/png-to-jpg'], ['Image to PDF', '/image-to-pdf']]}>
+        <FormatConvert fixed="image/jpeg" title="Convert HEIC to JPG" hint="Add HEIC photos — each is decoded on your device and saved as JPG." />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/image-to-pdf',
+    title: `Image to PDF Converter — Photos to One PDF, Free | ${BRAND}`,
+    description: 'Turn JPG, PNG, WebP or HEIC photos into one tidy PDF, in the order you choose. Free, in your browser, no upload.',
+    render: () => (
+      <ToolPage badge="Reorder pages · A4 PDF"
+        title={<>Image to <span className="hl">PDF</span></>}
+        lede="Certificates, documents, homework pages — arrange your photos in order and download one clean PDF, built on your device."
+        faq={[['How many photos can I add?', 'As many as your device can hold in memory. Each photo becomes one A4 page, centred and fitted.'],
+          ['Can I reorder pages?', 'Yes — use the up and down arrows before making the PDF.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['PDF to JPG', '/pdf-to-jpg'], ['HEIC to JPG', '/heic-to-jpg'],
+          ['Image compressor', '/image-compressor'], ['Collage maker', '/collage-maker']]}>
+        <ImageToPdf />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/pdf-to-jpg',
+    title: `PDF to JPG Converter — Every Page as an Image | ${BRAND}`,
+    description: 'Convert PDF pages to sharp JPG or PNG images, free and unlimited. Rendered in your browser — the PDF never uploads.',
+    render: () => (
+      <ToolPage badge="2× sharp rendering · JPG or PNG"
+        title={<>PDF to <span className="hl">JPG</span></>}
+        lede="Need a page as a picture for a form or a chat? Every page comes out as a clean, sharp image — rendered on your device."
+        faq={[['How sharp are the images?', 'Pages render at twice the PDF\'s nominal size, so text stays crisp when zoomed or printed small.'],
+          ['Password-protected PDFs?', 'Those cannot be opened here — remove the password first with the app that created it.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Image to PDF', '/image-to-pdf'], ['Compress to 100KB', '/compress-image-to-100kb'],
+          ['Crop image', '/crop-image'], ['PNG to JPG', '/png-to-jpg']]}>
+        <PdfToJpg />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/crop-image',
+    title: `Crop Image Online — Square, Circle & Ratio Crops | ${BRAND}`,
+    description: 'Crop photos square, circle, 4:3, 16:9, 9:16 and more, with zoom and positioning. Free, in your browser, no upload.',
+    render: () => (
+      <ToolPage badge="Square · Circle · Ratios"
+        title={<>Crop <span className="hl">image</span></>}
+        lede="Profile-pic square, transparent-corner circle, story-tall 9:16 — pick the shape, slide the framing, download."
+        faq={[['Does a circle crop keep transparency?', 'Yes — circle crops download as PNG with transparent corners, ready for profile pictures and logos.'],
+          ['Is resolution kept?', 'The crop uses your photo\'s real pixels, up to 1600px on the long side, so it stays sharp.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Social media sizes', '/social-media-image-size'], ['Passport size photo', '/passport-size-photo-maker'],
+          ['Rotate image', '/rotate-image'], ['Photo resizer', '/']]}>
+        <Crop />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/rotate-image',
+    title: `Rotate Image Online — Turn & Flip Photos Free | ${BRAND}`,
+    description: 'Rotate photos 90 degrees or flip them horizontally and vertically, at full resolution. Free, in your browser, no upload.',
+    render: () => (
+      <ToolPage badge="90° turns · Mirror flip"
+        title={<>Rotate <span className="hl">image</span></>}
+        lede="Phone held sideways, document scanned upside down, selfie mirrored the wrong way — fix the orientation in two taps."
+        faq={[['Will quality drop?', 'The photo is re-saved as high-quality JPG. Rotating by exact 90-degree steps loses nothing visible.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Crop image', '/crop-image'], ['Photo resizer', '/'],
+          ['Image to PDF', '/image-to-pdf'], ['Collage maker', '/collage-maker']]}>
+        <Rotate />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/add-watermark',
+    title: `Add Watermark to Photo — Free, No Upload | ${BRAND}`,
+    description: 'Stamp your name or logo text on photos, corner or tiled diagonally. Free, unlimited, in your browser.',
+    render: () => (
+      <ToolPage badge="Corner or tiled · Your text"
+        title={<>Add <span className="hl">watermark</span></>}
+        lede="Selling through Facebook or posting your work? Put your name on the photo so reposts still point back to you."
+        faq={[['Corner or tiled — which is safer?', 'A corner mark is polite but easy to crop out. A faint diagonal tile across the whole photo is much harder to remove.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Add text to photo', '/add-text-to-photo'], ['Social media sizes', '/social-media-image-size'],
+          ['Collage maker', '/collage-maker'], ['Image compressor', '/image-compressor']]}>
+        <TextTool mode="watermark" />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/add-text-to-photo',
+    title: `Add Text to Photo Online — Name, Date, Caption | ${BRAND}`,
+    description: 'Write a name, date or caption on your photo with a clean label. Free, full resolution, in your browser.',
+    render: () => (
+      <ToolPage badge="Name · Date · Caption"
+        title={<>Add text to <span className="hl">photo</span></>}
+        lede="A name and date for a form photo, a caption for a listing, a label for a screenshot — typed once, placed exactly."
+        faq={[['Can I write in Bangla?', 'Yes — type or paste Bangla text and it renders with the site\'s Bangla font.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Add watermark', '/add-watermark'], ['Collage maker', '/collage-maker'],
+          ['Social media sizes', '/social-media-image-size'], ['Crop image', '/crop-image']]}>
+        <TextTool mode="text" />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/collage-maker',
+    title: `Collage Maker — Side-by-Side & Grid Photo Collages | ${BRAND}`,
+    description: 'Join 2–6 photos side by side or in a grid with your gap and background colour. Free, in your browser, no upload.',
+    render: () => (
+      <ToolPage badge="2–6 photos · Grid or row"
+        title={<>Collage <span className="hl">maker</span></>}
+        lede="Before and after, product angles, a family grid for the timeline — joined into one frame in seconds."
+        faq={[['Are photos cropped?', 'Each photo fills its square cell, centre-cropped. For before/after shots taken from the same angle this lines up nicely.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Add text to photo', '/add-text-to-photo'], ['Social media sizes', '/social-media-image-size'],
+          ['Image to PDF', '/image-to-pdf'], ['Crop image', '/crop-image']]}>
+        <Collage />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/social-media-image-size',
+    title: `Social Media Image Sizes — FB Cover, YT Thumbnail, IG Post | ${BRAND}`,
+    description: 'Resize photos to exact Facebook, YouTube and Instagram dimensions with smart cropping. Free, in your browser, no upload.',
+    render: () => (
+      <ToolPage badge="FB · YouTube · Instagram exact px"
+        title={<>Social media <span className="hl">image sizes</span></>}
+        lede="Facebook cover 820×312, YouTube thumbnail 1280×720, Instagram post 1080×1080 — exact platform pixels, cropped to fill, never stretched."
+        faq={[['Why exact pixels matter?', 'Upload the wrong size and the platform crops or stretches for you, usually through someone\'s face. Exact size means you choose the framing.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Crop image', '/crop-image'], ['Add watermark', '/add-watermark'],
+          ['Collage maker', '/collage-maker'], ['Image compressor', '/image-compressor']]}>
+        <SocialSize />
+      </ToolPage>
+    ),
+  },
+];
+
+export const ROUTES: Route[] = PAGES.map(({ path, title, description }) => ({ path, title, description }));
+
+export function App({ path }: { path: string }) {
+  const clean = path.length > 1 ? path.replace(/\/$/, '') : path;
+  const page = PAGES.find(p => p.path === clean) ?? PAGES[0];
+  return <Layout>{page.render()}</Layout>;
+}
