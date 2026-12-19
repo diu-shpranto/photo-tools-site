@@ -1,4 +1,4 @@
-# photolab. (placeholder name — final name TBD by Pranto)
+# PhotoResizeX
 
 Deterministic photo tools that run entirely in the browser: exact-KB
 resize/compress, job photo 300×300, signature 300×80, passport sizes,
