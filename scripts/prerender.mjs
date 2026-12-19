@@ -10,7 +10,11 @@ const template = readFileSync(join(root, 'dist/index.html'), 'utf8');
 const { render, ROUTES } = await import(join(root, 'dist-ssr/entry-server.js'));
 
 for (const route of ROUTES) {
+  const hreflang = (route.alt ?? []).map(([l, href]) =>
+    `<link rel="alternate" hreflang="${l}" href="${ORIGIN}${href}">`).join('\n');
   const html = template
+    .replaceAll('<!--LANG-->', route.lang ?? 'en')
+    .replaceAll('<!--HREFLANG-->', hreflang)
     .replaceAll('<!--TITLE-->', route.title)
     .replaceAll('<!--DESCRIPTION-->', route.description)
     .replaceAll('<!--ORIGIN-->', ORIGIN)
@@ -23,6 +27,8 @@ for (const route of ROUTES) {
 }
 // Branded 404 (Vercel serves /404.html automatically for static output).
 writeFileSync(join(root, 'dist/404.html'), template
+  .replaceAll('<!--LANG-->', 'en')
+  .replaceAll('<!--HREFLANG-->', '')
   .replaceAll('<!--TITLE-->', 'Page not found — photo tools')
   .replaceAll('<!--DESCRIPTION-->', 'This page does not exist. Free photo tools: resize to 300×300, compress under 100KB, passport sizes — in your browser, no upload.')
   .replaceAll('<!--ORIGIN-->', ORIGIN)

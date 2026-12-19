@@ -1,7 +1,7 @@
 // Headless verification: every route's prerendered HTML + real tool runs
 // with sample files in /tmp/pt-test (photo.jpg/png/heic, signature.jpg, doc.pdf).
 import { createServer } from 'node:http';
-import { readFileSync, existsSync, statSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, statSync, mkdirSync } from 'node:fs';
 import { join, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -484,6 +484,64 @@ for (const path of ['/image-to-text', '/qr-code-generator']) {
   check(`mobile ${path} no overflow`, m.scrollW <= 390, `scrollW=${m.scrollW}`);
 }
 
+
+// --- feature batch 3: compress PDF, merge PDF, Bangla pages ---
+{
+  const orig = statSync(`${T}/big-scan.pdf`).size;
+  await goto('/compress-pdf');
+  await clickBtn('Smallest');
+  await page.setInputFiles('input[type=file]', `${T}/big-scan.pdf`);
+  await page.waitForFunction(() => document.body.innerText.includes('smaller'), null, { timeout: 60000 });
+  const { name, bytes } = await downloadAfter(() => clickBtn('Download'));
+  check('compress pdf shrinks big scan', name.endsWith('.pdf') && bytes.toString('ascii', 0, 4) === '%PDF' && bytes.length < orig,
+    `${(orig / 1024).toFixed(0)}KB -> ${(bytes.length / 1024).toFixed(0)}KB`);
+  writeFileSync(`${T}/compressed-out.pdf`, bytes);
+  await goto('/pdf-to-jpg');
+  await page.setInputFiles('input[type=file]', `${T}/compressed-out.pdf`);
+  await page.waitForFunction(() => document.querySelectorAll('.filerow').length >= 2, null, { timeout: 60000 });
+  const rows = await page.locator('.filerow').count();
+  check('compressed pdf keeps 2 pages', rows === 2, `rows=${rows}`);
+}
+{
+  await goto('/merge-pdf');
+  await page.setInputFiles('input[type=file]', [`${T}/doc.pdf`, `${T}/big-scan.pdf`]);
+  await page.waitForFunction(() => document.body.innerText.includes('Merge 2 PDFs (3 pages)'), null, { timeout: 60000 });
+  await clickBtn('Merge 2 PDFs');
+  await page.waitForFunction(() => document.body.innerText.includes('Download merged.pdf'), null, { timeout: 60000 });
+  const { name, bytes } = await downloadAfter(() => clickBtn('Download merged.pdf'));
+  check('merge pdf downloads merged file', name === 'merged.pdf' && bytes.toString('ascii', 0, 4) === '%PDF',
+    `${name} ${(bytes.length / 1024).toFixed(0)}KB`);
+  writeFileSync(`${T}/merged-out.pdf`, bytes);
+  await goto('/pdf-to-jpg');
+  await page.setInputFiles('input[type=file]', `${T}/merged-out.pdf`);
+  await page.waitForFunction(() => document.querySelectorAll('.filerow').length >= 3, null, { timeout: 90000 });
+  const rows = await page.locator('.filerow').count();
+  check('merged pdf has 1+2=3 pages', rows === 3, `rows=${rows}`);
+}
+{
+  const bnHtml = await (await fetch(base + '/bn')).text();
+  check('bn home lang + hreflang', bnHtml.includes('<html lang="bn">') && bnHtml.includes('hreflang="bn"') && bnHtml.includes('hreflang="en"'));
+  await goto('/bn/job-photo-resizer'); await upload(`${T}/photo.jpg`);
+  await clickBtn('300×300 তৈরি করুন'); await page.waitForTimeout(900);
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('bn job photo 300x300 under 100KB', w === 300 && h === 300 && bytes.length < 100 * 1024, `${w}x${h} ${(bytes.length / 1024).toFixed(1)}KB`);
+  await goto('/bn/signature-resizer'); await upload(`${T}/signature.jpg`);
+  await clickBtn('300×80 তৈরি করুন'); await page.waitForTimeout(900);
+  const sig = await downloadAfter(() => clickBtn('Download'));
+  const [sw, sh] = jpgDims(sig.bytes);
+  check('bn signature 300x80 under 60KB', sw === 300 && sh === 80 && sig.bytes.length < 60 * 1024, `${sw}x${sh} ${(sig.bytes.length / 1024).toFixed(1)}KB`);
+  await goto('/bn/compress-image-to-100kb'); await upload(`${T}/photo.jpg`);
+  await clickBtn('100KB-এর নিচে করুন'); await page.waitForTimeout(900);
+  const comp = await downloadAfter(() => clickBtn('Download'));
+  check('bn compress under 100KB', isJpg(comp.bytes) && comp.bytes.length < 100 * 1024, `${(comp.bytes.length / 1024).toFixed(1)}KB`);
+}
+for (const path of ['/compress-pdf', '/merge-pdf', '/bn', '/bn/job-photo-resizer']) {
+  await mobile.goto(base + path, { waitUntil: 'networkidle' });
+  const m = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth }));
+  check(`mobile ${path} no overflow`, m.scrollW <= 390, `scrollW=${m.scrollW}`);
+}
+
 // --- screenshots ---
 mkdirSync(join(root, 'screenshots'), { recursive: true });
 await goto('/'); await page.screenshot({ path: join(root, 'screenshots/home-desktop.png') });
@@ -584,6 +642,29 @@ await mobile.goto(base + '/qr-code-generator', { waitUntil: 'networkidle' });
 await mobile.waitForTimeout(1000);
 await mobile.evaluate(() => window.scrollTo(0, 0));
 await mobile.screenshot({ path: join(root, 'screenshots/feature2-qr-mobile.png') });
+
+// feature3 screenshots: compress result, merge list, Bangla home + job photo
+await goto('/compress-pdf');
+await page.setInputFiles('input[type=file]', `${T}/big-scan.pdf`);
+await page.waitForFunction(() => document.body.innerText.includes('smaller'), null, { timeout: 60000 });
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/feature3-compress-pdf-desktop.png') });
+await mobile.goto(base + '/compress-pdf', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => window.scrollTo(0, 0));
+await mobile.screenshot({ path: join(root, 'screenshots/feature3-compress-pdf-mobile.png') });
+await goto('/merge-pdf');
+await page.setInputFiles('input[type=file]', [`${T}/doc.pdf`, `${T}/big-scan.pdf`]);
+await page.waitForFunction(() => document.body.innerText.includes('Merge 2 PDFs (3 pages)'), null, { timeout: 60000 });
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/feature3-merge-pdf-desktop.png') });
+await goto('/bn');
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/feature3-bn-home-desktop.png') });
+await mobile.goto(base + '/bn/job-photo-resizer', { waitUntil: 'networkidle' });
+await mobile.setInputFiles('input[type=file]', `${T}/photo.jpg`);
+await mobile.waitForTimeout(1200);
+await mobile.evaluate(() => window.scrollTo(0, 0));
+await mobile.screenshot({ path: join(root, 'screenshots/feature3-bn-job-mobile.png') });
 console.log('screenshots written');
 
 await browser.close();

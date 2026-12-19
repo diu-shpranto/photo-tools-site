@@ -49,3 +49,18 @@ for lang in ('eng', 'ben'):
         urllib.request.urlretrieve(
             f'https://cdn.jsdelivr.net/npm/@tesseract.js-data/{lang}/4.0.0_best_int/{lang}.traineddata.gz', dest)
 print('fixtures:', sorted(os.listdir('/tmp/pt-test')))
+# Feature batch 3: heavy 2-page scanned-style PDF the compressor must shrink.
+scan_pages = []
+for pno in range(2):
+    pg = Image.new('RGB', (1240, 1754))
+    pp = pg.load()
+    for y in range(1754):
+        for x in range(1240):
+            n = random.randint(-45, 45)
+            pp[x, y] = (max(0, min(255, 200 + n)), max(0, min(255, 195 + n)), max(0, min(255, 180 + n)))
+    dd = ImageDraw.Draw(pg)
+    for i in range(20):
+        dd.rectangle([100, 120 + i * 78, 100 + random.randint(700, 1040), 150 + i * 78], fill=(40, 40, 40))
+    scan_pages.append(pg)
+scan_pages[0].save('/tmp/pt-test/big-scan.pdf', save_all=True, append_images=scan_pages[1:], quality=96)
+print('fixtures done')

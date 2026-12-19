@@ -29,7 +29,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <Logo />
       <span>Free photo tools that run in your browser. Your photos stay on your device.</span>
       <nav>{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}
-        <a href="/privacy">Privacy</a><a href="/about">About</a></nav>
+        <a href="/privacy">Privacy</a><a href="/about">About</a><a href="/bn">বাংলা</a></nav>
     </div></footer>
   </>);
 }

@@ -6,8 +6,10 @@ import { FormatConvert, ImageToPdf, PdfToJpg } from './tools/convert';
 import { Passport, Crop, Rotate, TextTool, Collage, SocialSize } from './tools/edit';
 import { JobPhotoAndSignature } from './tools/jobform';
 import { ImageToText, QrCodeGenerator } from './tools/text';
+import { CompressPdf, MergePdf } from './tools/pdftools';
+import { BnHome } from './tools/bangla';
 
-export interface Route { path: string; title: string; description: string }
+export interface Route { path: string; title: string; description: string; lang?: string; alt?: [string, string][] }
 
 const PRIVACY_FAQ: [string, string] = ['Is my photo uploaded anywhere?',
   'No. Every tool on this site runs inside your browser, on your own device. Your photo is never sent to a server, so there is nothing for anyone to see, store or leak.'];
@@ -35,6 +37,9 @@ const CARDS: [string, string, string, string][] = [
   ['W', 'WebP converter', 'To and from WebP for lighter web pages.', '/webp-converter'],
   ['文', 'Image to text (OCR)', 'Screenshot or photo to copyable text — English and Bangla.', '/image-to-text'],
   ['▞', 'QR code generator', 'Link or text to a print-ready QR PNG. Reader included.', '/qr-code-generator'],
+  ['⇩PDF', 'Compress PDF', 'Shrink scanned PDFs for email and form uploads.', '/compress-pdf'],
+  ['⊞', 'Merge PDF', 'Many PDFs into one file, in your order.', '/merge-pdf'],
+  ['বাং', 'বাংলা version', 'ছবি রিসাইজ, স্বাক্ষর রিসাইজ — সব tool বাংলায়।', '/bn'],
 ];
 
 function Home() {
@@ -65,7 +70,7 @@ function Home() {
       <div className="rows">
         {CARDS.map(([, name, desc, href], i) => (
           <a className="trow" key={href} href={href}>
-            <span className="kanji">{['一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六','十七','十八'][i]}</span>
+            <span className="kanji">{['一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十','二十一'][i]}</span>
             <h3>{name}</h3>
             <p>{desc}</p>
             <i>→</i>
@@ -172,6 +177,7 @@ const exactKbPage = (kb: number, blurb: string, faqExtra: [string, string][]): P
 export const PAGES: PageDef[] = [
   {
     path: '/',
+    alt: [['en', '/'], ['bn', '/bn'], ['x-default', '/']],
     title: `Photo Resizer & Compressor — Exact KB, Free, No Upload | ${BRAND}`,
     description: 'Resize photos to 300×300, signatures to 300×80, compress under 100KB — free, unlimited, in your browser. Your photo never uploads.',
     render: () => <Home />,
@@ -190,6 +196,7 @@ export const PAGES: PageDef[] = [
      ['How bad will it look?', 'Honestly: soft. 20KB is very little room. A tight crop and a plain background give the best result — busy backgrounds waste the budget.']]),
   {
     path: '/job-photo-resizer',
+    alt: [['en', '/job-photo-resizer'], ['bn', '/bn/job-photo-resizer'], ['x-default', '/job-photo-resizer']],
     title: `Job Photo Resizer — 300×300 px Under 100KB | ${BRAND}`,
     description: 'Make a 300×300 px JPG under 100KB for Teletalk, BPSC, NTRCA and other job applications. Free, in your browser, no upload.',
     render: () => (
@@ -207,6 +214,7 @@ export const PAGES: PageDef[] = [
   },
   {
     path: '/signature-resizer',
+    alt: [['en', '/signature-resizer'], ['bn', '/bn/signature-resizer'], ['x-default', '/signature-resizer']],
     title: `Signature Resizer — 300×80 px Under 60KB, White Background | ${BRAND}`,
     description: 'Resize your signature to 300×80 px JPG under 60KB with the paper background cleaned to white. Free, in your browser, no upload.',
     render: () => (
@@ -353,8 +361,8 @@ export const PAGES: PageDef[] = [
         faq={[['How many photos can I add?', 'As many as your device can hold in memory. Each photo becomes one A4 page, centred and fitted.'],
           ['Can I reorder pages?', 'Yes — use the up and down arrows before making the PDF.'],
           PRIVACY_FAQ, FREE_FAQ]}
-        related={[['PDF to JPG', '/pdf-to-jpg'], ['HEIC to JPG', '/heic-to-jpg'],
-          ['Image compressor', '/image-compressor'], ['Collage maker', '/collage-maker']]}>
+        related={[['PDF to JPG', '/pdf-to-jpg'], ['Compress PDF', '/compress-pdf'], ['Merge PDF', '/merge-pdf'],
+          ['HEIC to JPG', '/heic-to-jpg'], ['Image compressor', '/image-compressor']]}>
         <ImageToPdf />
       </ToolPage>
     ),
@@ -370,8 +378,8 @@ export const PAGES: PageDef[] = [
         faq={[['How sharp are the images?', 'Pages render at twice the PDF\'s nominal size, so text stays crisp when zoomed or printed small.'],
           ['Password-protected PDFs?', 'Those cannot be opened here — remove the password first with the app that created it.'],
           PRIVACY_FAQ, FREE_FAQ]}
-        related={[['Image to PDF', '/image-to-pdf'], ['Image to text (OCR)', '/image-to-text'],
-          ['Compress to 100KB', '/compress-image-to-100kb'], ['PNG to JPG', '/png-to-jpg']]}>
+        related={[['Image to PDF', '/image-to-pdf'], ['Compress PDF', '/compress-pdf'], ['Merge PDF', '/merge-pdf'],
+          ['Image to text (OCR)', '/image-to-text'], ['Compress to 100KB', '/compress-image-to-100kb']]}>
         <PdfToJpg />
       </ToolPage>
     ),
@@ -510,6 +518,108 @@ export const PAGES: PageDef[] = [
       </ToolPage>
     ),
   },
+
+  {
+    path: '/compress-pdf',
+    title: `Compress PDF Online Free — Shrink PDF Size, No Upload | ${BRAND}`,
+    description: 'Compress a PDF to a smaller file size for email and form uploads, free and unlimited. Runs in your browser — your PDF never uploads. Best for scanned documents.',
+    render: () => (
+      <ToolPage badge="Smaller PDF · 3 strengths · No upload"
+        title={<>Compress <span className="hl">PDF</span></>}
+        lede="Form says the PDF must be under 2MB and yours is 18MB? Pick a strength, drop the file, download a lighter PDF — made on your device, never uploaded."
+        faq={[['How does it shrink the PDF?', 'Each page is re-rendered as a JPEG image at the resolution you pick (100, 150 or 200 DPI) and the PDF is rebuilt at the same page size. Scanned and photo PDFs usually shrink a lot; a PDF that is already lean may barely change, and the page will tell you honestly if so.'],
+          ['Can I still copy text from the result?', 'No — and that is the honest trade-off. Pages become images, so text cannot be selected. This tool is for scanned documents, certificates and photo PDFs. If you need copyable text, keep your original file.'],
+          ['Which strength should I pick?', 'Balanced (150 DPI) suits most scanned documents. Smallest (100 DPI) when a form has a tight MB limit. Sharper (200 DPI) if you may print it later.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Merge PDF', '/merge-pdf'], ['Image to PDF', '/image-to-pdf'], ['PDF to JPG', '/pdf-to-jpg'],
+          ['Image compressor', '/image-compressor']]}>
+        <CompressPdf />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/merge-pdf',
+    title: `Merge PDF Online Free — Combine PDFs, No Upload | ${BRAND}`,
+    description: 'Combine two or more PDFs into one file, in the order you choose. Free, unlimited, in your browser — your PDFs never upload and text stays text.',
+    render: () => (
+      <ToolPage badge="Combine PDFs · Your order · No upload"
+        title={<>Merge <span className="hl">PDF</span></>}
+        lede="Certificate, transcript, NID copy — three PDFs, one upload slot. Merge them into a single file in exactly your order, on your device."
+        faq={[['Is quality lost when merging?', 'No. Pages are copied across exactly as they are — text stays selectable, images keep their quality. Only the container changes.'],
+          ['How many PDFs can I merge?', 'As many as your device can hold in memory. Reorder them with the arrows before merging; the page count of each file is shown so you can sanity-check the result.'],
+          ['Password-protected PDFs?', 'Those cannot be opened here — remove the password first with the app that created it. The page will flag any file it cannot read instead of failing silently.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Compress PDF', '/compress-pdf'], ['Image to PDF', '/image-to-pdf'], ['PDF to JPG', '/pdf-to-jpg'],
+          ['Image to text (OCR)', '/image-to-text']]}>
+        <MergePdf />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/bn',
+    lang: 'bn',
+    alt: [['en', '/'], ['bn', '/bn'], ['x-default', '/']],
+    title: `ছবি রিসাইজ ও কমপ্রেস — ঠিক মাপ, ঠিক KB, Free | ${BRAND}`,
+    description: 'চাকরির আবেদনের ছবি 300×300, স্বাক্ষর 300×80, ছবি 100KB-এর নিচে — সব free, sign-up ছাড়া, ছবি upload হয় না।',
+    render: () => <BnHome />,
+  },
+  {
+    path: '/bn/job-photo-resizer',
+    lang: 'bn',
+    alt: [['en', '/job-photo-resizer'], ['bn', '/bn/job-photo-resizer'], ['x-default', '/job-photo-resizer']],
+    title: `ছবি রিসাইজ — চাকরির আবেদনের ছবি 300×300, 100KB-এর নিচে | ${BRAND}`,
+    description: 'Teletalk, BPSC, NTRCA চাকরির আবেদনের জন্য 300×300 px JPG ছবি 100KB-এর নিচে তৈরি করুন। Free, ছবি upload হয় না।',
+    render: () => (
+      <ToolPage badge="300×300 · 100KB-এর নিচে · JPG"
+        title={<>ছবি <span className="hl">রিসাইজ</span></>}
+        lede="Teletalk, BPSC, NTRCA — form চায় 300×300 pixel ছবি, JPG, 100KB-এর নিচে। ছবি দিন, ঠিক মাপের file download করুন। এক ক্লিকেই চাকরির আবেদনের ছবি।"
+        faq={[['চাকরির form-এ ঠিক কোন মাপ লাগে?', 'বেশিরভাগ সরকারি চাকরির আবেদনে রঙিন ছবি 300×300 px, JPG format, file size 100KB-এর নিচে চাওয়া হয়। এই tool ঠিক সেটাই তৈরি করে দেয়।'],
+          ['আমার ছবি কি upload হবে?', 'না। সব কাজ আপনার ফোনের browser-এই হয়। ছবি কোনো server-এ যায় না, কেউ দেখতেও পায় না।'],
+          ['সত্যিই কি free?', 'হ্যাঁ। Sign-up নেই, daily limit নেই, ছবিতে watermark-ও নেই। যতবার খুশি ব্যবহার করুন।']]}
+        related={[['স্বাক্ষর রিসাইজ', '/bn/signature-resizer'], ['ছবি কমপ্রেস 100KB', '/bn/compress-image-to-100kb'],
+          ['ছবি আর স্বাক্ষর একসাথে', '/job-photo-and-signature'], ['English version', '/job-photo-resizer']]}>
+        <FixedSpec bn w={300} h={300} kb={100} noun="job photo" />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/bn/signature-resizer',
+    lang: 'bn',
+    alt: [['en', '/signature-resizer'], ['bn', '/bn/signature-resizer'], ['x-default', '/signature-resizer']],
+    title: `স্বাক্ষর রিসাইজ — 300×80, 60KB-এর নিচে, সাদা background | ${BRAND}`,
+    description: 'স্বাক্ষরের ছবি 300×80 px JPG, 60KB-এর নিচে তৈরি করুন, কাগজের পেছনটা সাদা করে দেওয়া হয়। Free, upload হয় না।',
+    render: () => (
+      <ToolPage badge="300×80 · 60KB-এর নিচে · সাদা background"
+        title={<>স্বাক্ষর <span className="hl">রিসাইজ</span></>}
+        lede="সাদা কাগজে স্বাক্ষর করে ছবি তুলুন, এখানে দিন। পাবেন 300×80 pixel, 60KB-এর নিচে — ধূসর কাগজ সাদা হয়ে যাবে, কালি থাকবে গাঢ়।"
+        faq={[['স্বাক্ষরের ছবি কীভাবে তুলব?', 'সাদা কাগজে কালো বা নীল কলমে স্বাক্ষর করুন, ভালো আলোয়, frame ভরে ছবি তুলুন। ছবি যত পরিষ্কার, result তত পরিষ্কার।'],
+          ['সাদা background কীভাবে হয়?', 'সাধারণ হিসাব: উজ্জ্বল অংশ পুরো সাদা হয়, গাঢ় কালি গাঢ়ই থাকে। AI নয়, তাই আপনার স্বাক্ষরের আকৃতি কখনো বদলায় না।'],
+          ['আমার ছবি কি upload হবে?', 'না। সব কাজ আপনার ফোনের browser-এই হয়, ছবি কোথাও যায় না।']]}
+        related={[['ছবি রিসাইজ', '/bn/job-photo-resizer'], ['ছবি কমপ্রেস 100KB', '/bn/compress-image-to-100kb'],
+          ['ছবি আর স্বাক্ষর একসাথে', '/job-photo-and-signature'], ['English version', '/signature-resizer']]}>
+        <FixedSpec bn w={300} h={80} kb={60} cleanWhite noun="signature" />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/bn/compress-image-to-100kb',
+    lang: 'bn',
+    alt: [['en', '/compress-image-to-100kb'], ['bn', '/bn/compress-image-to-100kb'], ['x-default', '/compress-image-to-100kb']],
+    title: `ছবি কমপ্রেস 100KB — ছবির size কমান, Free | ${BRAND}`,
+    description: 'যেকোনো JPG, PNG, WebP বা HEIC ছবি 100KB-এর নিচে নামান। Free, limit নেই, ছবি upload হয় না।',
+    render: () => (
+      <ToolPage badge="100KB-এর নিচে · Free · Upload হয় না"
+        title={<>ছবি কমপ্রেস <span className="hl">100KB</span></>}
+        lede="চাকরির আবেদন, পরীক্ষার portal, সরকারি form — সবখানেই 100KB-এর সীমা। এই tool ছবিকে নিরাপদে তার নিচে নামায়, ছবি নষ্ট না করে।"
+        faq={[['Quality কি ঠিক থাকবে?', '100KB-এর ভিতরে যতটা বেশি quality রাখা যায়, ততটাই রাখা হয়। সাধারণ phone-এর ছবি পরিষ্কারই থাকে।'],
+          ['আমার ছবি 5MB, সত্যিই 100KB-এর নিচে হবে?', 'হ্যাঁ। আগে quality কমানো হয়, তাতে না হলে মাপও একটু কমে। শেষ পর্যন্ত সীমার নিচের file-ই পাবেন।'],
+          ['আমার ছবি কি upload হবে?', 'না। সব কাজ আপনার ফোনের browser-এই হয়, ছবি কোথাও যায় না।']]}
+        related={[['ছবি রিসাইজ', '/bn/job-photo-resizer'], ['স্বাক্ষর রিসাইজ', '/bn/signature-resizer'],
+          ['সব tool বাংলায়', '/bn'], ['English version', '/compress-image-to-100kb']]}>
+        <ExactKb bn targetKB={100} />
+      </ToolPage>
+    ),
+  },
   {
     path: '/privacy',
     title: `Privacy — Your Photos Never Leave Your Device | ${BRAND}`,
@@ -524,7 +634,7 @@ export const PAGES: PageDef[] = [
   },
 ];
 
-export const ROUTES: Route[] = PAGES.map(({ path, title, description }) => ({ path, title, description }));
+export const ROUTES: Route[] = PAGES.map(({ path, title, description, lang, alt }) => ({ path, title, description, lang, alt }));
 
 export function App({ path }: { path: string }) {
   const clean = path.length > 1 ? path.replace(/\/$/, '') : path;

@@ -12,7 +12,7 @@ async function renderResized(photo: Parameters<typeof renderCropCanvas>[0], w: n
 }
 
 /** Hero photo resizer: presets + custom px + optional exact-KB ceiling. */
-export function HeroResizer() {
+export function HeroResizer({ bn }: { bn?: boolean }) {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [w, setW] = useState(300); const [h, setH] = useState(300);
   const [kb, setKb] = useState(100); const [useKb, setUseKb] = useState(true);
@@ -46,7 +46,9 @@ export function HeroResizer() {
   };
 
   return (<>
-    <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or iPhone HEIC. We resize it on your device and hand it straight back." onFiles={load} />
+    <Dropzone title={bn ? 'এখানে ছবি দিন' : 'Drop your photo here'}
+      hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC। আপনার ফোনেই মাপ ঠিক করে ফেরত দেব।' : 'JPG, PNG, WebP or iPhone HEIC. We resize it on your device and hand it straight back.'}
+      buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
     <div className="chips">
       {([['300×300 job photo', 300, 300, 100], ['300×80 signature', 300, 80, 60],
         ['Under 100KB', 600, 600, 100], ['Under 50KB', 600, 600, 50]] as [string, number, number, number][]).map(([label, pw, ph, pkb]) => (
@@ -82,7 +84,7 @@ export function HeroResizer() {
 }
 
 /** Exact-KB compression page (100 / 50 / 20 KB presets). */
-export function ExactKb({ targetKB }: { targetKB: number }) {
+export function ExactKb({ targetKB, bn }: { targetKB: number; bn?: boolean }) {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
@@ -101,10 +103,14 @@ export function ExactKb({ targetKB }: { targetKB: number }) {
   };
   return (
     <div className="panel">
-      <h2>Compress to {targetKB}KB</h2>
-      <p className="sub">Pick a photo — we squeeze the JPG until it sits under {targetKB}KB, keeping as much quality as the limit allows.</p>
+      <h2>{bn ? `ছবি ${targetKB}KB-এর নিচে করুন` : `Compress to ${targetKB}KB`}</h2>
+      <p className="sub">{bn
+        ? `ছবি বেছে নিন — ${targetKB}KB-এর নিচে নামিয়ে দেব, quality যতটা রাখা যায় রেখে। ছবি আপনার ফোনেই থাকে, upload হয় না।`
+        : `Pick a photo — we squeeze the JPG until it sits under ${targetKB}KB, keeping as much quality as the limit allows.`}</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — converted on your device." onFiles={load} />
+        <Dropzone title={bn ? 'এখানে ছবি দিন' : 'Drop your photo here'}
+          hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC — সবই চলবে।' : 'JPG, PNG, WebP or HEIC — converted on your device.'}
+          buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -112,7 +118,7 @@ export function ExactKb({ targetKB }: { targetKB: number }) {
         <div ref={controlsRef}>
           <PhotoMeta photo={photo} />
           {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
-          <button className="btn" disabled={working} onClick={run}>{working ? 'Compressing…' : `Compress under ${targetKB}KB`}</button>
+          <button className="btn" disabled={working} onClick={run}>{working ? (bn ? 'কমপ্রেস হচ্ছে…' : 'Compressing…') : (bn ? `${targetKB}KB-এর নিচে করুন` : `Compress under ${targetKB}KB`)}</button>
         </div>
       )}
       {result && <ResultPreview result={result} />}
@@ -121,7 +127,7 @@ export function ExactKb({ targetKB }: { targetKB: number }) {
 }
 
 /** Fixed-spec form photo: exact px, exact KB ceiling, JPG. */
-export function FixedSpec({ cleanWhite, noun }: { w?: number; h?: number; kb?: number; cleanWhite?: boolean; noun: string }) {
+export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb?: number; cleanWhite?: boolean; noun: string; bn?: boolean }) {
   const [preset, setPreset] = useState<FormPreset>(FORM_PRESETS[0]);
   const spec = cleanWhite ? preset.signature : preset.photo;
   const { w, h, kb } = spec;
@@ -142,15 +148,20 @@ export function FixedSpec({ cleanWhite, noun }: { w?: number; h?: number; kb?: n
   };
   return (
     <div className="panel">
-      <h2>Make my {noun}</h2>
-      <p className="sub">Exact spec for {preset.label}: <strong>{w}×{h} px, JPG, under {kb}KB</strong>{cleanWhite ? ', background cleaned to white' : ''}.</p>
+      <h2>{bn ? (cleanWhite ? 'স্বাক্ষর তৈরি করুন' : 'ছবি তৈরি করুন') : `Make my ${noun}`}</h2>
+      <p className="sub">{bn
+        ? <>{preset.label}-এর জন্য ঠিক মাপ: <strong>{w}×{h} px, JPG, {kb}KB-এর নিচে</strong>{cleanWhite ? ', পেছনের কাগজ সাদা করে দেওয়া হবে' : ''}। ছবি আপনার ফোনেই থাকে, upload হয় না।</>
+        : <>Exact spec for {preset.label}: <strong>{w}×{h} px, JPG, under {kb}KB</strong>{cleanWhite ? ', background cleaned to white' : ''}.</>}</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title={`Drop your ${noun} here`} hint="JPG, PNG, WebP or HEIC — done on your device, nothing uploads." onFiles={load} />
+        <Dropzone title={bn ? (cleanWhite ? 'এখানে স্বাক্ষরের ছবি দিন' : 'এখানে ছবি দিন') : `Drop your ${noun} here`}
+          hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC — সবই চলবে।' : 'JPG, PNG, WebP or HEIC — done on your device, nothing uploads.'}
+          buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
       </div>
       <FormPresetPicker preset={preset} setPreset={p => { setPreset(p); setResult(null); }} />
       {!cleanWhite && (
-        <p className="note">⚠ The photo is cropped to a square — keep your face near the middle.
-          After uploading, drag the photo inside the frame (or use Centre face) so nothing important is cut off.</p>
+        <p className="note">{bn
+          ? '⚠ ছবি চারকোনা করে crop হবে — মুখ মাঝখানের দিকে রাখুন। ছবি দেওয়ার পর frame-এর ভিতরে টেনে ঠিক জায়গায় বসান, যাতে মুখ কেটে না যায়।'
+          : '⚠ The photo is cropped to a square — keep your face near the middle. After uploading, drag the photo inside the frame (or use Centre face) so nothing important is cut off.'}</p>
       )}
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -159,7 +170,7 @@ export function FixedSpec({ cleanWhite, noun }: { w?: number; h?: number; kb?: n
           <PhotoMeta photo={photo} />
           <CropStage photo={photo} w={w} h={h} crop={crop} setCrop={setCrop} resetCrop={resetCrop}
             contain={cleanWhite} cleanWhite={cleanWhite} kbLimit={kb} previewUrl={previewUrl} />
-          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : `Make ${w}×${h} ${noun}`}</button>
+          <button className="btn" disabled={working} onClick={run}>{working ? (bn ? 'তৈরি হচ্ছে…' : 'Working…') : (bn ? `${w}×${h} তৈরি করুন` : `Make ${w}×${h} ${noun}`)}</button>
         </div>
       )}
       {result && <ResultPreview result={result} />}
