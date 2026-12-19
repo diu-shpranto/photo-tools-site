@@ -328,6 +328,71 @@ for (const path of ['/', '/job-photo-resizer', '/compress-image-to-100kb']) {
   }
 }
 
+
+// --- feature batch 1: form presets + combined photo/signature ---
+await goto('/job-photo-resizer');
+{
+  check('form preset picker present (Teletalk/BPSC/NTRCA/admission)',
+    (await page.locator('button.chip', { hasText: 'Teletalk job' }).count()) > 0
+    && (await page.locator('button.chip', { hasText: 'BPSC / BCS' }).count()) > 0
+    && (await page.locator('button.chip', { hasText: 'NTRCA' }).count()) > 0
+    && (await page.locator('button.chip', { hasText: 'University admission' }).count()) > 0);
+  await page.locator('button.chip', { hasText: 'BPSC / BCS' }).click();
+  await page.waitForTimeout(300);
+  const note = await page.locator('.presetbox .note').textContent();
+  const on = await page.locator('.presetbox .chip.on').textContent();
+  check('preset switch BPSC shows spec text', (on ?? '').includes('BPSC') && /300×300/.test(note ?? '') && /300×80/.test(note ?? ''),
+    (note ?? '').trim().slice(0, 80));
+  await page.locator('button.chip', { hasText: 'University admission' }).click();
+  await page.waitForTimeout(300);
+  const note2 = await page.locator('.presetbox .note').textContent();
+  check('admission preset labelled standard + check circular', /Standard admission spec/.test(note2 ?? '') && /check your own admission circular/.test(note2 ?? ''));
+}
+await goto('/signature-resizer');
+check('signature page preset picker present', (await page.locator('.presetbox button.chip').count()) === 4);
+await goto('/job-photo-and-signature');
+{
+  check('combined page two dropzones + preset picker',
+    (await page.locator('input[type=file]').count()) === 2
+    && (await page.locator('.presetbox button.chip').count()) === 4);
+  await page.locator('input[type=file]').nth(0).setInputFiles(`${T}/photo.jpg`);
+  await page.waitForTimeout(700);
+  await page.locator('input[type=file]').nth(1).setInputFiles(`${T}/signature.jpg`);
+  await page.waitForTimeout(900);
+  check('combined crop stages both present', (await page.locator('.cropframe').count()) === 2);
+  await clickBtn('Make both'); await page.waitForTimeout(1200);
+  const dones = await page.locator('.done').count();
+  check('combined make both results', dones >= 2, `done notes=${dones}`);
+  const { name, bytes } = await downloadAfter(() => clickBtn('Download both (ZIP)'));
+  // parse store-only zip: walk local headers, collect entries
+  const entries = [];
+  let off = 0;
+  while (off + 30 <= bytes.length && bytes.readUInt32LE(off) === 0x04034b50) {
+    const nameLen = bytes.readUInt16LE(off + 26);
+    const extraLen = bytes.readUInt16LE(off + 28);
+    const size = bytes.readUInt32LE(off + 18);
+    const ename = bytes.toString('utf8', off + 30, off + 30 + nameLen);
+    const data = bytes.subarray(off + 30 + nameLen + extraLen, off + 30 + nameLen + extraLen + size);
+    entries.push({ ename, data });
+    off += 30 + nameLen + extraLen + size;
+  }
+  const photoEntry = entries.find(e => e.ename.includes('job-photo'));
+  const sigEntry = entries.find(e => e.ename.includes('signature'));
+  const [pw, ph] = photoEntry ? jpgDims(photoEntry.data) : [0, 0];
+  const [sw, sh] = sigEntry ? jpgDims(sigEntry.data) : [0, 0];
+  check('combined ZIP photo exact spec', !!photoEntry && pw === 300 && ph === 300 && photoEntry.data.length <= 100 * 1024,
+    `${name} ${photoEntry?.ename} ${pw}×${ph} ${((photoEntry?.data.length ?? 0) / 1024).toFixed(1)}KB`);
+  check('combined ZIP signature exact spec', !!sigEntry && sw === 300 && sh === 80 && sigEntry.data.length <= 60 * 1024,
+    `${sigEntry?.ename} ${sw}×${sh} ${((sigEntry?.data.length ?? 0) / 1024).toFixed(1)}KB`);
+  check('combined ZIP has end-of-central-directory', bytes.includes(Buffer.from([0x50, 0x4b, 0x05, 0x06])));
+}
+{
+  const combined = await (await fetch(base + '/job-photo-and-signature')).text();
+  check('combined page in sitemap + internal links',
+    sitemap.includes('/job-photo-and-signature')
+    && combined.includes('href="/job-photo-resizer"') && combined.includes('href="/signature-resizer"'));
+}
+
 // --- screenshots ---
 mkdirSync(join(root, 'screenshots'), { recursive: true });
 await goto('/'); await page.screenshot({ path: join(root, 'screenshots/home-desktop.png') });
@@ -372,6 +437,25 @@ await mobile.waitForTimeout(1200);
 }
 await mobile.locator('.cropframe').scrollIntoViewIfNeeded(); await mobile.waitForTimeout(400);
 await mobile.screenshot({ path: join(root, 'screenshots/crop-live-mobile.png') });
+
+// feature1 screenshots: combined page desktop + mobile (both uploaded)
+await goto('/job-photo-and-signature');
+await page.locator('input[type=file]').nth(0).setInputFiles(`${T}/photo.jpg`);
+await page.waitForTimeout(700);
+await page.locator('input[type=file]').nth(1).setInputFiles(`${T}/signature.jpg`);
+await page.waitForTimeout(900);
+await clickBtn('Make both'); await page.waitForTimeout(1200);
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/feature1-combined-desktop.png') });
+await mobile.goto(base + '/job-photo-and-signature', { waitUntil: 'networkidle' });
+await mobile.locator('input[type=file]').nth(0).setInputFiles(`${T}/photo.jpg`);
+await mobile.waitForTimeout(900);
+{
+  const m = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth }));
+  check('mobile combined page no overflow', m.scrollW <= 390, `scrollW=${m.scrollW}`);
+}
+await mobile.evaluate(() => window.scrollTo(0, 0));
+await mobile.screenshot({ path: join(root, 'screenshots/feature1-combined-mobile.png') });
 console.log('screenshots written');
 
 await browser.close();

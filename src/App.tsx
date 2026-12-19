@@ -4,6 +4,7 @@ import { Layout, ToolPage, Ticks } from './components';
 import { HeroResizer, ExactKb, FixedSpec, Compressor } from './tools/resize';
 import { FormatConvert, ImageToPdf, PdfToJpg } from './tools/convert';
 import { Passport, Crop, Rotate, TextTool, Collage, SocialSize } from './tools/edit';
+import { JobPhotoAndSignature } from './tools/jobform';
 
 export interface Route { path: string; title: string; description: string }
 
@@ -16,6 +17,7 @@ const HEIC_FAQ: [string, string] = ['My photo is HEIC from an iPhone. Will it wo
 
 const CARDS: [string, string, string, string][] = [
   ['KB', 'Compress to 100KB', 'Exact-KB compression that lands under the limit every time.', '/compress-image-to-100kb'],
+  ['300+✎', 'Job photo + signature', 'Both form uploads together — photo and signature, one ZIP.', '/job-photo-and-signature'],
   ['300', 'Job photo resizer', '300×300 px under 100KB for Teletalk, BPSC and friends.', '/job-photo-resizer'],
   ['✎', 'Signature resizer', '300×80 px under 60KB, background cleaned to white.', '/signature-resizer'],
   ['ID', 'Passport size photo', '45×55 or 35×45 mm with a ready-to-print sheet.', '/passport-size-photo-maker'],
@@ -60,7 +62,7 @@ function Home() {
       <div className="rows">
         {CARDS.map(([, name, desc, href], i) => (
           <a className="trow" key={href} href={href}>
-            <span className="kanji">{['一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五'][i]}</span>
+            <span className="kanji">{['一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六'][i]}</span>
             <h3>{name}</h3>
             <p>{desc}</p>
             <i>→</i>
@@ -193,7 +195,7 @@ export const PAGES: PageDef[] = [
         faq={[['What exact spec do BD job forms want?', 'Most ask for a colour photo 300×300 px, JPG format, file size under 100KB. That is exactly what this tool produces.'],
           ['My photo is a selfie with stuff behind me. OK?', 'The tool crops to a square around the centre. A plain background and your face filling most of the frame gives the safest result for any form.'],
           PRIVACY_FAQ, FREE_FAQ]}
-        related={[['Signature resizer', '/signature-resizer'], ['Compress to 100KB', '/compress-image-to-100kb'],
+        related={[['Job photo + signature', '/job-photo-and-signature'], ['Signature resizer', '/signature-resizer'], ['Compress to 100KB', '/compress-image-to-100kb'],
           ['Passport size photo', '/passport-size-photo-maker'], ['Photo resizer', '/']]}>
         <FixedSpec w={300} h={300} kb={100} noun="job photo" />
       </ToolPage>
@@ -210,9 +212,27 @@ export const PAGES: PageDef[] = [
         faq={[['How do I photograph my signature?', 'Sign with a black or blue pen on plain white paper, in good light, and fill the frame. The cleaner the photo, the cleaner the result.'],
           ['How does the white cleanup work?', 'Plain maths: bright pixels become pure white, dark ink stays dark. No AI, so your signature shape is never redrawn or changed.'],
           PRIVACY_FAQ, FREE_FAQ]}
-        related={[['Job photo resizer', '/job-photo-resizer'], ['Compress to 20KB', '/compress-image-to-20kb'],
+        related={[['Job photo + signature', '/job-photo-and-signature'], ['Job photo resizer', '/job-photo-resizer'], ['Compress to 20KB', '/compress-image-to-20kb'],
           ['Crop image', '/crop-image'], ['Photo resizer', '/']]}>
         <FixedSpec w={300} h={80} kb={60} cleanWhite noun="signature" />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/job-photo-and-signature',
+    title: `Job Photo and Signature Resizer — 300×300 + 300×80 Together | ${BRAND}`,
+    description: 'Make your job application photo (300×300 px under 100KB) and signature (300×80 px under 60KB) together for Teletalk, BPSC, NTRCA and admission forms. Free, in your browser, no upload.',
+    render: () => (
+      <ToolPage badge="Photo + signature · One ZIP · No upload"
+        title={<>Job photo and <span className="hl">signature</span></>}
+        lede="Every form asks for both: a 300×300 photo under 100KB and a 300×80 signature under 60KB. Make both here, download them together as one ZIP. ছবি আর স্বাক্ষর একসাথে।"
+        faq={[['Which forms use this size?', 'Teletalk job circulars, BPSC/BCS and NTRCA all ask the same standard spec — photo 300×300 px JPG under 100KB, signature 300×80 px JPG under 60KB. Many university admission forms use it too, but universities vary, so always check your own circular.'],
+          ['How do I photograph my signature?', 'Sign with a black or blue pen on plain white paper, in good light, filling the frame. The grey paper is cleaned to pure white here; your ink shape is never redrawn.'],
+          ['Can I download them separately?', 'Yes — each result has its own download button, and Download both (ZIP) bundles the two JPGs into one file.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Job photo resizer', '/job-photo-resizer'], ['Signature resizer', '/signature-resizer'],
+          ['Compress to 100KB', '/compress-image-to-100kb'], ['Passport size photo', '/passport-size-photo-maker']]}>
+        <JobPhotoAndSignature />
       </ToolPage>
     ),
   },

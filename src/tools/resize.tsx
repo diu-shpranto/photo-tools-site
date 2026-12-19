@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, CropStage, useCropState, kbNote, plural, useAutoScroll, type Result } from '../components';
 import { makeCanvas, canvasToBlob, encodeUnderKB, drawStretch, renderCropCanvas, baseName, fmtKB, downloadBlob, type CropState } from '../core/image';
+import { FORM_PRESETS, FormPresetPicker, type FormPreset } from './jobform';
 
 async function renderResized(photo: Parameters<typeof renderCropCanvas>[0], w: number, h: number, cover: boolean, crop: CropState) {
   if (cover) return renderCropCanvas(photo, w, h, crop);
@@ -120,7 +121,10 @@ export function ExactKb({ targetKB }: { targetKB: number }) {
 }
 
 /** Fixed-spec form photo: exact px, exact KB ceiling, JPG. */
-export function FixedSpec({ w, h, kb, cleanWhite, noun }: { w: number; h: number; kb: number; cleanWhite?: boolean; noun: string }) {
+export function FixedSpec({ cleanWhite, noun }: { w?: number; h?: number; kb?: number; cleanWhite?: boolean; noun: string }) {
+  const [preset, setPreset] = useState<FormPreset>(FORM_PRESETS[0]);
+  const spec = cleanWhite ? preset.signature : preset.photo;
+  const { w, h, kb } = spec;
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const { crop, setCrop, resetCrop } = useCropState(photo, w, h, cleanWhite ? 0.5 : 0.35, cleanWhite);
   const [result, setResult] = useState<Result | null>(null);
@@ -139,10 +143,11 @@ export function FixedSpec({ w, h, kb, cleanWhite, noun }: { w: number; h: number
   return (
     <div className="panel">
       <h2>Make my {noun}</h2>
-      <p className="sub">Exact spec: <strong>{w}×{h} px, JPG, under {kb}KB</strong>{cleanWhite ? ', background cleaned to white' : ''}.</p>
+      <p className="sub">Exact spec for {preset.label}: <strong>{w}×{h} px, JPG, under {kb}KB</strong>{cleanWhite ? ', background cleaned to white' : ''}.</p>
       <div style={{ marginTop: 16 }}>
         <Dropzone title={`Drop your ${noun} here`} hint="JPG, PNG, WebP or HEIC — done on your device, nothing uploads." onFiles={load} />
       </div>
+      <FormPresetPicker preset={preset} setPreset={p => { setPreset(p); setResult(null); }} />
       {!cleanWhite && (
         <p className="note">⚠ The photo is cropped to a square — keep your face near the middle.
           After uploading, drag the photo inside the frame (or use Centre face) so nothing important is cut off.</p>

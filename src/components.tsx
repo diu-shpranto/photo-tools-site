@@ -40,21 +40,22 @@ export function Ticks() {
 
 const ACCEPT = 'image/*,.heic,.heif';
 
-export function Dropzone({ title, hint, multiple, accept, buttonLabel, onFiles, small }: {
+export function Dropzone({ title, hint, multiple, accept, buttonLabel, onFiles, small, noPaste }: {
   title: string; hint: string; multiple?: boolean; accept?: string; buttonLabel?: string;
-  onFiles: (files: File[]) => void; small?: string;
+  onFiles: (files: File[]) => void; small?: string; noPaste?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const pick = (list: FileList | null) => { if (list?.length) onFiles([...list]); };
   useEffect(() => {
+    if (noPaste) return;
     const onPaste = (e: ClipboardEvent) => {
       const files = [...(e.clipboardData?.files ?? [])];
       if (files.length) onFiles(files);
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [onFiles]);
+  }, [onFiles, noPaste]);
   return (
     <div className={'drop' + (drag ? ' drag' : '') + (accept?.includes('pdf') ? ' file' : '')}
       onDragOver={e => { e.preventDefault(); setDrag(true); }}
@@ -66,7 +67,7 @@ export function Dropzone({ title, hint, multiple, accept, buttonLabel, onFiles, 
       <button className="btn" onClick={() => input.current?.click()}>{buttonLabel ?? (multiple ? 'Choose photos' : 'Choose photo')}</button>
       <input ref={input} type="file" accept={accept ?? ACCEPT} multiple={multiple} hidden
         onChange={e => { pick(e.target.files); e.target.value = ''; }} />
-      <small>{small ?? 'or drag & drop — paste works too'}</small>
+      <small>{small ?? (noPaste ? 'or drag & drop' : 'or drag & drop — paste works too')}</small>
     </div>
   );
 }
