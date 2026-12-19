@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Dropzone, usePhoto, ResultPreview, makeResult, PhotoMeta, ErrorBox,
-  CropStage, useCropState, kbNote, type Result,
+  CropStage, useCropState, kbNote, CustomSizeFields, sizeError, kbError, type Result,
 } from '../components';
 import { encodeUnderKB, renderCropCanvas, downloadBlob, type CropState, type LoadedImage } from '../core/image';
 import { makeZip } from '../core/zip';
@@ -84,28 +84,55 @@ function SpecHalf({ title, bangla, spec, cleanWhite, noun, filename, presetLabel
   register: (fn: (() => Promise<Result>) | null) => void;
 }) {
   const { photo, previewUrl, error, busy, load } = usePhoto();
-  const { crop, setCrop, resetCrop } = useCropState(photo, spec.w, spec.h, cleanWhite ? 0.5 : 0.35, cleanWhite);
+  const [useCustom, setUseCustom] = useState(false);
+  const [custom, setCustom] = useState({ w: spec.w, h: spec.h, kb: spec.kb });
+  const eff = useCustom ? custom : spec;
+  const customErr = useCustom ? (sizeError(eff.w, eff.h) || kbError(eff.kb)) : '';
+  const cropW = Math.min(8000, Math.max(10, eff.w || 10));
+  const cropH = Math.min(8000, Math.max(10, eff.h || 10));
+  const effFilename = useCustom
+    ? filename.replace(/-\d+x\d+\.jpg$/, `-${eff.w}x${eff.h}.jpg`) : filename;
+  const { crop, setCrop, resetCrop } = useCropState(photo, cropW, cropH, cleanWhite ? 0.5 : 0.35, cleanWhite);
   const [working, setWorking] = useState(false);
 
+  // A new form preset means back to that form's standard spec.
+  useEffect(() => { setUseCustom(false); }, [presetLabel]);
+
   const run = async () => {
-    if (!photo) return;
+    if (!photo || customErr) return;
     setWorking(true);
     try {
-      setResult(await renderSpec(photo, spec, crop, !!cleanWhite, filename, noun));
+      setResult(await renderSpec(photo, eff, crop, !!cleanWhite, effFilename, noun));
     } finally { setWorking(false); }
   };
 
   // Register the current render so the parent's "Make both" uses exactly
   // the framing on screen.
   useEffect(() => {
-    register(photo ? () => renderSpec(photo, spec, crop, !!cleanWhite, filename, noun) : null);
+    register(photo && !customErr
+      ? () => renderSpec(photo, eff, crop, !!cleanWhite, effFilename, noun) : null);
   });
 
   return (
     <div className="half">
       <h3 className="half-title">{title} <span>{bangla}</span></h3>
-      <p className="sub">Exact spec for {presetLabel}: <strong>{spec.w}×{spec.h} px, JPG, under {spec.kb}KB</strong>
+      <p className="sub">{useCustom ? 'Custom size' : `Exact spec for ${presetLabel}`}: <strong>{eff.w}×{eff.h} px, JPG, under {eff.kb}KB</strong>
         {cleanWhite ? ', back made white' : ''}.</p>
+      <div className="chips" style={{ marginTop: 10 }}>
+        <button type="button" aria-pressed={useCustom}
+          className={'chip' + (useCustom ? ' on' : '')}
+          onClick={() => { if (!useCustom) setCustom({ w: spec.w, h: spec.h, kb: spec.kb }); setUseCustom(v => !v); setResult(null); }}>
+          Custom size</button>
+      </div>
+      {useCustom && (
+        <div className="controls">
+          <CustomSizeFields w={custom.w} h={custom.h} kb={custom.kb}
+            onW={v => setCustom(c => ({ ...c, w: v }))}
+            onH={v => setCustom(c => ({ ...c, h: v }))}
+            onKb={v => setCustom(c => ({ ...c, kb: v }))} />
+          <ErrorBox error={customErr} />
+        </div>
+      )}
       <div style={{ marginTop: 14 }}>
         <Dropzone noPaste title={`Drop your ${noun} here`}
           hint={cleanWhite
@@ -117,10 +144,10 @@ function SpecHalf({ title, bangla, spec, cleanWhite, noun, filename, presetLabel
       <ErrorBox error={error} />
       {photo && (<>
         <PhotoMeta photo={photo} />
-        <CropStage photo={photo} w={spec.w} h={spec.h} crop={crop} setCrop={setCrop} resetCrop={resetCrop}
-          contain={cleanWhite} cleanWhite={cleanWhite} kbLimit={spec.kb} previewUrl={previewUrl} />
-        <button className="btn" disabled={working} onClick={run}>
-          {working ? 'Working…' : `Make ${spec.w}×${spec.h} ${noun}`}
+        <CropStage photo={photo} w={cropW} h={cropH} crop={crop} setCrop={setCrop} resetCrop={resetCrop}
+          contain={cleanWhite} cleanWhite={cleanWhite} kbLimit={eff.kb} previewUrl={previewUrl} />
+        <button className="btn" disabled={working || !!customErr} onClick={run}>
+          {working ? 'Working…' : `Make ${eff.w}×${eff.h} ${noun}`}
         </button>
       </>)}
       {result && <ResultPreview result={result} />}

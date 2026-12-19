@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dropzone, usePhotos, makeResult, plural, sizeChange, useAutoScroll, useResultUrls, type Result } from '../components';
+import { Dropzone, usePhotos, makeResult, plural, sizeChange, useAutoScroll, useResultUrls, CustomSizeFields, sizeError, kbError, ErrorBox, type Result } from '../components';
 import {
   makeCanvas, canvasToBlob, encodeUnderKB, drawStretch, drawCover, drawContain,
   baseName, fmtKB, downloadBlob, type LoadedImage,
@@ -69,14 +69,29 @@ export function BatchResizer() {
   const [useKb, setUseKb] = useState(true);
   const [fmt, setFmt] = useState<Fmt>('image/jpeg');
   const [quality, setQuality] = useState(90);
+  const [lockRatio, setLockRatio] = useState(false);
   const [results, setResults] = useState<Map<number, BatchResult>>(new Map());
   const [working, setWorking] = useState('');
   const [zipping, setZipping] = useState(false);
+  const customErr = mode === 'resize'
+    ? (sizeError(w, h) || (useKb ? kbError(kb) : ''))
+    : mode === 'exactkb' ? kbError(kb) : '';
   useResultUrls(results.values());
   const listRef = useAutoScroll<HTMLDivElement>(items.length > 0 ? items.length : null);
   const usable = items.filter(i => i.photo);
+  const ratio = usable[0]?.photo
+    ? usable[0].photo.width / usable[0].photo.height : w / Math.max(1, h);
+  const setCustomW = (v: number) => {
+    setW(v);
+    if (lockRatio && v > 0) setH(Math.max(1, Math.round(v / ratio)));
+  };
+  const setCustomH = (v: number) => {
+    setH(v);
+    if (lockRatio && v > 0) setW(Math.max(1, Math.round(v * ratio)));
+  };
 
   const run = async () => {
+    if (customErr) return;
     const next = new Map<number, BatchResult>();
     let done = 0;
     for (const item of usable) {
@@ -136,9 +151,9 @@ export function BatchResizer() {
                   onClick={() => { setW(pw); setH(ph); }}>{label}</button>
               ))}
             </div>
+            <CustomSizeFields w={w} h={h} onW={setCustomW} onH={setCustomH}
+              lock={lockRatio} onLock={setLockRatio} />
             <div className="row">
-              <label className="field">Width (px)<input type="number" min={1} value={w} onChange={e => setW(+e.target.value)} /></label>
-              <label className="field">Height (px)<input type="number" min={1} value={h} onChange={e => setH(+e.target.value)} /></label>
               <label className="field">Framing
                 <select value={fit} onChange={e => setFit(e.target.value as Fit)} aria-label="Framing">
                   <option value="fill">Fill — crop to frame</option>
@@ -149,7 +164,7 @@ export function BatchResizer() {
             <div className="row">
               <label className="check"><input type="checkbox" checked={useKb} onChange={e => setUseKb(e.target.checked)} />
                 Also keep each file under</label>
-              <label className="field">KB<input type="number" min={1} value={kb} disabled={!useKb} onChange={e => setKb(+e.target.value)} /></label>
+              <label className="field">Max size (KB)<input type="number" min={5} max={10240} value={kb || ''} disabled={!useKb} aria-label="Custom max size in KB" onChange={e => setKb(+e.target.value)} /></label>
               <span className="note" style={{ marginTop: 0 }}>{useKb ? 'You get JPG when KB limit is on.' : ''}</span>
             </div>
           </>)}
@@ -160,8 +175,7 @@ export function BatchResizer() {
                 <button key={v} className={'chip' + (kb === v ? ' on' : '')} onClick={() => setKb(v)}>Under {v}KB</button>
               ))}
             </div>
-            <label className="field">Or custom target (KB)
-              <input type="number" min={1} value={kb} onChange={e => setKb(+e.target.value)} /></label>
+            <CustomSizeFields kb={kb} onKb={setKb} />
             <p className="note">Dimensions stay as they are unless the KB target forces a shrink. Output is JPG.</p>
           </>)}
 
@@ -182,8 +196,9 @@ export function BatchResizer() {
             <p className="note">PNG files are usually much larger than JPG — often 5–10× the size. That is normal; PNG keeps every pixel exactly.</p>
           )}
 
+          <ErrorBox error={customErr} />
           <div className="row">
-            <button className="btn" style={{ flex: 1 }} disabled={!!working || !usable.length} onClick={run}>
+            <button className="btn" style={{ flex: 1 }} disabled={!!working || !usable.length || !!customErr} onClick={run}>
               {working || `Process ${plural(usable.length, 'photo')}`}
             </button>
             <button className="minibtn plain" onClick={() => { clear(); setResults(new Map()); }}>Clear</button>

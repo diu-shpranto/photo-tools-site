@@ -1,29 +1,41 @@
 import React, { useState } from 'react';
-import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, FocalControls, CropStage, useCropState, type Result } from '../components';
-import { makeCanvas, canvasToBlob, drawCover, renderCropCanvas, baseName, PASSPORT_SIZES, mmToPx } from '../core/image';
+import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, FocalControls, CropStage, useCropState, CustomSizeFields, sizeError, kbError, type Result } from '../components';
+import { makeCanvas, canvasToBlob, drawCover, renderCropCanvas, baseName, PASSPORT_SIZES, mmToPx, encodeUnderKB } from '../core/image';
 
 /** Passport size photo + 4×6 print sheet. Size/crop only — no background change. */
 export function Passport() {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [sizeId, setSizeId] = useState('45x55');
+  const [custom, setCustom] = useState({ w: 413, h: 531, kb: 100, useKb: false });
   const [single, setSingle] = useState<Result | null>(null);
   const [sheet, setSheet] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
-  const size = PASSPORT_SIZES.find(s => s.id === sizeId)!;
-  const pw0 = mmToPx(size.mm[0]), ph0 = mmToPx(size.mm[1]);
+  const isCustom = sizeId === 'custom';
+  const size = PASSPORT_SIZES.find(s => s.id === sizeId) ?? PASSPORT_SIZES[0];
+  const pw0 = isCustom ? Math.min(8000, Math.max(10, custom.w || 10)) : mmToPx(size.mm[0]);
+  const ph0 = isCustom ? Math.min(8000, Math.max(10, custom.h || 10)) : mmToPx(size.mm[1]);
+  const customErr = isCustom
+    ? (sizeError(custom.w, custom.h) || (custom.useKb ? kbError(custom.kb) : '')) : '';
   const { crop, setCrop, resetCrop } = useCropState(photo, pw0, ph0, 0.35);
   const run = async () => {
-    if (!photo) return;
+    if (!photo || customErr) return;
     setWorking(true);
     try {
       const pw = pw0, ph = ph0;
       const c = renderCropCanvas(photo, pw, ph, crop);
-      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
-      setSingle(makeResult(blob, `passport-${sizeId}.jpg`, `${size.label} · ${pw}×${ph} px at 300 DPI`, undefined,
+      const blob = isCustom && custom.useKb
+        ? (await encodeUnderKB(c, custom.kb)).blob
+        : await canvasToBlob(c, 'image/jpeg', 0.95);
+      setSingle(makeResult(blob,
+        isCustom ? `passport-custom-${pw}x${ph}.jpg` : `passport-${sizeId}.jpg`,
+        isCustom
+          ? `Custom size · ${pw}×${ph} px${custom.useKb ? `, under ${custom.kb}KB` : ''}`
+          : `${size.label} · ${pw}×${ph} px at 300 DPI`, undefined,
         { origW: photo.width, origH: photo.height, origSize: photo.size, outW: pw, outH: ph, beforeUrl: previewUrl || undefined }));
       // 4×6 inch print sheet at 300 DPI with as many copies as fit.
       const SW = 1200, SH = 1800, gap = 24;
-      const cols = Math.floor((SW + gap) / (pw + gap)), rows = Math.floor((SH + gap) / (ph + gap));
+      const cols = Math.max(1, Math.floor((SW + gap) / (pw + gap)));
+      const rows = Math.max(1, Math.floor((SH + gap) / (ph + gap)));
       const [sc, sctx] = makeCanvas(SW, SH);
       sctx.fillStyle = '#fff'; sctx.fillRect(0, 0, SW, SH);
       const ox = (SW - (cols * pw + (cols - 1) * gap)) / 2, oy = (SH - (rows * ph + (rows - 1) * gap)) / 2;
@@ -50,13 +62,26 @@ export function Passport() {
             {PASSPORT_SIZES.map(s => (
               <button key={s.id} className={'chip' + (sizeId === s.id ? ' on' : '')} onClick={() => setSizeId(s.id)}>{s.label}</button>
             ))}
+            <button className={'chip' + (isCustom ? ' on' : '')} onClick={() => setSizeId('custom')}>Custom size</button>
           </div>
-          <p className="note">{size.note}</p>
+          <p className="note">{isCustom
+            ? 'Your office asks a different px size? Type width and height here.'
+            : size.note}</p>
+          {isCustom && (<>
+            <CustomSizeFields w={custom.w} h={custom.h} kb={custom.kb} kbDisabled={!custom.useKb}
+              onW={v => setCustom(c => ({ ...c, w: v }))}
+              onH={v => setCustom(c => ({ ...c, h: v }))}
+              onKb={v => setCustom(c => ({ ...c, kb: v }))} />
+            <label className="check"><input type="checkbox" checked={custom.useKb}
+              onChange={e => setCustom(c => ({ ...c, useKb: e.target.checked }))} />
+              Keep file under KB limit</label>
+            <ErrorBox error={customErr} />
+          </>)}
         </div>
         <CropStage photo={photo} w={pw0} h={ph0} crop={crop} setCrop={setCrop} resetCrop={resetCrop}
-          previewUrl={previewUrl} badge={`${size.label} · 300 DPI`} />
+          previewUrl={previewUrl} badge={isCustom ? `Custom ${pw0}×${ph0}` : `${size.label} · 300 DPI`} />
         <div className="controls">
-          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Make passport photo + sheet'}</button>
+          <button className="btn" disabled={working || !!customErr} onClick={run}>{working ? 'Working…' : 'Make passport photo + sheet'}</button>
         </div>
       </>)}
       {single && <ResultPreview result={single} label="Passport photo" />}
@@ -71,17 +96,21 @@ const RATIOS: [string, number | null][] = [['Square 1:1', 1], ['Circle', 1], ['4
 export function Crop() {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [ratioLabel, setRatioLabel] = useState('Square 1:1');
+  const [custom, setCustom] = useState({ w: 800, h: 800 });
+  const isCustom = ratioLabel === 'Custom size';
+  const customErr = isCustom ? sizeError(custom.w, custom.h) : '';
   const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(0.5); const [zoom, setZoom] = useState(1);
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
   const run = async () => {
-    if (!photo) return;
+    if (!photo || customErr) return;
     setWorking(true);
     try {
-      const ratio = RATIOS.find(([l]) => l === ratioLabel)![1] ?? 1;
+      const ratio = isCustom ? custom.w / custom.h
+        : RATIOS.find(([l]) => l === ratioLabel)![1] ?? 1;
       const base = Math.min(photo.width, photo.height, 1600);
-      const w = ratio >= 1 ? base : Math.round(base * ratio);
-      const h = ratio >= 1 ? Math.round(base / ratio) : base;
+      const w = isCustom ? custom.w : ratio >= 1 ? base : Math.round(base * ratio);
+      const h = isCustom ? custom.h : ratio >= 1 ? Math.round(base / ratio) : base;
       const [c, ctx] = makeCanvas(w, h);
       if (ratioLabel === 'Circle') {
         ctx.beginPath(); ctx.arc(w / 2, h / 2, Math.min(w, h) / 2, 0, Math.PI * 2); ctx.clip();
@@ -110,9 +139,16 @@ export function Crop() {
             {RATIOS.map(([label]) => (
               <button key={label} className={'chip' + (ratioLabel === label ? ' on' : '')} onClick={() => setRatioLabel(label)}>{label}</button>
             ))}
+            <button className={'chip' + (isCustom ? ' on' : '')} onClick={() => setRatioLabel('Custom size')}>Custom size</button>
           </div>
+          {isCustom && (<>
+            <CustomSizeFields w={custom.w} h={custom.h}
+              onW={v => setCustom(c => ({ ...c, w: v }))}
+              onH={v => setCustom(c => ({ ...c, h: v }))} />
+            <ErrorBox error={customErr} />
+          </>)}
           <FocalControls fx={fx} fy={fy} zoom={zoom} setFx={setFx} setFy={setFy} setZoom={setZoom} />
-          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Crop photo'}</button>
+          <button className="btn" disabled={working || !!customErr} onClick={run}>{working ? 'Working…' : isCustom ? `Crop to ${custom.w}×${custom.h}` : 'Crop photo'}</button>
         </div>
       </>)}
       {result && <ResultPreview result={result} />}
@@ -367,14 +403,19 @@ const SOCIAL: [string, number, number][] = [
 export function SocialSize() {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [preset, setPreset] = useState(SOCIAL[3]);
+  const [custom, setCustom] = useState({ w: 1080, h: 1080 });
+  const isCustom = preset[0] === 'Custom size';
+  const customErr = isCustom ? sizeError(custom.w, custom.h) : '';
+  const outW = isCustom ? custom.w : preset[1];
+  const outH = isCustom ? custom.h : preset[2];
   const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(0.5); const [zoom, setZoom] = useState(1);
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
   const run = async () => {
-    if (!photo) return;
+    if (!photo || customErr) return;
     setWorking(true);
     try {
-      const [, w, h] = preset;
+      const w = outW, h = outH;
       const [c, ctx] = makeCanvas(w, h);
       drawCover(ctx, photo.bitmap, w, h, fx, fy, zoom);
       const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
@@ -398,9 +439,17 @@ export function SocialSize() {
             {SOCIAL.map(p => (
               <button key={p[0]} className={'chip' + (preset[0] === p[0] ? ' on' : '')} onClick={() => setPreset(p)}>{p[0]}</button>
             ))}
+            <button className={'chip' + (isCustom ? ' on' : '')}
+              onClick={() => setPreset(['Custom size', custom.w, custom.h])}>Custom size</button>
           </div>
+          {isCustom && (<>
+            <CustomSizeFields w={custom.w} h={custom.h}
+              onW={v => setCustom(c => ({ ...c, w: v }))}
+              onH={v => setCustom(c => ({ ...c, h: v }))} />
+            <ErrorBox error={customErr} />
+          </>)}
           <FocalControls fx={fx} fy={fy} zoom={zoom} setFx={setFx} setFy={setFy} setZoom={setZoom} />
-          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : `Make ${preset[1]}×${preset[2]}`}</button>
+          <button className="btn" disabled={working || !!customErr} onClick={run}>{working ? 'Working…' : `Make ${outW}×${outH}`}</button>
         </div>
       </>)}
       {result && <ResultPreview result={result} />}

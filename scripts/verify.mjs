@@ -1495,6 +1495,235 @@ await mobile.waitForTimeout(300);
   check('full-screen menu closes with Esc', closed);
 }
 
+// custom size facility in every size tool
+await goto('/'); await upload(`${T}/photo.jpg`);
+await page.getByLabel('Custom width in pixels').fill('250');
+await page.getByLabel('Custom height in pixels').fill('250');
+await clickBtn('Resize photo'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('hero custom size 250×250 exact', w === 250 && h === 250, `${w}×${h}`);
+}
+await page.getByLabel('Custom width in pixels').fill('5');
+await page.waitForTimeout(300);
+{
+  const err = await page.locator('text=at least 10 px').count();
+  const disabled = await page.getByRole('button', { name: 'Resize photo' }).isDisabled();
+  check('custom size invalid input shows error + blocks run', err > 0 && disabled,
+    `err=${err} disabled=${disabled}`);
+}
+await page.getByLabel('Custom width in pixels').fill('300');
+await page.getByLabel('Custom height in pixels').fill('300');
+
+await goto('/compress-image-to-100kb');
+await clickBtn('Custom size');
+await page.getByLabel('Custom max size in KB').fill('75');
+await upload(`${T}/photo.jpg`);
+await clickBtn('Compress under 75KB'); await page.waitForTimeout(1500);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  check('exact-KB custom 75KB output under', isJpg(bytes) && bytes.length <= 75 * 1024,
+    `${(bytes.length / 1024).toFixed(1)}KB`);
+}
+
+await goto('/job-photo-resizer');
+await clickBtn('Custom size');
+await page.getByLabel('Custom width in pixels').fill('250');
+await page.getByLabel('Custom height in pixels').fill('250');
+await page.getByLabel('Custom max size in KB').fill('80');
+await upload(`${T}/photo.jpg`);
+await clickBtn('Make 250×250'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('job photo custom size 250×250 <80KB',
+    w === 250 && h === 250 && bytes.length <= 80 * 1024,
+    `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
+}
+
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+await mobile.setInputFiles('input[type=file]', `${T}/photo.jpg`);
+await mobile.waitForTimeout(800);
+await mobile.evaluate(() => document.querySelector('.customsize')?.scrollIntoView({ block: 'center' }));
+await mobile.waitForTimeout(400);
+{
+  const m = await mobile.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    custom: !!document.querySelector('.customsize'),
+    label: document.querySelector('.customsize-label')?.textContent ?? '',
+  }));
+  check('custom size row on mobile, no overflow',
+    m.custom && m.label.includes('Custom size') && m.scrollW <= 390, JSON.stringify(m));
+}
+await mobile.screenshot({ path: join(root, 'screenshots/custom-size-mobile.png') });
+
+// header: logo left, EN|বাংলা middle, hamburger + 3-dot far right
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => window.scrollTo(0, 0));
+{
+  const m = await mobile.evaluate(() => {
+    const r = s => document.querySelector(s)?.getBoundingClientRect();
+    const logo = r('.logo'), lang = r('.head-mid .lang-switch'),
+      menu = r('.menu-btn'), dots = r('.dots-btn');
+    return {
+      scrollW: document.documentElement.scrollWidth,
+      logoLeft: logo?.left ?? -1, langMid: lang ? (lang.left + lang.right) / 2 : -1,
+      menuLeft: menu?.left ?? -1, dotsLeft: dots?.left ?? -1, dotsRight: dots?.right ?? -1,
+    };
+  });
+  check('mobile header layout: logo left, lang middle, hamburger + 3-dot right, no overflow',
+    m.scrollW <= 390 && m.logoLeft < 30 && m.langMid > 130 && m.langMid < 270
+    && m.menuLeft > m.langMid && m.dotsLeft > m.menuLeft && m.dotsRight <= 390,
+    JSON.stringify(m));
+}
+await mobile.getByRole('button', { name: 'More options' }).click();
+await mobile.waitForTimeout(300);
+{
+  const d = await mobile.evaluate(() => {
+    const menu = document.querySelector('.dots-menu');
+    return {
+      open: !!menu,
+      items: [...(menu?.querySelectorAll('a') ?? [])].map(a => a.textContent.trim()),
+      expanded: document.querySelector('.dots-btn')?.getAttribute('aria-expanded'),
+      scrollW: document.documentElement.scrollWidth,
+    };
+  });
+  check('3-dot dropdown opens with About/Privacy/All Tools/GitHub',
+    d.open && d.expanded === 'true' && d.scrollW <= 390
+    && ['About', 'Privacy', 'All Tools', 'GitHub'].every(t => d.items.includes(t)),
+    JSON.stringify(d));
+}
+await mobile.screenshot({ path: join(root, 'screenshots/header-dots-mobile.png') });
+await mobile.keyboard.press('Escape');
+await mobile.waitForTimeout(250);
+check('3-dot dropdown closes with Esc',
+  await mobile.evaluate(() => !document.querySelector('.dots-menu')));
+await mobile.getByRole('button', { name: 'More options' }).click();
+await mobile.waitForTimeout(250);
+await mobile.mouse.click(60, 500);
+await mobile.waitForTimeout(250);
+check('3-dot dropdown closes on outside tap',
+  await mobile.evaluate(() => !document.querySelector('.dots-menu')));
+
+// second-pass refinement: duplicate audit + unified converter
+await goto('/'); await page.evaluate(() => window.scrollTo(0, 0));
+{
+  const audit = await page.evaluate(() => {
+    const tiles = [...document.querySelectorAll('#tools .ttile')];
+    const hrefs = tiles.map(a => a.getAttribute('href'));
+    const names = tiles.map(a => a.querySelector('.name')?.textContent.trim());
+    const job = [...document.querySelectorAll('.jobpanel .ttile')]
+      .map(a => a.getAttribute('href'));
+    return {
+      n: hrefs.length, uniqueHrefs: new Set(hrefs).size,
+      uniqueNames: new Set(names).size,
+      formatConverters: names.filter(n => n === 'Format Converter').length,
+      aliasTiles: hrefs.filter(h =>
+        ['/jpg-to-png', '/png-to-jpg', '/add-watermark', '/'].includes(h)).length,
+      job,
+      quick: document.querySelectorAll('.quickblock .ttile').length,
+    };
+  });
+  check('refinement duplicate audit: each tool once, one Format Converter, job = kit only',
+    audit.n === audit.uniqueHrefs && audit.n === audit.uniqueNames
+    && audit.formatConverters === 1 && audit.aliasTiles === 0
+    && audit.quick === 4 && audit.job.length === 1
+    && audit.job[0] === '/job-photo-and-signature',
+    JSON.stringify(audit));
+}
+for (const aliasPath of ['/jpg-to-png', '/png-to-jpg', '/add-watermark', '/webp-converter']) {
+  const res = await fetch(base + aliasPath);
+  const html = await res.text();
+  check(`alias URL still works ${aliasPath}`,
+    res.status === 200 && html.includes('crumbs'), `status=${res.status}`);
+}
+await page.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
+await page.waitForTimeout(400);
+await page.screenshot({ path: join(root, 'screenshots/refinement-home-desktop.png') });
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
+await mobile.waitForTimeout(400);
+{
+  const m = await mobile.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    searchW: document.querySelector('.searchbox')?.getBoundingClientRect().width ?? 0,
+  }));
+  check('refinement mobile: prominent search, no overflow',
+    m.scrollW <= 390 && m.searchW > 300, JSON.stringify(m));
+}
+await mobile.screenshot({ path: join(root, 'screenshots/refinement-home-mobile.png') });
+
+// Custom KB Compressor page + card
+await goto('/');
+{
+  const card = await page.evaluate(() => {
+    const a = document.querySelector('a.ttile[href="/compress-image-to-custom-kb"]');
+    return { present: !!a, text: a?.textContent.replace(/\s+/g, ' ').trim() ?? '' };
+  });
+  check('Custom KB card in Resize & Compress',
+    card.present && card.text.includes('Custom KB') && card.text.includes('Flexible size')
+    && card.text.includes('Choose your target file size'), JSON.stringify(card));
+}
+await goto('/compress-image-to-custom-kb');
+await page.getByLabel('Custom max size in KB').fill('75');
+await upload(`${T}/photo.jpg`);
+await clickBtn('Compress under 75KB'); await page.waitForTimeout(1500);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  check('Custom KB page: 75KB output under target',
+    isJpg(bytes) && bytes.length <= 75 * 1024, `${(bytes.length / 1024).toFixed(1)}KB`);
+}
+
+// standardized drag-and-drop: hero valid drop, invalid file, PDF invalid
+await goto('/');
+{
+  const drag = await page.evaluate(async () => {
+    const zone = document.querySelector('.drop');
+    const dt = new DataTransfer();
+    zone.dispatchEvent(new DragEvent('dragenter', { bubbles: true, dataTransfer: dt }));
+    zone.dispatchEvent(new DragEvent('dragover', { bubbles: true, dataTransfer: dt }));
+    await new Promise(r => setTimeout(r, 150));
+    const label = zone.querySelector('h2')?.textContent ?? '';
+    const highlighted = zone.classList.contains('drag');
+    // invalid file first
+    const bad = new DataTransfer();
+    bad.items.add(new File(['hello'], 'note.txt', { type: 'text/plain' }));
+    zone.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: bad }));
+    await new Promise(r => setTimeout(r, 300));
+    const err = zone.querySelector('.err')?.textContent ?? '';
+    // valid photo drop (synthetic PNG from canvas)
+    const c = document.createElement('canvas'); c.width = 800; c.height = 600;
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#336699'; ctx.fillRect(0, 0, 800, 600);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    const good = new DataTransfer();
+    good.items.add(new File([blob], 'dropped.png', { type: 'image/png' }));
+    zone.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: good }));
+    await new Promise(r => setTimeout(r, 1200));
+    return {
+      label, highlighted, err,
+      panel: document.body.textContent.includes('Resize your photo'),
+      meta: document.body.textContent.includes('dropped.png'),
+    };
+  });
+  check('drag-drop hero: highlight + label, invalid error, valid drop loads photo',
+    drag.highlighted && drag.label === 'Drop your file here'
+    && /not a photo/.test(drag.err) && drag.panel && drag.meta,
+    JSON.stringify(drag));
+}
+await goto('/compress-pdf');
+{
+  const err = await page.evaluate(async () => {
+    const zone = document.querySelector('.drop');
+    const dt = new DataTransfer();
+    dt.items.add(new File(['hello'], 'photo.jpg', { type: 'image/jpeg' }));
+    zone.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: dt }));
+    await new Promise(r => setTimeout(r, 300));
+    return zone.querySelector('.err')?.textContent ?? '';
+  });
+  check('drag-drop PDF tool: wrong format clear error', /not a PDF/.test(err), err);
+}
+
 console.log('screenshots written');
 
 await browser.close();

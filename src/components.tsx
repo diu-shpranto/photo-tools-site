@@ -7,6 +7,63 @@ import {
 } from './core/image';
 import { CATEGORIES, breadcrumbFor, toolFor } from './tools/catalog';
 
+/* ---------------- custom size (shared by every size tool) ---------------- */
+
+export const MAX_PX = 8000;
+export const MAX_KB = 10240;
+
+/** '' when the custom width/height are usable, else a plain-English error. */
+export function sizeError(w: number, h: number): string {
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w < 10 || h < 10)
+    return 'Custom size: width and height must be at least 10 px.';
+  if (w > MAX_PX || h > MAX_PX)
+    return `Custom size: width and height can be at most ${MAX_PX} px.`;
+  return '';
+}
+
+/** '' when the custom KB target is usable, else a plain-English error. */
+export function kbError(kb: number): string {
+  if (!Number.isFinite(kb) || kb < 5)
+    return 'Custom size: KB must be at least 5 KB.';
+  if (kb > MAX_KB)
+    return `Custom size: KB can be at most ${MAX_KB} KB.`;
+  return '';
+}
+
+/**
+ * "Custom size" input row: Width × Height (px), optional KB target and
+ * optional aspect-ratio lock. Presets stay above it; this is the extra
+ * facility for any other size a form asks for.
+ */
+export function CustomSizeFields({ w, h, onW, onH, kb, onKb, kbDisabled,
+  lock, onLock, bn }: {
+  w?: number; h?: number; onW?: (v: number) => void; onH?: (v: number) => void;
+  kb?: number; onKb?: (v: number) => void; kbDisabled?: boolean;
+  lock?: boolean; onLock?: (v: boolean) => void; bn?: boolean;
+}) {
+  return (
+    <div className="customsize">
+      <div className="customsize-label">{bn ? 'নিজের মাপ (Custom size)' : 'Custom size'}</div>
+      <div className="row">
+        {onW && <label className="field">{bn ? 'প্রস্থ (px)' : 'Width (px)'}
+          <input type="number" min={10} max={MAX_PX} value={w || ''} aria-label="Custom width in pixels"
+            onChange={e => onW(+e.target.value)} /></label>}
+        {onH && <label className="field">{bn ? 'উচ্চতা (px)' : 'Height (px)'}
+          <input type="number" min={10} max={MAX_PX} value={h || ''} aria-label="Custom height in pixels"
+            onChange={e => onH(+e.target.value)} /></label>}
+        {onKb && <label className="field">{bn ? 'সর্বোচ্চ (KB)' : 'Max size (KB)'}
+          <input type="number" min={5} max={MAX_KB} value={kb || ''} disabled={kbDisabled}
+            aria-label="Custom max size in KB" onChange={e => onKb(+e.target.value)} /></label>}
+      </div>
+      {onLock && (
+        <label className="check"><input type="checkbox" checked={!!lock}
+          onChange={e => onLock(e.target.checked)} />
+          {bn ? 'আকৃতি এক রাখুন (aspect ratio lock)' : 'Lock aspect ratio (keep shape same)'}</label>
+      )}
+    </div>
+  );
+}
+
 export function Logo() {
   const x = BRAND.endsWith('X');
   return <a className="logo" href="/">{x ? BRAND.slice(0, -1) : BRAND}{x && <b>X</b>}</a>;
@@ -108,24 +165,56 @@ export function Breadcrumb({ path }: { path: string }) {
 
 export function Layout({ children, path = '/' }: { children: React.ReactNode; path?: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [dotsOpen, setDotsOpen] = useState(false);
+  const dotsRef = useRef<HTMLDivElement>(null);
   useEffect(() => { recordRecentTool(path); }, [path]);
   useEffect(() => {
     document.body.style.overflow = menuOpen ? 'hidden' : '';
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setMenuOpen(false); setDotsOpen(false); }
+    };
     window.addEventListener('keydown', onKey);
     return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', onKey); };
   }, [menuOpen]);
+  useEffect(() => {
+    if (!dotsOpen) return;
+    const onDown = (e: Event) => {
+      if (dotsRef.current && !dotsRef.current.contains(e.target as Node)) setDotsOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+    };
+  }, [dotsOpen]);
   return (<>
     <header><div className="wrap head-in">
       <Logo />
-      <nav>{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}</nav>
-      <span className="file-no">Free · No sign up</span>
-      <LanguageSwitcher path={path} />
+      <nav className="head-nav">{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}</nav>
+      <div className="head-mid"><LanguageSwitcher path={path} /></div>
       <button type="button" className={'menu-btn' + (menuOpen ? ' x' : '')}
         aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
-        aria-controls="mobile-menu" onClick={() => setMenuOpen(o => !o)}>
+        aria-controls="mobile-menu" onClick={() => { setMenuOpen(o => !o); setDotsOpen(false); }}>
         <span /><span /><span />
       </button>
+      <div className="dots-wrap" ref={dotsRef}>
+        <button type="button" className="dots-btn" aria-label="More options"
+          aria-haspopup="menu" aria-expanded={dotsOpen}
+          onClick={() => setDotsOpen(o => !o)}>
+          <span /><span /><span />
+        </button>
+        {dotsOpen && (
+          <div className="dots-menu" role="menu">
+            <a role="menuitem" href="/about" onClick={() => setDotsOpen(false)}>About</a>
+            <a role="menuitem" href="/privacy" onClick={() => setDotsOpen(false)}>Privacy</a>
+            <a role="menuitem" href="/#tools" onClick={() => setDotsOpen(false)}>All Tools</a>
+            <div className="dots-lang"><LanguageSwitcher path={path} /></div>
+            <a role="menuitem" href="https://github.com/diu-shpranto/photo-tools-site"
+              target="_blank" rel="noreferrer" onClick={() => setDotsOpen(false)}>GitHub</a>
+          </div>
+        )}
+      </div>
     </div>
     {menuOpen && (
       <div className="mobile-menu" id="mobile-menu" ref={el => { if (el) el.scrollTop = 0; }}>
@@ -180,6 +269,18 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
 }
 
 const ACCEPT = 'image/*,.heic,.heif';
+const IMAGE_EXT = /\.(jpe?g|png|webp|heic|heif|gif|bmp|avif)$/i;
+
+/** Does this file match the dropzone's accept list? HEIC often has no type. */
+function fileAccepted(file: File, accept: string): boolean {
+  const name = file.name.toLowerCase();
+  return accept.split(',').map(s => s.trim()).some(token => {
+    if (token === 'image/*') return file.type.startsWith('image/') || IMAGE_EXT.test(name);
+    if (token.startsWith('.')) return name.endsWith(token);
+    if (token.endsWith('/*')) return file.type.startsWith(token.slice(0, -1));
+    return file.type === token;
+  });
+}
 
 export function Dropzone({ title, hint, multiple, accept, buttonLabel, onFiles, small, noPaste }: {
   title: string; hint: string; multiple?: boolean; accept?: string; buttonLabel?: string;
@@ -187,27 +288,69 @@ export function Dropzone({ title, hint, multiple, accept, buttonLabel, onFiles, 
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
-  const pick = (list: FileList | null) => { if (list?.length) onFiles([...list]); };
+  const dragDepth = useRef(0);
+  const [dropError, setDropError] = useState('');
+  const acceptList = accept ?? ACCEPT;
+  const isPdf = acceptList.includes('pdf');
+  const maxBytes = (isPdf ? 100 : 60) * 1024 * 1024;
+
+  const pick = (list: FileList | File[] | null) => {
+    const files = list ? [...list] : [];
+    if (!files.length) return;
+    const good: File[] = [];
+    const bad: string[] = [];
+    for (const f of files) {
+      if (!fileAccepted(f, acceptList)) {
+        bad.push(isPdf
+          ? `“${f.name}” is not a PDF file. Please choose a PDF.`
+          : `“${f.name}” is not a photo. Please choose a JPG, PNG, WebP or HEIC photo.`);
+      } else if (f.size > maxBytes) {
+        bad.push(`“${f.name}” is ${(f.size / 1024 / 1024).toFixed(0)} MB — too large. Please use a file under ${isPdf ? 100 : 60} MB.`);
+      } else good.push(f);
+    }
+    setDropError(bad[0] ?? '');
+    if (good.length) onFiles(multiple ? good : good.slice(0, 1));
+  };
+
+  useEffect(() => {
+    // Never let the browser open a dropped file and lose the page.
+    const prevent = (e: DragEvent) => e.preventDefault();
+    window.addEventListener('dragover', prevent);
+    window.addEventListener('drop', prevent);
+    return () => {
+      window.removeEventListener('dragover', prevent);
+      window.removeEventListener('drop', prevent);
+    };
+  }, []);
   useEffect(() => {
     if (noPaste) return;
     const onPaste = (e: ClipboardEvent) => {
       const files = [...(e.clipboardData?.files ?? [])];
-      if (files.length) onFiles(files);
+      if (files.length) pick(files);
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [onFiles, noPaste]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onFiles, noPaste, acceptList]);
+
   return (
-    <div className={'drop' + (drag ? ' drag' : '') + (accept?.includes('pdf') ? ' file' : '')}
+    <div className={'drop' + (drag ? ' drag' : '') + (isPdf ? ' file' : '')}
+      onDragEnter={e => { e.preventDefault(); dragDepth.current++; setDrag(true); }}
       onDragOver={e => { e.preventDefault(); setDrag(true); }}
-      onDragLeave={() => setDrag(false)}
-      onDrop={e => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files); }}>
-      <h2>{title}</h2>
+      onDragLeave={() => { if (--dragDepth.current <= 0) { dragDepth.current = 0; setDrag(false); } }}
+      onDrop={e => {
+        e.preventDefault(); dragDepth.current = 0; setDrag(false);
+        pick(e.dataTransfer.files);
+      }}>
+      <h2>{drag ? 'Drop your file here' : title}</h2>
       <p>{hint}</p>
-      <button className="btn" onClick={() => input.current?.click()}>{buttonLabel ?? (multiple ? 'Choose photos' : 'Choose photo')}</button>
-      <input ref={input} type="file" accept={accept ?? ACCEPT} multiple={multiple} hidden
+      <button type="button" className="btn drop-btn"
+        aria-label={buttonLabel ?? (multiple ? 'Choose photos from your device' : 'Choose a photo from your device')}
+        onClick={() => input.current?.click()}>{buttonLabel ?? (multiple ? 'Choose photos' : 'Choose photo')}</button>
+      <input ref={input} type="file" accept={acceptList} multiple={multiple} hidden
         onChange={e => { pick(e.target.files); e.target.value = ''; }} />
-      <small>{small ?? (noPaste ? 'JPG, PNG, WebP or HEIC' : 'or press Ctrl+V to paste a screenshot')}</small>
+      <small>{small ?? (noPaste ? 'JPG, PNG, WebP or HEIC' : 'or drag & drop, or press Ctrl+V to paste')}</small>
+      {dropError && <div className="err" role="alert">{dropError}</div>}
     </div>
   );
 }

@@ -31,7 +31,6 @@ export const CATEGORIES: ToolCategory[] = [
   {
     id: 'resize', label: 'Resize & Compress',
     tools: [
-      { name: 'Image Resize', desc: 'Exact width, height and KB.', href: '/', tag: 'exact px', keywords: 'resize ছবি মাপ width height pixel exact' },
       { name: 'Image Compressor', desc: 'Same look, less KB.', href: '/image-compressor', tag: 'batch', keywords: 'compress ছবি ছোট করা quality batch' },
       { name: 'Many Photos at Once', desc: 'Fix many photos together. One ZIP.', href: '/batch-image-resizer', tag: 'ZIP', keywords: 'batch অনেক ছবি একসাথে bulk zip resize compress convert' },
       { name: 'Photo Under 20KB', desc: 'Very small file. For old forms.', href: '/compress-image-to-20kb', tag: 'exact KB', keywords: '20kb ছবি কমপ্রেস exact kb signature' },
@@ -39,14 +38,13 @@ export const CATEGORIES: ToolCategory[] = [
       { name: 'Photo Under 100KB', desc: 'For job forms. Less than 100KB.', href: '/compress-image-to-100kb', tag: 'exact KB', keywords: '100kb ছবি কমপ্রেস size কমানো exact kb form limit' },
       { name: 'Photo Under 200KB', desc: 'Less than 200KB. Still looks good.', href: '/compress-image-to-200kb', tag: 'exact KB', keywords: '200kb ছবি কমপ্রেস exact kb email' },
       { name: 'Photo Under 500KB', desc: 'Less than 500KB. Looks like new.', href: '/compress-image-to-500kb', tag: 'exact KB', keywords: '500kb ছবি কমপ্রেস exact kb' },
+      { name: 'Custom KB', desc: 'Choose your target file size. Compress to any KB you need.', href: '/compress-image-to-custom-kb', tag: 'Flexible size', keywords: 'custom kb যেকোনো kb compress to any kb target size flexible' },
     ],
   },
   {
     id: 'convert', label: 'Convert',
     tools: [
-      { name: 'JPG to PNG', desc: 'Change the file type.', href: '/jpg-to-png', tag: 'JPG / PNG / WebP', keywords: 'jpg png webp convert format' },
-      { name: 'PNG to JPG', desc: 'Smaller file size.', href: '/png-to-jpg', tag: 'JPG / PNG / WebP', keywords: 'png jpg webp convert smaller' },
-      { name: 'WebP Converter', desc: 'Make WebP, or change WebP to JPG.', href: '/webp-converter', tag: 'JPG / PNG / WebP', keywords: 'webp jpg png convert website' },
+      { name: 'Format Converter', desc: 'JPG, PNG or WebP — you pick.', href: '/webp-converter', tag: 'JPG / PNG / WebP', keywords: 'jpg to png png to jpg webp converter convert format change file type' },
       { name: 'HEIC to JPG', desc: 'For iPhone photos.', href: '/heic-to-jpg', tag: 'iPhone', keywords: 'heic iphone ছবি jpg convert' },
       { name: 'Photo to PDF', desc: 'Make one PDF file.', href: '/image-to-pdf', tag: 'A4', keywords: 'pdf বানানো photo document certificate image to pdf' },
       { name: 'PDF to Photo', desc: 'Get photos from a PDF.', href: '/pdf-to-jpg', tag: 'pages', keywords: 'pdf jpg page image convert pdf to photo' },
@@ -62,7 +60,6 @@ export const CATEGORIES: ToolCategory[] = [
       { name: 'Crop Photo', desc: 'Cut the sides you want.', href: '/crop-image', tag: 'ratio', keywords: 'crop কাটা square circle ratio profile' },
       { name: 'Rotate Photo', desc: 'Make a sideways photo straight.', href: '/rotate-image', tag: '90°', keywords: 'rotate ঘোরানো flip mirror sideways' },
       { name: 'Add Text', desc: 'Name, date, caption or watermark.', href: '/add-text-to-photo', tag: 'text', keywords: 'text caption watermark name on photo write on photo নাম তারিখ লেখা stamp' },
-      { name: 'Watermark', desc: 'Your name across the photo.', href: '/add-watermark', tag: 'text', keywords: 'watermark নাম লেখা text stamp name on photo' },
       { name: 'Collage', desc: 'Put photos side by side.', href: '/collage-maker', tag: 'grid', keywords: 'collage জোড়া grid before after' },
       { name: 'Add Border', desc: 'White space or a frame round the photo.', href: '/add-border', tag: 'canvas', keywords: 'border padding frame instagram সাদা কিনারা' },
       { name: 'Blur & Hide', desc: 'Hide a face, plate or NID number.', href: '/blur-image', tag: 'privacy', keywords: 'blur pixelate hide face plate nid ঝাপসা লুকানো' },
@@ -95,11 +92,28 @@ export const BN_TOOLS: ToolEntry[] = [
 
 export const ALL_TOOLS: ToolEntry[] = CATEGORIES.flatMap(c => c.tools);
 
+/**
+ * SEO alias pages that share one directory entry (unified Format
+ * Converter, merged Add Text/Watermark). The URLs keep working with
+ * their own titles; they are not listed again on the homepage.
+ */
+const ALIAS_TOOLS: { tool: ToolEntry; categoryId: string }[] = [
+  { categoryId: 'convert', tool: { name: 'JPG to PNG', desc: 'Change the file type.', href: '/jpg-to-png', tag: 'JPG / PNG / WebP', keywords: 'jpg png convert' } },
+  { categoryId: 'convert', tool: { name: 'PNG to JPG', desc: 'Smaller file size.', href: '/png-to-jpg', tag: 'JPG / PNG / WebP', keywords: 'png jpg convert' } },
+  { categoryId: 'edit', tool: { name: 'Watermark', desc: 'Your name across the photo.', href: '/add-watermark', tag: 'text', keywords: 'watermark' } },
+];
+
+/** Search-only: the hero resizer is the homepage top tool, so it has no
+ *  duplicate tile — but searching "resize" must still find it. */
+const SEARCH_ONLY: ToolEntry[] = [
+  { name: 'Image Resize', desc: 'Exact width, height and KB. At the top of this page.', href: '/', tag: 'exact px', keywords: 'resize ছবি মাপ width height pixel exact custom size' },
+];
+
 /** Live search: every word of the query must appear somewhere. */
 export function searchTools(query: string): ToolEntry[] {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return ALL_TOOLS;
-  return ALL_TOOLS.filter(t => {
+  return [...SEARCH_ONLY, ...ALL_TOOLS].filter(t => {
     const hay = `${t.name} ${t.desc} ${t.keywords} ${t.href}`.toLowerCase();
     return words.every(w => hay.includes(w));
   });
@@ -138,6 +152,15 @@ export function breadcrumbFor(path: string): Crumb[] {
       ];
     }
   }
+  const alias = ALIAS_TOOLS.find(a => a.tool.href === clean);
+  if (alias) {
+    const cat = CATEGORIES.find(c => c.id === alias.categoryId)!;
+    return [
+      { label: 'Home', href: '/' },
+      { label: cat.label, href: '/#tools' },
+      { label: alias.tool.name, href: alias.tool.href },
+    ];
+  }
   return [{ label: 'Home', href: '/' }];
 }
 
@@ -150,6 +173,11 @@ export function toolFor(path: string): { tool: ToolEntry; category: ToolCategory
   for (const category of CATEGORIES) {
     const tool = category.tools.find(t => t.href === clean);
     if (tool) return { tool, category };
+  }
+  const alias = ALIAS_TOOLS.find(a => a.tool.href === clean);
+  if (alias) {
+    const category = CATEGORIES.find(c => c.id === alias.categoryId)!;
+    return { tool: alias.tool, category };
   }
   return null;
 }

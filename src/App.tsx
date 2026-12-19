@@ -277,6 +277,25 @@ export const PAGES: PageDef[] = [
     [['When should I choose 500KB over 100KB?', 'When the form allows it and detail matters: scanned certificates with small text, artwork, product photos. If the limit is 100KB, use the 100KB page instead — oversized uploads get rejected, not resized for you.'],
      ['Will dimensions change?', 'Only if quality alone cannot get under 500KB, which is rare. A typical phone photo fits at full dimensions with high quality to spare.']]),
   {
+    path: '/compress-image-to-custom-kb',
+    title: `Compress Image to Any KB — Custom KB Compressor Free | ${BRAND}`,
+    description: 'Compress a photo to any KB you need — 75KB, 150KB, 300KB or your own number. Free, unlimited, in your browser. Your photo stays on your phone.',
+    render: () => (
+      <ToolPage spec="Custom KB · Flexible size · Free"
+        title={<>Compress image to <span className="hl">any KB</span></>}
+        lede="Your form asks 75KB, 150KB or 300KB — a number no preset page has? Type your target, pick the photo, and download it under that size."
+        faq={[['What KB can I choose?', 'Any target from 5KB to 10240KB. Common asks are 75KB, 80KB, 150KB and 300KB. We search for the highest JPG quality that fits under your number.'],
+          ['What if my target is too small?', 'Quality comes down first, then dimensions shrink a little. If the target still cannot be reached with acceptable quality, the tool says so plainly and shows the smallest size it could make — try a bigger KB target then.'],
+          PRIVACY_FAQ, FREE_FAQ, HEIC_FAQ]}
+        related={[['Compress to 100KB', '/compress-image-to-100kb'], ['Compress to 50KB', '/compress-image-to-50kb'],
+          ['Compress to 200KB', '/compress-image-to-200kb'], ['Compress to 500KB', '/compress-image-to-500kb'],
+          ['Job photo resizer', '/job-photo-resizer'], ['Batch image resizer', '/batch-image-resizer'],
+          ['Image compressor', '/image-compressor']]}>
+        <ExactKb targetKB={100} customFirst />
+      </ToolPage>
+    ),
+  },
+  {
     path: '/batch-image-resizer',
     title: `Batch Image Resizer — Resize, Compress & Convert Many Photos | ${BRAND}`,
     description: 'Batch resize many photos to right size, compress each under an right KB limit, or convert JPG/PNG/WebP — then download one ZIP. Free, in your browser, photo stays on your phone.',

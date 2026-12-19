@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dropzone, usePhoto, ResultPreview, makeResult, PhotoMeta, ErrorBox,
-  type Result,
+  CustomSizeFields, sizeError, type Result,
 } from '../components';
 import {
   makeCanvas, canvasToBlob, drawCover, drawStretch, baseName, fmtKB, downloadBlob,
@@ -266,13 +266,18 @@ export function AddBorder() {
   const [border, setBorder] = useState(6);
   const [borderColor, setBorderColor] = useState('#22201c');
   const [bg, setBg] = useState('#ffffff');
-  const [presetId, setPresetId] = useState<(typeof CANVAS_PRESETS)[number]['id']>('auto');
+  const [presetId, setPresetId] = useState<(typeof CANVAS_PRESETS)[number]['id'] | 'custom'>('auto');
+  const [custom, setCustom] = useState({ w: 1080, h: 1080 });
+  const customErr = presetId === 'custom' ? sizeError(custom.w, custom.h) : '';
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
   const previewRef = useRef<HTMLCanvasElement>(null);
 
   const dims = useCallback((): [number, number] => {
     if (!photo) return [0, 0];
+    if (presetId === 'custom')
+      return [Math.min(8000, Math.max(10, custom.w || 10)),
+        Math.min(8000, Math.max(10, custom.h || 10))];
     const p = CANVAS_PRESETS.find(x => x.id === presetId)!;
     if (p.id === 'auto') return [photo.width + 2 * (pad + border), photo.height + 2 * (pad + border)];
     if (p.id === 'square') {
@@ -280,7 +285,7 @@ export function AddBorder() {
       return [s, s];
     }
     return [p.w, p.h];
-  }, [photo, pad, border, presetId]);
+  }, [photo, pad, border, presetId, custom]);
 
   const render = useCallback((scale: number): HTMLCanvasElement | null => {
     if (!photo) return null;
@@ -316,7 +321,7 @@ export function AddBorder() {
   }, [photo, render, dims]);
 
   const run = async () => {
-    if (!photo) return;
+    if (!photo || customErr) return;
     setWorking(true);
     try {
       const c = render(1)!;
@@ -349,7 +354,15 @@ export function AddBorder() {
               <button key={p.id} className={'chip' + (presetId === p.id ? ' on' : '')}
                 onClick={() => setPresetId(p.id)}>{p.label}</button>
             ))}
+            <button className={'chip' + (presetId === 'custom' ? ' on' : '')}
+              onClick={() => setPresetId('custom')}>Custom size</button>
           </div>
+          {presetId === 'custom' && (<>
+            <CustomSizeFields w={custom.w} h={custom.h}
+              onW={v => setCustom(c => ({ ...c, w: v }))}
+              onH={v => setCustom(c => ({ ...c, h: v }))} />
+            <ErrorBox error={customErr} />
+          </>)}
           <label className="field">Padding — {pad}px
             <input type="range" min={0} max={300} value={pad} aria-label="Padding"
               onChange={e => setPad(+e.target.value)} /></label>
@@ -360,7 +373,7 @@ export function AddBorder() {
             <label className="field">Background<input type="color" value={bg} onChange={e => setBg(e.target.value)} /></label>
             <label className="field">Border colour<input type="color" value={borderColor} onChange={e => setBorderColor(e.target.value)} /></label>
           </div>
-          <button className="btn" disabled={working} onClick={run}>
+          <button className="btn" disabled={working || !!customErr} onClick={run}>
             {working ? 'Working…' : `Make ${outW}×${outH} framed photo`}
           </button>
         </div>
