@@ -76,14 +76,14 @@ export function CompressPdf() {
       setBusy('');
     } catch (err) {
       setBusy('');
-      setError(`This PDF could not be opened — it may be damaged or password-protected. (${err instanceof Error ? err.message : String(err)})`.slice(0, 300));
+      setError(`Sorry, this PDF could not open. It may be broken or locked. (${err instanceof Error ? err.message : String(err)})`.slice(0, 300));
     }
   };
 
   return (
     <div className="panel">
       <h2>Compress PDF</h2>
-      <p className="sub">Pick a strength, drop the PDF, download a lighter one. Everything happens on your device — the PDF never uploads.</p>
+      <p className="sub">Pick a strength, drop the PDF, download a lighter one. Everything happens on your phone — the PDF stays on your phone.</p>
       <div className="chips" role="group" aria-label="Compression strength">
         {PRESETS.map(p => (
           <button key={p.id} className={'chip' + (preset.id === p.id ? ' on' : '')}
@@ -92,8 +92,8 @@ export function CompressPdf() {
       </div>
       <p className="note">{preset.blurb}</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your PDF here" hint="Scanned or photo PDFs shrink the most. One PDF at a time."
-          accept="application/pdf,.pdf" buttonLabel="Choose PDF" onFiles={run} small="or drag & drop" />
+        <Dropzone title="Put your PDF here" hint="Scanned or photo PDFs shrink the most. One PDF at a time."
+          accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={run} small="or drag & drop" />
       </div>
       {file && !busy && (
         <p className="note">{file.name} · {fmtKB(file.size)}
@@ -139,7 +139,7 @@ export function MergePdf() {
         const doc = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: false });
         fresh.push({ id, file, pages: doc.getPageCount() });
       } catch {
-        fresh.push({ id, file, error: 'Could not open — damaged or password-protected.' });
+        fresh.push({ id, file, error: 'Could not open. File may be broken or locked.' });
       }
     }
     setItems(prev => [...prev, ...fresh]);
@@ -163,7 +163,7 @@ export function MergePdf() {
       setError(`Page reorder shows thumbnails, so it is limited to ${MAX_THUMB_PAGES} pages total (yours: ${totalPages}). You can still merge in file order.`);
       return;
     }
-    setBusy('Rendering page thumbnails…'); setError('');
+    setBusy('Making page photos…'); setError('');
     try {
       const pdfjs = await loadPdfJs();
       const refs: PageRef[] = [];
@@ -232,7 +232,7 @@ export function MergePdf() {
         `${plural(usable.length, 'PDF')} → ${plural(pageCount, 'page')}${pageOrder ? ' · your page order' : ''}`,
         `Done ✓ ${plural(pageCount, 'page')} in one PDF — text and quality kept exactly as they were.`));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not merge these PDFs.');
+      setError(err instanceof Error ? err.message : 'Sorry, these PDFs could not join.');
     } finally { setBusy(''); }
   };
 
@@ -242,10 +242,10 @@ export function MergePdf() {
   return (
     <div className="panel">
       <h2>Merge PDF</h2>
-      <p className="sub">Add two or more PDFs, put them in order, download one file. Merged on your device — nothing uploads, text stays text.</p>
+      <p className="sub">Add two or more PDFs, put them in order, download one file. Merged on your phone — photo stays on your phone, text stays text.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone multiple title="Drop your PDFs here" hint="Add as many as you like — reorder files with the arrows, or reorder individual pages below."
-          accept="application/pdf,.pdf" buttonLabel="Choose PDFs" onFiles={add} small="or drag & drop" />
+        <Dropzone multiple title="Put your PDFs here" hint="Add as many as you like — reorder files with the arrows, or reorder individual pages below."
+          accept="application/pdf,.pdf" buttonLabel="Pick a PDFs" onFiles={add} small="or drag & drop" />
       </div>
       {busy && <p className="note">{busy}</p>}
       {error && <div className="err" role="alert">{error}</div>}
@@ -312,7 +312,7 @@ export function parseRanges(input: string, total: number): number[][] {
     }
     ranges.push(Array.from({ length: b - a + 1 }, (_, i) => a - 1 + i));
   }
-  if (!ranges.length) throw new Error('Type at least one page or range, like 1-3 or 2.');
+  if (!ranges.length) throw new Error('Type pages like 1-3 or 2.');
   return ranges;
 }
 
@@ -335,7 +335,7 @@ export function SplitPdf() {
       setRangeText(doc.getPageCount() > 1 ? `1-${doc.getPageCount()}` : '1');
     } catch {
       setFile(null); setPages(0);
-      setError('This PDF could not be opened — it may be damaged or password-protected.');
+      setError('Sorry, this PDF could not open. It may be broken or locked.');
     } finally { setBusy(''); }
   };
 
@@ -381,10 +381,10 @@ export function SplitPdf() {
     <div className="panel">
       <h2>Split PDF</h2>
       <p className="sub">Take the pages you need out of a PDF — one range into a new PDF, several ranges as
-        separate files, or every page on its own. Split on your device, nothing uploads.</p>
+        separate files, or every page on its own. Split on your phone, photo stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your PDF here" hint="One PDF at a time."
-          accept="application/pdf,.pdf" buttonLabel="Choose PDF" onFiles={load} small="or drag & drop" />
+        <Dropzone title="Put your PDF here" hint="One PDF at a time."
+          accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={load} small="or drag & drop" />
       </div>
       {busy && <p className="note">{busy}</p>}
       {error && <div className="err" role="alert">{error}</div>}
@@ -434,7 +434,7 @@ export function RotatePdf() {
       setRangeText(`1-${doc.getPageCount()}`);
     } catch {
       setFile(null); setPages(0);
-      setError('This PDF could not be opened — it may be damaged or password-protected.');
+      setError('Sorry, this PDF could not open. It may be broken or locked.');
     } finally { setBusy(''); }
   };
 
@@ -456,7 +456,7 @@ export function RotatePdf() {
         `${plural(indices.length, 'page')} rotated ${angle}° clockwise`,
         `Done ✓ ${plural(indices.length, 'page')} rotated ${angle}° — text and quality kept exactly.`));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not rotate this PDF.');
+      setError(err instanceof Error ? err.message : 'Sorry, this PDF could not turn.');
     } finally { setBusy(''); }
   };
 
@@ -464,10 +464,10 @@ export function RotatePdf() {
     <div className="panel">
       <h2>Rotate PDF</h2>
       <p className="sub">Scanned sideways or upside down? Turn every page — or only the ones you pick —
-        upright again. Rotated on your device, nothing uploads.</p>
+        upright again. Rotated on your phone, photo stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your PDF here" hint="One PDF at a time."
-          accept="application/pdf,.pdf" buttonLabel="Choose PDF" onFiles={load} small="or drag & drop" />
+        <Dropzone title="Put your PDF here" hint="One PDF at a time."
+          accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={load} small="or drag & drop" />
       </div>
       {busy && <p className="note">{busy}</p>}
       {error && <div className="err" role="alert">{error}</div>}

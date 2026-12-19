@@ -112,10 +112,10 @@ export function BatchResizer() {
   return (
     <div className="panel">
       <h2>Batch image resizer</h2>
-      <p className="sub">Add many photos, pick one target for all of them — exact pixels, exact KB, or a new format.
-        Every result is previewed with its size, and the whole batch downloads as one ZIP. Nothing uploads.</p>
+      <p className="sub">Add many photos, pick one target for all of them — right size, right KB, or a new format.
+        Every result is previewed with its size, and the whole batch downloads as one ZIP. Photo stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone multiple title="Drop your photos here"
+        <Dropzone multiple title="Put your photos here"
           hint="JPG, PNG, WebP or iPhone HEIC — as many as your device can hold." onFiles={add} />
       </div>
       {busy && <p className="note">{busy}</p>}
@@ -150,7 +150,7 @@ export function BatchResizer() {
               <label className="check"><input type="checkbox" checked={useKb} onChange={e => setUseKb(e.target.checked)} />
                 Also keep each file under</label>
               <label className="field">KB<input type="number" min={1} value={kb} disabled={!useKb} onChange={e => setKb(+e.target.value)} /></label>
-              <span className="note" style={{ marginTop: 0 }}>{useKb ? 'Output is JPG when a KB ceiling is on.' : ''}</span>
+              <span className="note" style={{ marginTop: 0 }}>{useKb ? 'You get JPG when KB limit is on.' : ''}</span>
             </div>
           </>)}
 

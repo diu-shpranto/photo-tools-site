@@ -61,8 +61,8 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
   };
 
   return (<>
-    <Dropzone title={bn ? 'এখানে ছবি দিন' : 'Drop your photo here'}
-      hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC। আপনার ফোনেই মাপ ঠিক করে ফেরত দেব।' : 'JPG, PNG, WebP or iPhone HEIC. We resize it on your device and hand it straight back.'}
+    <Dropzone title={bn ? 'এখানে ছবি দিন' : 'Put your photo here'}
+      hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC। আপনার ফোনেই মাপ ঠিক করে ফেরত দেব।' : 'JPG, PNG, WebP or iPhone photo. We fix it on your phone.'}
       buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
     <div className="chips">
       {([['300×300 job photo', 300, 300, 100], ['300×80 signature', 300, 80, 60],
@@ -71,20 +71,20 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
         <button key={label} className={'chip' + (activePreset === label ? ' on' : '')}
           onClick={() => preset(label, pw, ph, pkb)}>{label}</button>
       ))}
-      <a className="chip" href="/passport-size-photo-maker">Passport size</a>
-      <a className="chip" href="/batch-image-resizer">Many photos? Batch →</a>
+      <a className="chip" href="/passport-size-photo-maker">Passport Photo</a>
+      <a className="chip" href="/batch-image-resizer">Many photos? →</a>
     </div>
     {busy && <p className="note">{busy}</p>}
     <ErrorBox error={error} />
     {photo && (
       <div className="panel" style={{ marginTop: 22 }} ref={panelRef}>
-        <h2>Resize it</h2>
+        <h2>Ready for take-off? 🚀</h2>
         <PhotoMeta photo={photo} />
         {mode !== 'stretch'
           ? <CropStage photo={photo} w={Math.max(1, w)} h={Math.max(1, h)} crop={crop} setCrop={setCrop}
               resetCrop={resetCrop} contain={mode === 'fit'} kbLimit={useKb ? kb : null} previewUrl={previewUrl} />
           : previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" />
-              <div className="meta">Stretch mode: the whole photo is squeezed to exactly {w}×{h} px — shapes may distort.</div></div>}
+              <div className="meta">Stretch: photo is pulled to {w}×{h}. Faces may look long or fat.</div></div>}
         <div className="controls">
           <div className="chips" style={{ marginTop: 0 }} role="group" aria-label="Framing mode">
             {([['fill', 'Fill — crop to frame'], ['fit', 'Fit — whole photo, white bars'],
@@ -98,8 +98,8 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
             <label className="field">Max size (KB)<input type="number" min={1} value={kb} disabled={!useKb} onChange={e => setKb(+e.target.value)} /></label>
           </div>
           <label className="check"><input type="checkbox" checked={lockRatio} onChange={e => setLockRatio(e.target.checked)} />
-            Lock aspect ratio (keep the photo's proportions)</label>
-          <label className="check"><input type="checkbox" checked={useKb} onChange={e => setUseKb(e.target.checked)} /> Keep the file under the KB limit</label>
+            Lock aspect ratio (keep shape same)</label>
+          <label className="check"><input type="checkbox" checked={useKb} onChange={e => setUseKb(e.target.checked)} /> Keep file under KB limit</label>
           <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Resize photo'}</button>
         </div>
         {result && <ResultPreview result={result} />}
@@ -132,10 +132,10 @@ export function ExactKb({ targetKB, bn }: { targetKB: number; bn?: boolean }) {
       <h2>{bn ? `ছবি ${targetKB}KB-এর নিচে করুন` : `Compress to ${targetKB}KB`}</h2>
       <p className="sub">{bn
         ? `ছবি বেছে নিন — ${targetKB}KB-এর নিচে নামিয়ে দেব, quality যতটা রাখা যায় রেখে। ছবি আপনার ফোনেই থাকে, upload হয় না।`
-        : `Pick a photo — we squeeze the JPG until it sits under ${targetKB}KB, keeping as much quality as the limit allows.`}</p>
+        : `Pick a photo. We make it less than ${targetKB}KB. It will still look good.`}</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title={bn ? 'এখানে ছবি দিন' : 'Drop your photo here'}
-          hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC — সবই চলবে।' : 'JPG, PNG, WebP or HEIC — converted on your device.'}
+        <Dropzone title={bn ? 'এখানে ছবি দিন' : 'Put your photo here'}
+          hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC — সবই চলবে।' : 'JPG, PNG, WebP or iPhone photo. Works on your phone.'}
           buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
       </div>
       {!bn && (
@@ -143,7 +143,7 @@ export function ExactKb({ targetKB, bn }: { targetKB: number; bn?: boolean }) {
           {[20, 50, 100, 200, 500].map(v => (
             <a key={v} className={'chip' + (v === targetKB ? ' on' : '')} href={`/compress-image-to-${v}kb`}>Under {v}KB</a>
           ))}
-          <a className="chip" href="/batch-image-resizer">Many photos? Batch →</a>
+          <a className="chip" href="/batch-image-resizer">Many photos? →</a>
         </div>
       )}
       {busy && <p className="note">{busy}</p>}
@@ -160,7 +160,7 @@ export function ExactKb({ targetKB, bn }: { targetKB: number; bn?: boolean }) {
   );
 }
 
-/** Fixed-spec form photo: exact px, exact KB ceiling, JPG. */
+/** Fixed-spec form photo: exact px, right KB ceiling, JPG. */
 export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb?: number; cleanWhite?: boolean; noun: string; bn?: boolean }) {
   const [preset, setPreset] = useState<FormPreset>(FORM_PRESETS[0]);
   const spec = cleanWhite ? preset.signature : preset.photo;
@@ -186,17 +186,17 @@ export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb
       <h2>{bn ? (cleanWhite ? 'স্বাক্ষর তৈরি করুন' : 'ছবি তৈরি করুন') : `Make my ${noun}`}</h2>
       <p className="sub">{bn
         ? <>{preset.label}-এর জন্য ঠিক মাপ: <strong>{w}×{h} px, JPG, {kb}KB-এর নিচে</strong>{cleanWhite ? ', পেছনের কাগজ সাদা করে দেওয়া হবে' : ''}। ছবি আপনার ফোনেই থাকে, upload হয় না।</>
-        : <>Exact spec for {preset.label}: <strong>{w}×{h} px, JPG, under {kb}KB</strong>{cleanWhite ? ', background cleaned to white' : ''}.</>}</p>
+        : <>Size for {preset.label}: <strong>{w}×{h} px, JPG, under {kb}KB</strong>{cleanWhite ? ', back made white' : ''}.</>}</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title={bn ? (cleanWhite ? 'এখানে স্বাক্ষরের ছবি দিন' : 'এখানে ছবি দিন') : `Drop your ${noun} here`}
-          hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC — সবই চলবে।' : 'JPG, PNG, WebP or HEIC — done on your device, nothing uploads.'}
+        <Dropzone title={bn ? (cleanWhite ? 'এখানে স্বাক্ষরের ছবি দিন' : 'এখানে ছবি দিন') : `Put your ${noun} here`}
+          hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC — সবই চলবে।' : 'JPG, PNG, WebP or iPhone photo. Your photo stays on your phone.'}
           buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
       </div>
       <FormPresetPicker preset={preset} setPreset={p => { setPreset(p); setResult(null); }} />
       {!cleanWhite && (
         <p className="note">{bn
           ? '⚠ ছবি চারকোনা করে crop হবে — মুখ মাঝখানের দিকে রাখুন। ছবি দেওয়ার পর frame-এর ভিতরে টেনে ঠিক জায়গায় বসান, যাতে মুখ কেটে না যায়।'
-          : '⚠ The photo is cropped to a square — keep your face near the middle. After uploading, drag the photo inside the frame (or use Centre face) so nothing important is cut off.'}</p>
+          : '⚠ Photo will be square. Keep your face in the middle. Drag the photo in the frame so your face is not cut.'}</p>
       )}
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -237,10 +237,10 @@ export function Compressor() {
   };
   return (
     <div className="panel">
-      <h2>Compress photos</h2>
-      <p className="sub">Add as many as you like — batch compression, no limit, no upload.</p>
+      <h2>Make photos small</h2>
+      <p className="sub">Add many photos. No limit. Photo stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone multiple title="Drop your photos here" hint="JPG, PNG, WebP or HEIC. Output is JPG at the quality you pick." onFiles={add} />
+        <Dropzone multiple title="Put your photos here" hint="JPG, PNG, WebP or iPhone photo. You get JPG files." onFiles={add} />
       </div>
       {busy && <p className="note">{busy}</p>}
       {items.length > 0 && (<>

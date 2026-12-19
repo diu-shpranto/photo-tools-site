@@ -1,4 +1,4 @@
-// Build-time OG image (1200×630 PNG) in the Design L identity.
+// Build-time OG image (1200×630 PNG) in the Y5 Space Rocket identity.
 // Generated into dist/ by scripts/prerender.mjs — a PNG cannot ride the
 // snapshot push, so the source of truth is this script, not a binary.
 // Pure Node: hand-rolled PNG encoder (zlib deflate + CRC32) and a tiny
@@ -8,8 +8,8 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const W = 1200, H = 630;
-const STONE = [244, 241, 234], INK = [34, 32, 28], VERM = [199, 62, 44];
-const MUTED = [92, 86, 76], LINE = [221, 213, 198];
+const STONE = [7, 13, 36], INK = [238, 242, 255], VERM = [255, 122, 26];
+const MUTED = [159, 192, 255], LINE = [61, 90, 168];
 
 // 5×7 pixel glyphs, rows as bit strings. Only the letters we print.
 const FONT = {
@@ -18,6 +18,9 @@ const FONT = {
   C: ['01110', '10001', '10000', '10000', '10000', '10001', '01110'],
   D: ['11100', '10010', '10001', '10001', '10001', '10010', '11100'],
   E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+  G: ['01110','10001','10000','10111','10001','10001','01111'],
+  M: ['10001','11011','10101','10101','10001','10001','10001'],
+  W: ['10001','10001','10001','10101','10101','11011','10001'],
   F: ['11111', '10000', '10000', '11110', '10000', '10000', '10000'],
   H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
   I: ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
@@ -127,14 +130,17 @@ export function ogImagePng() {
   // Wordmark — final X in vermillion, like the site logo.
   text('PHOTORESIZEX', 96, 256, 9, INK, VERM);
   rect(100, 356, 64, 5, VERM);
-  text('EXACT SIZE. EXACT KB.', 96, 396, 5, MUTED);
-  text('FREE PHOTO TOOLS - NO UPLOAD', 96, 466, 4, MUTED);
+  text('MAKE BIG PHOTOS SMALL', 96, 396, 5, MUTED);
+  text('FREE - PHOTO STAYS ON YOUR PHONE', 96, 466, 4, MUTED);
   // Enso ring with 300x300, echoing the homepage hero.
   ring(972, 300, 168, 5, INK, -0.7, 0.15);
   ring(972, 300, 132, 2, LINE, -10, -9);
   text('300', 972 - 54, 262, 6, INK);
   rect(972 - 30, 322, 60, 3, VERM);
   text('UNDER 100 KB', 972 - 108, 348, 3, MUTED);
+  // Stars.
+  for (const [sx, sy] of [[180,80],[420,60],[700,110],[1050,80],[90,560],[620,560],[1120,540],[820,470]])
+    rect(sx, sy, 5, 5, INK);
   rect(96, 540, 420, 2, LINE);
   return encodePng(px);
 }

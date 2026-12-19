@@ -22,12 +22,12 @@ export interface Route {
   category?: string;
 }
 
-const PRIVACY_FAQ: [string, string] = ['Is my photo uploaded anywhere?',
-  'No. Every tool on this site runs inside your browser, on your own device. Your photo is never sent to a server, so there is nothing for anyone to see, store or leak.'];
-const FREE_FAQ: [string, string] = ['Is it really free, with no limit?',
-  'Yes. No sign-up, no daily limit, no watermark on the result. The tools are plain maths running on your device, so a photo costs us nothing to process.'];
-const HEIC_FAQ: [string, string] = ['My photo is HEIC from an iPhone. Will it work?',
-  'Yes. HEIC photos are converted to JPG on your device first, then the tool runs as normal. It takes a few seconds longer the first time.'];
+const PRIVACY_FAQ: [string, string] = ['Do you take my photo?',
+  'No. Your photo stays on your phone. We do not take it. All tools work on your phone.'];
+const FREE_FAQ: [string, string] = ['Is it free?',
+  'Yes, free. No sign up. No limit. No mark on your photo.'];
+const HEIC_FAQ: [string, string] = ['My photo is from an iPhone (HEIC). Will it work?',
+  'Yes. We change it to JPG on your phone first. It may take a few seconds.'];
 
 function ToolRows({ tools, active }: { tools: ToolEntry[]; active?: number }) {
   return (
@@ -45,11 +45,11 @@ function ToolRows({ tools, active }: { tools: ToolEntry[]; active?: number }) {
 }
 
 const POPULAR: [string, string][] = [
-  ['Job photo 300×300', '/job-photo-resizer'],
-  ['Photo + signature', '/job-photo-and-signature'],
+  ['Job Photo 300×300', '/job-photo-resizer'],
+  ['Photo + Signature', '/job-photo-and-signature'],
   ['Under 100KB', '/compress-image-to-100kb'],
-  ['Passport size', '/passport-size-photo-maker'],
-  ['Batch resize', '/batch-image-resizer'],
+  ['Passport Photo', '/passport-size-photo-maker'],
+  ['Many Photos', '/batch-image-resizer'],
   ['HEIC to JPG', '/heic-to-jpg'],
 ];
 
@@ -69,11 +69,11 @@ function ToolFinder() {
 
   return (
     <section className="tools" id="tools">
-      <div className="tools-head"><h2>Tools</h2><span>{ALL_TOOLS.length} tools · সব free · No upload</span></div>
+      <div className="tools-head"><h2>All tools</h2><span>{ALL_TOOLS.length} tools · Free · No sign up</span></div>
       <div className="searchbox">
         <span className="search-ico" aria-hidden="true">⌕</span>
         <input ref={inputRef} type="search" value={query} aria-label="Search tools"
-          placeholder="Search tools — try “signature”, “100kb”, “pdf”, “স্বাক্ষর”…"
+          placeholder="Search a tool… try: signature"
           onChange={e => { setQuery(e.target.value); setActive(0); }} onKeyDown={onKey} />
         {searching && (
           <button className="search-clear" aria-label="Clear search"
@@ -82,16 +82,16 @@ function ToolFinder() {
       </div>
       {!searching && (
         <div className="chips popular">
-          <span className="popular-label">Popular</span>
+          <span className="popular-label">Most used</span>
           {POPULAR.map(([label, href]) => <a key={href} className="chip" href={href}>{label}</a>)}
         </div>
       )}
       {searching ? (
         results.length ? (<>
-          <p className="note" role="status">{results.length} {results.length === 1 ? 'tool' : 'tools'} found — ↑↓ to move, Enter to open.</p>
+          <p className="note" role="status">{results.length} {results.length === 1 ? 'tool' : 'tools'} found. Press Enter to open.</p>
           <ToolRows tools={results} active={active} />
         </>) : (
-          <p className="note" role="status">No tool matches “{query}”. Try “photo”, “kb”, “pdf” — or clear the search to see everything.</p>
+          <p className="note" role="status">No tool found for “{query}”. Try “photo”, “kb” or “pdf”.</p>
         )
       ) : (
         CATEGORIES.map(cat => (
@@ -111,58 +111,57 @@ function ToolFinder() {
 function Home() {
   return (<>
     <section className="hero">
-      <div className="vtext" aria-hidden="true">正確なサイズ、正確な容量</div>
+      <div className="orbit" aria-hidden="true">🚀</div>
       <div>
-        <span className="badge">Exact size · Exact KB · Free</span>
-        <h1>Resize your photo to the <span className="hl">exact size</span> the form asks for.</h1>
-        <p className="lede">Job application wants 300×300 under 100KB? Signature 300×80? Pick the preset, drop the photo, download. ছবি আপনার ফোনেই থাকে — কোথাও upload হয় না।</p>
+        <span className="badge">🚀 Free photo tools</span>
+        <h1>Make big photos <span className="hl">small and ready.</span></h1>
+        <p className="lede">Your phone photo is too big for the job form? Make it small here. Fast, free, no sign up. 🔒 Your photo stays on your phone. We do not take it.</p>
         <HeroResizer />
         <Ticks />
       </div>
       <div>
         <div className="enso" aria-hidden="true">
-          <div className="ring"><div className="core"><b>300×300</b><span>Job photo · under 100 KB</span><span className="jp">正確</span></div></div>
+          <div className="ring"><div className="core"><b>300×300</b><span>Job photo · under 100 KB</span><span className="jp">🚀 Ready?</span></div></div>
         </div>
         <div className="spec">
-          <div><span>Job photo (Teletalk / BPSC)</span><b>300×300 px · &lt;100 KB</b></div>
-          <div><span>Signature</span><b>300×80 px · &lt;60 KB</b></div>
-          <div><span>Passport photo</span><b>45×55 mm · print sheet</b></div>
-          <div><span>Exact-KB compress</span><b>20 – 500 KB</b></div>
+          <div><span>Job photo</span><b>300×300 · less than 100KB</b></div>
+          <div><span>Signature</span><b>300×80 · less than 60KB</b></div>
+          <div><span>Passport photo</span><b>45×55 mm + print sheet</b></div>
+          <div><span>Make photo small</span><b>20KB – 500KB</b></div>
         </div>
       </div>
     </section>
     <ToolFinder />
     <section className="section">
-      <h2>Why <span>{BRAND}</span></h2>
+      <h2>Why use <span>{BRAND}?</span></h2>
       <div className="whyrows">
-        <div><span className="kanji">一</span><div>
-          <h3>Exact, every time</h3>
-          <p>Ask for 300×300 under 100KB and you get exactly 300×300 under 100KB. The tools are plain maths, not AI guessing — no blurry surprises, no rejected uploads.</p>
+        <div><span className="kanji">01</span><div>
+          <h3>Right size, every time</h3>
+          <p>Ask for 300×300 and less than 100KB. You get just that. The form will take it.</p>
         </div></div>
-        <div><span className="kanji">二</span><div>
-          <h3>Built for real forms</h3>
-          <p>Teletalk, BPSC, NTRCA, admission and passport specs are presets, not homework. Photo and signature together, one ZIP, done before the deadline panic.</p>
+        <div><span className="kanji">02</span><div>
+          <h3>Made for job forms</h3>
+          <p>Teletalk, BPSC, NTRCA, admission, passport — sizes are ready. Pick one and go. Photo and signature together in one ZIP.</p>
         </div></div>
-        <div><span className="kanji">三</span><div>
-          <h3>Free without the catch</h3>
-          <p>No sign-up, no daily limit, no watermark, no “pro” tier holding your download hostage. Processing costs us nothing because your device does it.</p>
+        <div><span className="kanji">03</span><div>
+          <h3>Free. No tricks.</h3>
+          <p>No sign up. No limit. No mark on your photo. Your phone does the work, so it costs us nothing.</p>
         </div></div>
       </div>
     </section>
     <section className="privacyband">
-      <span className="stamp">No upload</span>
-      <h2>Your images never <span>leave your device</span>.</h2>
-      <p>Every tool runs inside your browser, on your own phone or computer. Your photo is never sent to a server,
-        so there is nothing for anyone to see, store or leak. No account, no tracking cookies.
-        One honest exception: the image-to-text (OCR) tool downloads its reading engine from a public CDN on first
-        use — your image still never leaves the device. <a href="/privacy">Read the privacy page →</a></p>
+      <span className="stamp">Photo stays on your phone</span>
+      <h2>Your photo stays <span>on your phone.</span></h2>
+      <p>We do not take your photo. All tools work on your phone. No sign up. No tracking.
+        One small thing: the Read Text tool downloads its engine the first time you use it.
+        Your photo still stays on your phone. <a href="/privacy">Read more →</a></p>
     </section>
     <Faq items={[
-      ['Is my photo uploaded anywhere?', PRIVACY_FAQ[1]],
-      ['Is it really free, with no limit?', FREE_FAQ[1]],
-      ['What size do BD job forms want?', 'Most ask for a colour photo 300×300 px JPG under 100KB, and a signature 300×80 px JPG under 60KB. The job photo + signature tool makes both together, exactly to spec.'],
-      ['My photo is HEIC from an iPhone. Will it work?', HEIC_FAQ[1]],
-      ['Can I process many photos at once?', 'Yes — the batch image resizer takes a whole set of photos, applies one target (exact pixels, exact KB, or a new format) and gives you a ZIP. Still all on your device.'],
+      ['Do you take my photo?', PRIVACY_FAQ[1]],
+      ['Is it free?', FREE_FAQ[1]],
+      ['What size do job forms want?', 'Photo 300×300, less than 100KB. Signature 300×80, less than 60KB. Our Photo + Signature tool makes both together.'],
+      ['My photo is from an iPhone (HEIC). Will it work?', HEIC_FAQ[1]],
+      ['Can I fix many photos at once?', 'Yes. Use Many Photos at Once. You get one ZIP file. All on your phone.'],
     ]} />
   </>);
 }
@@ -171,8 +170,8 @@ function Home() {
 function Privacy() {
   return (
     <section className="toolpage">
-      <span className="badge">Privacy · No upload, ever</span>
-      <h1>Your photos <span className="hl">never leave</span> your device.</h1>
+      <span className="badge">🔒 Privacy</span>
+      <h1>Your photo stays <span className="hl">on your phone.</span></h1>
       <div className="howto">
         <p>Every tool on this site runs entirely inside your browser, on your own phone or computer.
           When you pick a photo, it is opened and processed locally — it is <strong>not uploaded to any server</strong>,
@@ -194,14 +193,14 @@ function Privacy() {
 function About() {
   return (
     <section className="toolpage">
-      <span className="badge">About · Contact</span>
-      <h1>Photo tools for <span className="hl">forms</span>, done right.</h1>
+      <span className="badge">About us</span>
+      <h1>Photo tools for <span className="hl">job forms.</span></h1>
       <div className="howto">
-        <p>{BRAND} is a small set of photo tools built for the exact sizes forms ask for:
+        <p>{BRAND} is a small set of photo tools built for the right sizes forms ask for:
           a 300×300 job photo under 100KB, a 300×80 signature, a passport photo at print size,
           a file squeezed under 20KB for an old portal. Pick the preset, drop the photo, download —
           the result matches the spec every time, because it is plain maths, not AI guessing.</p>
-        <p>Everything runs in your browser. No upload, no sign-up, no daily limit, no watermark.
+        <p>Everything runs in your browser. Photo stays on your phone, no sign-up, no daily limit, no watermark.
           ছবি আপনার ফোনেই থাকে — কোথাও upload হয় না।</p>
         <p><strong>Contact:</strong> the project is open source at
           {' '}<a href="https://github.com/diu-shpranto/photo-tools-site" style={{ textDecoration: 'underline' }}>github.com/diu-shpranto/photo-tools-site</a>
@@ -216,9 +215,9 @@ function About() {
 function NotFound() {
   return (
     <section className="toolpage">
-      <span className="badge">404 · Wrong form</span>
-      <h1>This page <span className="hl">does not exist</span>.</h1>
-      <p className="lede">The link may be mistyped or the page may have moved. The tools are all here:</p>
+      <span className="badge">404 · Lost in space 🚀</span>
+      <h1>This page is <span className="hl">not here.</span></h1>
+      <p className="lede">The link may be wrong. Pick a tool here:</p>
       <div className="index" style={{ marginTop: 24 }}>
         {ALL_TOOLS.map((t, i) => (
           <a className="irow" key={t.href} href={t.href}>
@@ -229,7 +228,7 @@ function NotFound() {
           </a>
         ))}
       </div>
-      <p className="note" style={{ marginTop: 18 }}><a href="/" style={{ textDecoration: 'underline' }}>← Back to the photo resizer</a></p>
+      <p className="note" style={{ marginTop: 18 }}><a href="/" style={{ textDecoration: 'underline' }}>← Back to home</a></p>
     </section>
   );
 }
@@ -241,9 +240,9 @@ const exactKbPage = (kb: number, blurb: string, faqExtra: [string, string][]): P
   // The 100KB page has a Bangla twin — hreflang must be reciprocal.
   ...(kb === 100 ? { alt: [['en', '/compress-image-to-100kb'], ['bn', '/bn/compress-image-to-100kb'], ['x-default', '/compress-image-to-100kb']] as [string, string][] } : {}),
   title: `Compress Image to ${kb}KB Online Free — No Upload | ${BRAND}`,
-  description: `Compress any JPG, PNG, WebP or HEIC photo to under ${kb}KB, free and unlimited. Runs in your browser — your photo never uploads.`,
+  description: `Compress any JPG, PNG, WebP or HEIC photo to under ${kb}KB, free and unlimited. Runs in your browser — your photo stays on your phone.`,
   render: () => (
-    <ToolPage badge={`Under ${kb}KB · Free · No upload`}
+    <ToolPage badge={`Under ${kb}KB · Free`}
       title={<>Compress image to <span className="hl">{kb}KB</span></>}
       lede={blurb}
       faq={[...faqExtra, PRIVACY_FAQ, FREE_FAQ, HEIC_FAQ]}
@@ -262,11 +261,11 @@ export const PAGES: PageDef[] = [
     path: '/',
     alt: [['en', '/'], ['bn', '/bn'], ['x-default', '/']],
     title: `Photo Resizer & Compressor — Exact KB, Free, No Upload | ${BRAND}`,
-    description: 'Resize photos to 300×300, signatures to 300×80, compress under 100KB — free, unlimited, in your browser. Your photo never uploads.',
+    description: 'Resize photos to 300×300, signatures to 300×80, compress under 100KB — free, unlimited, in your browser. Your photo stays on your phone.',
     render: () => <Home />,
   },
   exactKbPage(100,
-    'The classic form limit. Job applications, exam portals and government forms love a 100KB ceiling — this tool lands your photo safely under it without turning it to mush.',
+    'Job forms want less than 100KB. Pick your photo. We make it small. It will still look good.',
     [['Will the quality survive?', 'We search for the highest JPG quality that still fits under 100KB, so you keep as much detail as the limit allows. For a normal phone photo the result still looks clean.'],
      ['My photo is 5MB. Can it really get under 100KB?', 'Yes. Quality comes down first; if that is not enough, the dimensions shrink a little too. You always get a file under the limit.']]),
   exactKbPage(50,
@@ -288,13 +287,13 @@ export const PAGES: PageDef[] = [
   {
     path: '/batch-image-resizer',
     title: `Batch Image Resizer — Resize, Compress & Convert Many Photos | ${BRAND}`,
-    description: 'Batch resize many photos to exact pixels, compress each under an exact KB limit, or convert JPG/PNG/WebP — then download one ZIP. Free, in your browser, no upload.',
+    description: 'Batch resize many photos to right size, compress each under an right KB limit, or convert JPG/PNG/WebP — then download one ZIP. Free, in your browser, photo stays on your phone.',
     render: () => (
       <ToolPage badge="Batch · Exact px / KB · ZIP download"
         title={<>Batch image <span className="hl">resizer</span></>}
-        lede="Thirty student photos for the school portal, a folder of product shots for the shop — one target for all of them, exact pixels or exact KB, downloaded as a single ZIP. অনেক ছবি একসাথে।"
+        lede="Thirty student photos for the school portal, a folder of product shots for the shop — one target for all of them, right size or right KB, downloaded as a single ZIP. অনেক ছবি একসাথে।"
         faq={[['How many photos can I process at once?', 'As many as your device can hold in memory — dozens of phone photos is fine. Everything runs locally, so there is no queue and no per-file limit from us.'],
-          ['Fill, fit or stretch — which framing?', 'Fill crops each photo to the frame (best for uniform job or product photos). Fit keeps the whole photo with white bars. Stretch forces exact pixels and may distort shapes — use it only when a form demands exact dimensions and cropping is not allowed.'],
+          ['Fill, fit or stretch — which framing?', 'Fill crops each photo to the frame (best for uniform job or product photos). Fit keeps the whole photo with white bars. Stretch forces right size and may distort shapes — use it only when a form demands exact dimensions and cropping is not allowed.'],
           ['Can every file land under a KB limit too?', 'Yes. In resize mode, tick the KB ceiling and each result is JPG under that limit; in exact-KB mode the whole batch is squeezed under 20–500KB, or your own number.'],
           PRIVACY_FAQ, FREE_FAQ, HEIC_FAQ]}
         related={[['Job photo + signature', '/job-photo-and-signature'], ['Compress to 100KB', '/compress-image-to-100kb'],
@@ -307,12 +306,12 @@ export const PAGES: PageDef[] = [
     path: '/job-photo-resizer',
     alt: [['en', '/job-photo-resizer'], ['bn', '/bn/job-photo-resizer'], ['x-default', '/job-photo-resizer']],
     title: `Job Photo Resizer — 300×300 px Under 100KB | ${BRAND}`,
-    description: 'Make a 300×300 px JPG under 100KB for Teletalk, BPSC, NTRCA and other job applications. Free, in your browser, no upload.',
+    description: 'Make a 300×300 px JPG under 100KB for Teletalk, BPSC, NTRCA and other job applications. Free, in your browser, photo stays on your phone.',
     render: () => (
       <ToolPage badge="300×300 · Under 100KB · JPG"
         title={<>Job photo <span className="hl">resizer</span></>}
-        lede="Teletalk, BPSC, NTRCA — the form wants 300×300 pixels, JPG, under 100KB. Drop your photo, download the exact spec, done. চাকরির আবেদনের ছবি এক ক্লিকে।"
-        faq={[['What exact spec do BD job forms want?', 'Most ask for a colour photo 300×300 px, JPG format, file size under 100KB. That is exactly what this tool produces.'],
+        lede="Teletalk, BPSC, NTRCA — the form wants 300×300 pixels, JPG, under 100KB. Drop your photo, download the right size, done. চাকরির আবেদনের ছবি এক ক্লিকে।"
+        faq={[['What right size do BD job forms want?', 'Most ask for a colour photo 300×300 px, JPG format, file size under 100KB. That is exactly what this tool produces.'],
           ['My photo is a selfie with stuff behind me. OK?', 'The tool crops to a square around the centre. A plain background and your face filling most of the frame gives the safest result for any form.'],
           PRIVACY_FAQ, FREE_FAQ]}
         related={[['Job photo + signature', '/job-photo-and-signature'], ['Signature resizer', '/signature-resizer'], ['Compress to 100KB', '/compress-image-to-100kb'],
@@ -325,7 +324,7 @@ export const PAGES: PageDef[] = [
     path: '/signature-resizer',
     alt: [['en', '/signature-resizer'], ['bn', '/bn/signature-resizer'], ['x-default', '/signature-resizer']],
     title: `Signature Resizer — 300×80 px Under 60KB, White Background | ${BRAND}`,
-    description: 'Resize your signature to 300×80 px JPG under 60KB with the paper background cleaned to white. Free, in your browser, no upload.',
+    description: 'Resize your signature to 300×80 px JPG under 60KB with the paper back made white. Free, in your browser, photo stays on your phone.',
     render: () => (
       <ToolPage badge="300×80 · Under 60KB · White bg"
         title={<>Signature <span className="hl">resizer</span></>}
@@ -342,9 +341,9 @@ export const PAGES: PageDef[] = [
   {
     path: '/job-photo-and-signature',
     title: `Job Photo and Signature Resizer — 300×300 + 300×80 Together | ${BRAND}`,
-    description: 'Make your job application photo (300×300 px under 100KB) and signature (300×80 px under 60KB) together for Teletalk, BPSC, NTRCA and admission forms. Free, in your browser, no upload.',
+    description: 'Make your job application photo (300×300 px under 100KB) and signature (300×80 px under 60KB) together for Teletalk, BPSC, NTRCA and admission forms. Free, in your browser, photo stays on your phone.',
     render: () => (
-      <ToolPage badge="Photo + signature · One ZIP · No upload"
+      <ToolPage badge="Photo + signature · One ZIP · Photo stays on your phone"
         title={<>Job photo and <span className="hl">signature</span></>}
         lede="Every form asks for both: a 300×300 photo under 100KB and a 300×80 signature under 60KB. Make both here, download them together as one ZIP. ছবি আর স্বাক্ষর একসাথে।"
         faq={[['Which forms use this size?', 'Teletalk job circulars, BPSC/BCS and NTRCA all ask the same standard spec — photo 300×300 px JPG under 100KB, signature 300×80 px JPG under 60KB. Many university admission forms use it too, but universities vary, so always check your own circular.'],
@@ -360,7 +359,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/image-compressor',
     title: `Image Compressor — Batch Compress Photos Free | ${BRAND}`,
-    description: 'Batch compress JPG, PNG, WebP and HEIC photos with a quality slider. Free, unlimited, in your browser — nothing uploads.',
+    description: 'Batch compress JPG, PNG, WebP and HEIC photos with a quality slider. Free, unlimited, in your browser — photo stays on your phone.',
     render: () => (
       <ToolPage badge="Batch · Quality slider · No limit"
         title={<>Image <span className="hl">compressor</span></>}
@@ -377,7 +376,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/passport-size-photo-maker',
     title: `Passport Size Photo Maker — 45×55mm + Print Sheet | ${BRAND}`,
-    description: 'Make 45×55mm, 35×45mm or 2×2 inch passport photos at 300 DPI with a 4×6 print sheet. Free, in your browser, no upload.',
+    description: 'Make 45×55mm, 35×45mm or 2×2 inch passport photos at 300 DPI with a 4×6 print sheet. Free, in your browser, photo stays on your phone.',
     render: () => (
       <ToolPage badge="45×55mm · 300 DPI · Print sheet"
         title={<>Passport size <span className="hl">photo maker</span></>}
@@ -398,7 +397,7 @@ export const PAGES: PageDef[] = [
     render: () => (
       <ToolPage badge="Batch · Lossless PNG out"
         title={<>JPG to <span className="hl">PNG</span></>}
-        lede="Need PNG for a form, a design tool or a transparent-ready workflow? Convert a whole batch at once, right on your device."
+        lede="Need PNG for a form, a design tool or a transparent-ready workflow? Convert a whole batch at once, right on your phone."
         faq={[['Will PNG make my photo sharper?', 'No. PNG is lossless from here on, but it cannot invent detail the JPG already threw away. The file will usually get bigger, not better.'],
           ['Does the PNG get a transparent background?', 'No — conversion keeps the photo exactly as it is, background included.'],
           PRIVACY_FAQ, FREE_FAQ]}
@@ -411,7 +410,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/png-to-jpg',
     title: `PNG to JPG Converter — Batch, Free, No Upload | ${BRAND}`,
-    description: 'Convert PNG images to JPG in batch to shrink file size. Free, unlimited, in your browser — nothing uploads.',
+    description: 'Convert PNG images to JPG in batch to shrink file size. Free, unlimited, in your browser — photo stays on your phone.',
     render: () => (
       <ToolPage badge="Batch · Much smaller files"
         title={<>PNG to <span className="hl">JPG</span></>}
@@ -445,28 +444,28 @@ export const PAGES: PageDef[] = [
   {
     path: '/heic-to-jpg',
     title: `HEIC to JPG Converter — iPhone Photos, No Upload | ${BRAND}`,
-    description: 'Convert iPhone HEIC photos to JPG in batch, on your own device. Free, unlimited, nothing uploads.',
+    description: 'Convert iPhone HEIC photos to JPG in batch, on your phone. Free, unlimited, photo stays on your phone.',
     render: () => (
       <ToolPage badge="Batch · On-device conversion"
         title={<>HEIC to <span className="hl">JPG</span></>}
-        lede="iPhone photos that Windows and job forms refuse to open? Convert HEIC to JPG right here — the conversion happens on your device, not on some stranger's server."
+        lede="iPhone photos that Windows and job forms refuse to open? Convert HEIC to JPG right here — the conversion happens on your phone, not on some stranger's server."
         faq={[['What is HEIC?', 'Apple\'s photo format since iOS 11. Great compression, poor compatibility — many forms and older apps cannot open it. JPG fixes that.'],
           ['Is quality lost?', 'A little, as with any JPG save, but at high quality the difference is invisible for normal use.'],
           PRIVACY_FAQ, FREE_FAQ]}
         related={[['Compress to 100KB', '/compress-image-to-100kb'], ['Job photo resizer', '/job-photo-resizer'],
           ['PNG to JPG', '/png-to-jpg'], ['Image to PDF', '/image-to-pdf']]}>
-        <FormatConvert fixed="image/jpeg" title="Convert HEIC to JPG" hint="Add HEIC photos — each is decoded on your device and saved as JPG." />
+        <FormatConvert fixed="image/jpeg" title="Convert HEIC to JPG" hint="Add HEIC photos — each is decoded on your phone and saved as JPG." />
       </ToolPage>
     ),
   },
   {
     path: '/image-to-pdf',
     title: `Image to PDF Converter — Photos to One PDF, Free | ${BRAND}`,
-    description: 'Turn JPG, PNG, WebP or HEIC photos into one tidy PDF, in the order you choose. Free, in your browser, no upload.',
+    description: 'Turn JPG, PNG, WebP or HEIC photos into one tidy PDF, in the order you choose. Free, in your browser, photo stays on your phone.',
     render: () => (
       <ToolPage badge="Reorder pages · A4 PDF"
         title={<>Image to <span className="hl">PDF</span></>}
-        lede="Certificates, documents, homework pages — arrange your photos in order and download one clean PDF, built on your device."
+        lede="Certificates, documents, homework pages — arrange your photos in order and download one clean PDF, built on your phone."
         faq={[['How many photos can I add?', 'As many as your device can hold in memory. Each photo becomes one A4 page, centred and fitted.'],
           ['Can I reorder pages?', 'Yes — use the up and down arrows before making the PDF.'],
           PRIVACY_FAQ, FREE_FAQ]}
@@ -479,11 +478,11 @@ export const PAGES: PageDef[] = [
   {
     path: '/pdf-to-jpg',
     title: `PDF to JPG Converter — Every Page as an Image | ${BRAND}`,
-    description: 'Convert PDF pages to sharp JPG or PNG images, free and unlimited. Rendered in your browser — the PDF never uploads.',
+    description: 'Convert PDF pages to sharp JPG or PNG images, free and unlimited. Rendered in your browser — the PDF stays on your phone.',
     render: () => (
       <ToolPage badge="2× sharp rendering · JPG or PNG"
         title={<>PDF to <span className="hl">JPG</span></>}
-        lede="Need a page as a picture for a form or a chat? Every page comes out as a clean, sharp image — rendered on your device."
+        lede="Need a page as a picture for a form or a chat? Every page comes out as a clean, sharp image — rendered on your phone."
         faq={[['How sharp are the images?', 'Pages render at twice the PDF\'s nominal size, so text stays crisp when zoomed or printed small.'],
           ['Password-protected PDFs?', 'Those cannot be opened here — remove the password first with the app that created it.'],
           PRIVACY_FAQ, FREE_FAQ]}
@@ -496,7 +495,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/crop-image',
     title: `Crop Image Online — Square, Circle & Ratio Crops | ${BRAND}`,
-    description: 'Crop photos square, circle, 4:3, 16:9, 9:16 and more, with zoom and positioning. Free, in your browser, no upload.',
+    description: 'Crop photos square, circle, 4:3, 16:9, 9:16 and more, with zoom and positioning. Free, in your browser, photo stays on your phone.',
     render: () => (
       <ToolPage badge="Square · Circle · Ratios"
         title={<>Crop <span className="hl">image</span></>}
@@ -513,7 +512,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/rotate-image',
     title: `Rotate Image Online — Turn & Flip Photos Free | ${BRAND}`,
-    description: 'Rotate photos 90 degrees or flip them horizontally and vertically, at full resolution. Free, in your browser, no upload.',
+    description: 'Rotate photos 90 degrees or flip them horizontally and vertically, at full resolution. Free, in your browser, photo stays on your phone.',
     render: () => (
       <ToolPage badge="90° turns · Mirror flip"
         title={<>Rotate <span className="hl">image</span></>}
@@ -561,7 +560,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/collage-maker',
     title: `Collage Maker — Side-by-Side & Grid Photo Collages | ${BRAND}`,
-    description: 'Join 2–6 photos side by side or in a grid with your gap and background colour. Free, in your browser, no upload.',
+    description: 'Join 2–6 photos side by side or in a grid with your gap and background colour. Free, in your browser, photo stays on your phone.',
     render: () => (
       <ToolPage badge="2–6 photos · Grid or row"
         title={<>Collage <span className="hl">maker</span></>}
@@ -577,12 +576,12 @@ export const PAGES: PageDef[] = [
   {
     path: '/social-media-image-size',
     title: `Social Media Image Sizes — FB Cover, YT Thumbnail, IG Post | ${BRAND}`,
-    description: 'Resize photos to exact Facebook, YouTube and Instagram dimensions with smart cropping. Free, in your browser, no upload.',
+    description: 'Resize photos to exact Facebook, YouTube and Instagram dimensions with smart cropping. Free, in your browser, photo stays on your phone.',
     render: () => (
       <ToolPage badge="FB · YouTube · Instagram exact px"
         title={<>Social media <span className="hl">image sizes</span></>}
         lede="Facebook cover 820×312, YouTube thumbnail 1280×720, Instagram post 1080×1080 — exact platform pixels, cropped to fill, never stretched."
-        faq={[['Why exact pixels matter?', 'Upload the wrong size and the platform crops or stretches for you, usually through someone\'s face. Exact size means you choose the framing.'],
+        faq={[['Why right size matter?', 'Upload the wrong size and the platform crops or stretches for you, usually through someone\'s face. Right size means you choose the framing.'],
           PRIVACY_FAQ, FREE_FAQ]}
         related={[['Crop image', '/crop-image'], ['Add watermark', '/add-watermark'],
           ['Collage maker', '/collage-maker'], ['Image compressor', '/image-compressor']]}>
@@ -593,9 +592,9 @@ export const PAGES: PageDef[] = [
   {
     path: '/image-to-text',
     title: `Image to Text Converter (OCR) — English & Bangla, No Upload | ${BRAND}`,
-    description: 'Extract text from a screenshot or photo with OCR, in English or Bangla (বাংলা). Runs in your browser on your device — the image never uploads. Free, no sign-up.',
+    description: 'Extract text from a screenshot or photo with OCR, in English or Bangla (বাংলা). Runs in your browser on your phone — the image stays on your phone. Free, no sign-up.',
     render: () => (
-      <ToolPage badge="OCR · English + বাংলা · No upload"
+      <ToolPage badge="OCR · English + বাংলা · Photo stays on your phone"
         title={<>Image to <span className="hl">text</span></>}
         lede="A notice photographed, a screenshot you cannot copy from, a page you need typed — drop the image and get the words out, in English or Bangla. ছবি থেকে লেখা বের করুন।"
         faq={[['How accurate is it?', 'Honestly: it depends on the image. Clear, straight, high-contrast printed text reads very well. Blurry, tilted, low-light photos and handwriting read badly or not at all. Always check the result — the confidence score is shown so you know how much to trust it.'],
@@ -619,7 +618,7 @@ export const PAGES: PageDef[] = [
         lede="Shop page, menu, Wi-Fi, payment number — type it, download the QR, print it. The code holds exactly your text: no redirect, no expiry date, nobody counting your scans."
         faq={[['Does the QR code expire?', 'No. It is a static code — your text is printed into the pattern itself, not stored on a server that can switch it off. It works as long as the link or number inside it works.'],
           ['What size and error correction for print?', '512px is plenty for a shop counter card; 1024px for a poster. Error correction Q or H survives scratches and a logo placed in the middle. Always test with your own phone camera before printing a batch.'],
-          ['Can I read a QR code here too?', 'Yes, if your browser supports it — drop a QR screenshot or photo in the reader section and it shows what is inside, on your device. Some browsers cannot, and the page will say so plainly.'],
+          ['Can I read a QR code here too?', 'Yes, if your browser supports it — drop a QR screenshot or photo in the reader section and it shows what is inside, on your phone. Some browsers cannot, and the page will say so plainly.'],
           PRIVACY_FAQ, FREE_FAQ]}
         related={[['Image to text (OCR)', '/image-to-text'], ['Add watermark', '/add-watermark'],
           ['Social media sizes', '/social-media-image-size'], ['Collage maker', '/collage-maker']]}>
@@ -631,11 +630,11 @@ export const PAGES: PageDef[] = [
   {
     path: '/compress-pdf',
     title: `Compress PDF Online Free — Shrink PDF Size, No Upload | ${BRAND}`,
-    description: 'Compress a PDF to a smaller file size for email and form uploads, free and unlimited. Runs in your browser — your PDF never uploads. Best for scanned documents.',
+    description: 'Compress a PDF to a smaller file size for email and form uploads, free and unlimited. Runs in your browser — your PDF stays on your phone. Best for scanned documents.',
     render: () => (
-      <ToolPage badge="Smaller PDF · 3 strengths · No upload"
+      <ToolPage badge="Smaller PDF · 3 strengths · Photo stays on your phone"
         title={<>Compress <span className="hl">PDF</span></>}
-        lede="Form says the PDF must be under 2MB and yours is 18MB? Pick a strength, drop the file, download a lighter PDF — made on your device, never uploaded."
+        lede="Form says the PDF must be under 2MB and yours is 18MB? Pick a strength, drop the file, download a lighter PDF — made on your phone, never uploaded."
         faq={[['How does it shrink the PDF?', 'Each page is re-rendered as a JPEG image at the resolution you pick (100, 150 or 200 DPI) and the PDF is rebuilt at the same page size. Scanned and photo PDFs usually shrink a lot; a PDF that is already lean may barely change, and the page will tell you honestly if so.'],
           ['Can I still copy text from the result?', 'No — and that is the honest trade-off. Pages become images, so text cannot be selected. This tool is for scanned documents, certificates and photo PDFs. If you need copyable text, keep your original file.'],
           ['Which strength should I pick?', 'Balanced (150 DPI) suits most scanned documents. Smallest (100 DPI) when a form has a tight MB limit. Sharper (200 DPI) if you may print it later.'],
@@ -651,9 +650,9 @@ export const PAGES: PageDef[] = [
     title: `Merge PDF Online Free — Combine PDFs, No Upload | ${BRAND}`,
     description: 'Combine two or more PDFs into one file, in the order you choose. Free, unlimited, in your browser — your PDFs never upload and text stays text.',
     render: () => (
-      <ToolPage badge="Combine PDFs · Your order · No upload"
+      <ToolPage badge="Combine PDFs · Your order · Photo stays on your phone"
         title={<>Merge <span className="hl">PDF</span></>}
-        lede="Certificate, transcript, NID copy — three PDFs, one upload slot. Merge them into a single file in exactly your order, on your device. Need page-level control? Reorder individual pages with thumbnails before merging."
+        lede="Certificate, transcript, NID copy — three PDFs, one upload slot. Merge them into a single file in exactly your order, on your phone. Need page-level control? Reorder individual pages with thumbnails before merging."
         faq={[['Is quality lost when merging?', 'No. Pages are copied across exactly as they are — text stays selectable, images keep their quality. Only the container changes.'],
           ['How many PDFs can I merge?', 'As many as your device can hold in memory. Reorder them with the arrows before merging; the page count of each file is shown so you can sanity-check the result.'],
           ['Password-protected PDFs?', 'Those cannot be opened here — remove the password first with the app that created it. The page will flag any file it cannot read instead of failing silently.'],
@@ -668,11 +667,11 @@ export const PAGES: PageDef[] = [
   {
     path: '/split-pdf',
     title: `Split PDF Online Free — Extract Pages, No Upload | ${BRAND}`,
-    description: 'Split a PDF by page ranges: extract pages into one PDF, separate PDFs in a ZIP, or every page on its own. Free, in your browser — your PDF never uploads.',
+    description: 'Split a PDF by page ranges: extract pages into one PDF, separate PDFs in a ZIP, or every page on its own. Free, in your browser — your PDF stays on your phone.',
     render: () => (
-      <ToolPage badge="Page ranges · ZIP option · No upload"
+      <ToolPage badge="Page ranges · ZIP option · Photo stays on your phone"
         title={<>Split <span className="hl">PDF</span></>}
-        lede="The form wants page 2 only, or the certificate pages without the rest? Type the pages, take them out — text and quality kept exactly, on your device."
+        lede="The form wants page 2 only, or the certificate pages without the rest? Type the pages, take them out — text and quality kept exactly, on your phone."
         faq={[['How do I write page ranges?', 'Commas and dashes: 1-3, 5 means pages 1, 2, 3 and 5. Extract them together as one PDF, or each range as its own file in a ZIP.'],
           ['Is quality lost when splitting?', 'No. Pages are copied across exactly as they are — selectable text stays selectable, images keep their quality.'],
           ['Password-protected PDFs?', 'Those cannot be opened here — remove the password first with the app that created it.'],
@@ -686,7 +685,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/rotate-pdf',
     title: `Rotate PDF Online Free — Fix Sideways Pages, No Upload | ${BRAND}`,
-    description: 'Rotate PDF pages 90, 180 or 270 degrees — all pages or only the ones you pick. Free, in your browser, your PDF never uploads and text stays text.',
+    description: 'Rotate PDF pages 90, 180 or 270 degrees — all pages or only the ones you pick. Free, in your browser, your PDF stays on your phone and text stays text.',
     render: () => (
       <ToolPage badge="90° / 180° / 270° · All or selected"
         title={<>Rotate <span className="hl">PDF</span></>}
@@ -704,7 +703,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/dpi-converter',
     title: `DPI Converter — Pixels to Inches & Print Size, Free | ${BRAND}`,
-    description: 'Convert pixels to inches or centimetres at 72, 150, 300 or 600 DPI, calculate print size, and download a JPG with DPI written into the file. Free, no upload.',
+    description: 'Convert pixels to inches or centimetres at 72, 150, 300 or 600 DPI, calculate print size, and download a JPG with DPI written into the file. Free, photo stays on your phone.',
     render: () => (
       <ToolPage badge="72–600 DPI · Inch & cm · Print size"
         title={<>DPI <span className="hl">converter</span></>}
@@ -722,7 +721,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/image-metadata',
     title: `Image Metadata Viewer & EXIF Remover — No Upload | ${BRAND}`,
-    description: 'See the EXIF data hidden in your photo — camera, date, GPS location — and download a cleaned copy with metadata removed. Read on your device, never uploaded.',
+    description: 'See the EXIF data hidden in your photo — camera, date, GPS location — and download a cleaned copy with metadata removed. Read on your phone, never uploaded.',
     render: () => (
       <ToolPage badge="EXIF · GPS check · Cleaned copy"
         title={<>Image <span className="hl">metadata</span></>}
@@ -740,7 +739,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/add-border',
     title: `Add Border to Photo Online — Padding & Frame, Free | ${BRAND}`,
-    description: 'Add white padding or a border frame around your photo, or fit it into a square, Instagram, story or 4×6 print canvas. Free, in your browser, no upload.',
+    description: 'Add white padding or a border frame around your photo, or fit it into a square, Instagram, story or 4×6 print canvas. Free, in your browser, photo stays on your phone.',
     render: () => (
       <ToolPage badge="Padding · Border · Exact canvas"
         title={<>Add <span className="hl">border</span></>}
@@ -775,7 +774,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/blur-image',
     title: `Blur Image Online — Pixelate Faces & Plates, No Upload | ${BRAND}`,
-    description: 'Blur or pixelate part of a photo — a face, number plate, NID number or address — by dragging a box over it. Free, in your browser, the photo never uploads.',
+    description: 'Blur or pixelate part of a photo — a face, number plate, NID number or address — by dragging a box over it. Free, in your browser, the photo stays on your phone.',
     render: () => (
       <ToolPage badge="Drag a box · Blur or pixelate"
         title={<>Blur <span className="hl">image</span></>}
@@ -876,13 +875,13 @@ export const PAGES: PageDef[] = [
   {
     path: '/privacy',
     title: `Privacy — Your Photos Never Leave Your Device | ${BRAND}`,
-    description: 'How this site handles your photos: it does not. Every tool runs in your browser, nothing uploads, no account, no tracking cookies.',
+    description: 'How this site handles your photos: it does not. Every tool runs in your browser, photo stays on your phone, no account, no tracking cookies.',
     render: () => <Privacy />,
   },
   {
     path: '/about',
     title: `About & Contact | ${BRAND}`,
-    description: 'Photo tools for the exact sizes forms ask for — 300×300 job photos, 300×80 signatures, passport sizes, exact-KB compression. Free, in your browser.',
+    description: 'Photo tools for the right sizes forms ask for — 300×300 job photos, 300×80 signatures, passport sizes, exact-KB compression. Free, in your browser.',
     render: () => <About />,
   },
 ];

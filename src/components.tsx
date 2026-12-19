@@ -8,14 +8,14 @@ import {
 import { CATEGORIES, breadcrumbFor } from './tools/catalog';
 
 export function Logo() {
-  // Minimal Japanese Atelier: vermillion hanko stamp + wordmark, final X in vermillion.
+  // Space Rocket (Y5): rocket badge + wordmark, final X in orange.
   const x = BRAND.endsWith('X');
-  return <a className="logo" href="/"><span className="hanko" aria-hidden="true">写</span><span>{x ? BRAND.slice(0, -1) : BRAND}{x && <b>X</b>}</span></a>;
+  return <a className="logo" href="/"><span className="hanko" aria-hidden="true">🚀</span><span>{x ? BRAND.slice(0, -1) : BRAND}{x && <b>X</b>}</span></a>;
 }
 
 const NAV = [
-  ['Resize', '/'], ['Job photo', '/job-photo-resizer'], ['Compress', '/compress-image-to-100kb'],
-  ['Batch', '/batch-image-resizer'], ['PDF', '/image-to-pdf'], ['বাংলা', '/bn'],
+  ['Job Photo', '/job-photo-resizer'], ['Make Small', '/compress-image-to-100kb'],
+  ['Many Photos', '/batch-image-resizer'], ['PDF', '/image-to-pdf'], ['All Tools', '/#tools'], ['বাংলা', '/bn'],
 ];
 
 export function Breadcrumb({ path }: { path: string }) {
@@ -42,14 +42,14 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
     <header><div className="wrap head-in">
       <Logo />
       <nav>{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}</nav>
-      <span className="file-no">Exact size · Exact KB</span>
+      <span className="file-no">🚀 Free · No sign up</span>
     </div></header>
     <main className="wrap"><Breadcrumb path={path} />{children}</main>
     <footer><div className="wrap">
       <div className="foot-grid">
         <div className="foot-brand">
           <Logo />
-          <p>Free photo tools that run in your browser. Your photos never leave your device — no upload, no sign-up, no limit.</p>
+          <p>Free photo tools. Your photo stays on your phone. We do not take it. No sign up.</p>
           <nav className="foot-legal">
             <a href="/privacy">Privacy</a><a href="/about">About &amp; contact</a><a href="/bn">বাংলা version</a>
           </nav>
@@ -62,7 +62,7 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
         ))}
       </div>
       <div className="foot-base">
-        <span>{BRAND} — exact size, exact KB.</span>
+        <span>{BRAND} — make big photos small and ready.</span>
         <span>ছবি আপনার ফোনেই থাকে — কোথাও upload হয় না।</span>
       </div>
     </div></footer>
@@ -70,7 +70,7 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
 }
 
 export function Ticks() {
-  return <div className="ticks"><span>No upload</span><span>No sign-up</span><span>No limit</span><span>No watermark</span><span>HEIC works</span></div>;
+  return <div className="ticks"><span>Photo stays on your phone</span><span>No sign up</span><span>Free</span><span>No mark on photo</span><span>iPhone photo works</span></div>;
 }
 
 const ACCEPT = 'image/*,.heic,.heif';
@@ -96,13 +96,13 @@ export function Dropzone({ title, hint, multiple, accept, buttonLabel, onFiles, 
       onDragOver={e => { e.preventDefault(); setDrag(true); }}
       onDragLeave={() => setDrag(false)}
       onDrop={e => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files); }}>
-      <span className="stamp">No upload</span>
+      <span className="stamp">🔒 On your phone</span>
       <h2>{title}</h2>
       <p>{hint}</p>
-      <button className="btn" onClick={() => input.current?.click()}>{buttonLabel ?? (multiple ? 'Choose photos' : 'Choose photo')}</button>
+      <button className="btn" onClick={() => input.current?.click()}>{buttonLabel ?? (multiple ? 'Pick photos' : 'Pick a photo')}</button>
       <input ref={input} type="file" accept={accept ?? ACCEPT} multiple={multiple} hidden
         onChange={e => { pick(e.target.files); e.target.value = ''; }} />
-      <small>{small ?? (noPaste ? 'or drag & drop' : 'or drag & drop — paste works too')}</small>
+      <small>{small ?? (noPaste ? 'or drag your photo here' : 'or drag your photo here — paste works too')}</small>
     </div>
   );
 }
@@ -126,7 +126,7 @@ export function usePhoto() {
       setPreviewUrl(c.toDataURL('image/jpeg', 0.85));
     } catch (err) {
       setPhoto(null); setPreviewUrl('');
-      setError(err instanceof Error ? err.message : 'This photo could not be opened.');
+      setError(err instanceof Error ? err.message : 'Sorry, this photo could not open. Try another photo.');
     } finally { setBusy(''); }
   }, []);
   return { photo, previewUrl, error, busy, load, setError };
@@ -151,7 +151,7 @@ export function usePhotos() {
         drawStretch(c.getContext('2d')!, photo.bitmap, c.width, c.height);
         fresh.push({ id, file, photo, thumb: c.toDataURL('image/jpeg', 0.8) });
       } catch (err) {
-        fresh.push({ id, file, error: err instanceof Error ? err.message : 'Could not open this photo.' });
+        fresh.push({ id, file, error: err instanceof Error ? err.message : 'Sorry, this photo could not open.' });
       }
     }
     setItems(prev => [...prev, ...fresh]);
@@ -238,8 +238,8 @@ export function BeforeAfter({ compare, outSize, afterUrl, afterLabel }: {
 export function kbNote(blobSize: number, limitKB: number, originalSize?: number): string {
   const exact = (blobSize / 1024).toFixed(1);
   const saved = originalSize && originalSize > blobSize
-    ? ` · ${Math.round((1 - blobSize / originalSize) * 100)}% smaller than your original` : '';
-  return `Done ✓ safely under ${limitKB} KB — exact size ${exact} KB${saved}`;
+    ? ` · ${Math.round((1 - blobSize / originalSize) * 100)}% smaller than before` : '';
+  return `Done ✓ Under ${limitKB} KB — size is ${exact} KB${saved}`;
 }
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -259,11 +259,11 @@ export function FocalControls({ fx, fy, zoom, setFx, setFy, setZoom }: {
   setFx: (n: number) => void; setFy: (n: number) => void; setZoom: (n: number) => void;
 }) {
   return (<>
-    <label className="field">Zoom — {Math.round(zoom * 100)}% (100% = whole frame fits)
+    <label className="field">Zoom — {Math.round(zoom * 100)}%
       <input type="range" min={100} max={250} value={zoom * 100} onChange={e => setZoom(+e.target.value / 100)} /></label>
-    <label className="field">Move left ↔ right — {Math.round(fx * 100)}% (50% = centre)
+    <label className="field">Move left ↔ right
       <input type="range" min={0} max={100} value={fx * 100} onChange={e => setFx(+e.target.value / 100)} /></label>
-    <label className="field">Move up ↔ down — {Math.round(fy * 100)}% (50% = centre)
+    <label className="field">Move up ↔ down
       <input type="range" min={0} max={100} value={fy * 100} onChange={e => setFy(+e.target.value / 100)} /></label>
   </>);
 }
@@ -297,7 +297,7 @@ export function CropPreview({ photo, w, h, fx, fy, zoom, contain, cleanWhite }: 
   return (
     <div className="preview">
       <canvas ref={ref} style={{ maxWidth: '100%', height: 'auto', border: '1px solid var(--ink)' }} />
-      <div className="meta">Preview — this exact {w}×{h} crop is what downloads. Slide to reposition.</div>
+      <div className="meta">This is your new {w}×{h} photo. Move the sliders to fix it.</div>
     </div>
   );
 }
@@ -497,15 +497,15 @@ export function CropStage({ photo, w, h, crop, setCrop, resetCrop, contain, clea
             cy: 0.42 - (faceCy - 0.5) * g.dh / h,
             zoom, rot: crop.rot,
           });
-          setFaceNote('Face found in your browser — centred it. Drag to fine-tune.');
+          setFaceNote('Face found. We put it in the middle. Drag to fix.');
           return;
         }
-        setFaceNote('No face found in this photo — centred the crop instead. Drag to adjust.');
+        setFaceNote('No face found. We put the photo in the middle. Drag to fix.');
       } catch {
-        setFaceNote('Face detection is not available in this browser — centred the crop instead. Drag to adjust.');
+        setFaceNote('This browser cannot find faces. We put the photo in the middle. Drag to fix.');
       }
     } else {
-      setFaceNote('Face detection is not available in this browser — centred the crop instead. Drag to adjust.');
+      setFaceNote('This browser cannot find faces. We put the photo in the middle. Drag to fix.');
     }
     animateTo({ ...crop, cx: 0.5, cy: 0.5 });
   };
@@ -545,18 +545,18 @@ export function CropStage({ photo, w, h, crop, setCrop, resetCrop, contain, clea
         {hint && <span className="crophint">Drag to move · Pinch to zoom</span>}
       </div>
       <div className="cropbtns">
-        <button type="button" className="minibtn" onClick={centreFace}>{contain ? '◎ Centre' : '◎ Centre face'}</button>
+        <button type="button" className="minibtn" onClick={centreFace}>{contain ? '◎ Put in middle' : '◎ Put face in middle'}</button>
         <button type="button" className={'minibtn plain' + (grid ? ' on' : '')} aria-pressed={grid} onClick={() => setGrid(!grid)}>Grid</button>
         {previewUrl && (
           <button type="button" className={'minibtn plain' + (before ? ' on' : '')} aria-pressed={before} onClick={() => setBefore(!before)}>
-            {before ? 'Showing before' : 'Before / after'}
+            {before ? 'Showing old photo' : 'Old / new'}
           </button>
         )}
         <button type="button" className="minibtn plain" onClick={() => { cancelAnimationFrame(raf.current); resetCrop(); }}>Reset</button>
       </div>
       {faceNote && <p className="note" role="status">{faceNote}</p>}
       <div className="controls">
-        <label className="field">Zoom — {Math.round(crop.zoom * 100)}% (100% = whole frame fits)
+        <label className="field">Zoom — {Math.round(crop.zoom * 100)}%
           <input type="range" min={100} max={400} value={Math.round(crop.zoom * 100)} aria-label="Zoom"
             onChange={e => {
               const rect = frameRef.current?.getBoundingClientRect();
@@ -569,7 +569,7 @@ export function CropStage({ photo, w, h, crop, setCrop, resetCrop, contain, clea
         <label className="field">Move up ↔ down
           <input type="range" min={-100} max={100} value={sliderVal(crop.cy, loy, hiy)} aria-label="Move up down"
             onChange={e => apply({ ...crop, cy: sliderPos(+e.target.value, loy, hiy) })} /></label>
-        <label className="field">Straighten — {crop.rot.toFixed(1)}°
+        <label className="field">Make straight — {crop.rot.toFixed(1)}°
           <input type="range" min={-5} max={5} step={0.1} value={crop.rot} aria-label="Straighten"
             onChange={e => apply({ ...crop, rot: +e.target.value })} /></label>
       </div>
@@ -577,17 +577,17 @@ export function CropStage({ photo, w, h, crop, setCrop, resetCrop, contain, clea
         <canvas ref={outRef} style={{ width: `min(180px, 100%)`, aspectRatio: `${w} / ${h}` }} />
         <div className="cropmeta">
           <div><b>{w} × {h} px</b> · JPG{kbLimit ? ` · under ${kbLimit} KB` : ''}</div>
-          <div>Estimated size <span className="kb">{estKB !== null ? `≈ ${estKB.toFixed(0)} KB` : '…'}</span></div>
-          <div>Source crop ≈ {Math.round(g.srcAcross)} px across · shown at actual output size</div>
+          <div>Size will be about <span className="kb">{estKB !== null ? `≈ ${estKB.toFixed(0)} KB` : '…'}</span></div>
+          <div>Photo part used: about {Math.round(g.srcAcross)} px · shown at real size</div>
         </div>
       </div>
       {blur
-        ? <div className="cropwarn" role="alert">⚠ Zoomed in too far — the original photo is running out of pixels, so the {w}×{h} result will look soft/blurry. Zoom out a little for a sharp result.</div>
-        : !contain && <div className="cropok">✓ Sharp — plenty of source pixels for a clean {w}×{h}.</div>}
+        ? <div className="cropwarn" role="alert">⚠ Too much zoom. The new photo may look blurry. Zoom out a little.</div>
+        : !contain && <div className="cropok">✓ Good — this will look clear.</div>}
       {before && previewUrl && (
         <div className="cropbefore">
           <img src={previewUrl} alt="Original photo before cropping" />
-          <p>Before — original photo ({photo.width} × {photo.height})</p>
+          <p>Old photo ({photo.width} × {photo.height})</p>
         </div>
       )}
     </div>
@@ -615,7 +615,7 @@ export function ResultPreview({ result, label }: { result: Result; label?: strin
         <BeforeAfter compare={result.compare} outSize={result.blob.size} />
       )}
       {natural && natural.w <= 600 && !result.compare?.beforeUrl && (
-        <div className="meta">Shown at actual size ({natural.w}×{natural.h} px) — the downloaded file is exactly this sharp.</div>
+        <div className="meta">Shown at real size ({natural.w}×{natural.h} px). Your download will look like this.</div>
       )}
       <div className="meta">{result.meta} · <span className="ok">{fmtKB(result.blob.size)}</span></div>
       <button className="btn" onClick={() => downloadBlob(result.blob, result.filename)}>Download {result.filename}</button>
@@ -634,7 +634,7 @@ export function ErrorBox({ error }: { error: string }) {
 export function Faq({ items }: { items: [string, string][] }) {
   return (
     <section className="section">
-      <h2>Questions, <span>answered straight</span></h2>
+      <h2>Questions</h2>
       <div className="faq">
         {items.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
       </div>
@@ -645,7 +645,7 @@ export function Faq({ items }: { items: [string, string][] }) {
 export function Related({ links }: { links: [string, string][] }) {
   return (
     <section className="section">
-      <h2>Related <span>tools</span></h2>
+      <h2>More <span>tools</span></h2>
       <div className="related">{links.map(([label, href]) => <a key={href} href={href}>{label}</a>)}</div>
     </section>
   );

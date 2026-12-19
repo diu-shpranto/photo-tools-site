@@ -105,12 +105,12 @@ function SpecHalf({ title, bangla, spec, cleanWhite, noun, filename, presetLabel
     <div className="half">
       <h3 className="half-title">{title} <span>{bangla}</span></h3>
       <p className="sub">Exact spec for {presetLabel}: <strong>{spec.w}×{spec.h} px, JPG, under {spec.kb}KB</strong>
-        {cleanWhite ? ', background cleaned to white' : ''}.</p>
+        {cleanWhite ? ', back made white' : ''}.</p>
       <div style={{ marginTop: 14 }}>
         <Dropzone noPaste title={`Drop your ${noun} here`}
           hint={cleanWhite
-            ? 'Sign on white paper, photograph it, drop it here. Done on your device.'
-            : 'JPG, PNG, WebP or HEIC — done on your device, nothing uploads.'}
+            ? 'Sign on white paper. Take a photo. Put it here.'
+            : 'JPG, PNG, WebP or iPhone photo. Your photo stays on your phone.'}
           onFiles={files => { setResult(null); load(files); }} />
       </div>
       {busy && <p className="note">{busy}</p>}
@@ -160,7 +160,7 @@ export function JobPhotoAndSignature() {
       { name: pair[1].filename, blob: pair[1].blob },
     ]);
     downloadBlob(zip, 'job-photo-and-signature.zip');
-    setZipNote('Done ✓ both files are in job-photo-and-signature.zip — photo and signature, exact spec.');
+    setZipNote('Done ✓ Photo and signature are in one ZIP file.');
   };
 
   return (

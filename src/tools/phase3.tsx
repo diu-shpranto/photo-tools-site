@@ -109,7 +109,7 @@ export function DpiConverter() {
           It only tells print software what physical size you intend. A small photo at 300 DPI still prints small.</p>
       </div>
       <div style={{ marginTop: 20 }}>
-        <Dropzone title="Drop a photo to set its DPI" hint="JPG, PNG, WebP or HEIC — pixels stay exactly as they are."
+        <Dropzone title="Put a photo here" hint="JPG, PNG, WebP or HEIC — pixels stay exactly as they are."
           onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
@@ -153,7 +153,7 @@ export function ImageMetadata() {
   const load = useCallback(async (files: File[]) => {
     const f = files[0]; if (!f) return;
     setFile(f); setResult(null); setError(''); setRows([]); setHasGps(false);
-    setBusy('Reading metadata on your device…');
+    setBusy('Reading photo info…');
     try {
       const img = await loadImageFile(f, f.name, setBusy);
       setPhoto(img);
@@ -212,7 +212,7 @@ export function ImageMetadata() {
       const blob = await canvasToBlob(c, isPng ? 'image/png' : 'image/jpeg', 0.95);
       setResult(makeResult(blob, `${baseName(file.name)}-cleaned.${isPng ? 'png' : 'jpg'}`,
         `${photo.width}×${photo.height} px · no EXIF · no location`,
-        'Done ✓ Cleaned copy ready — rebuilt from pixels only, so EXIF and GPS are gone.'));
+        'Done ✓ Clean copy is ready. Secret info and place are gone.'));
     } finally { setBusy(''); }
   };
 
@@ -220,9 +220,9 @@ export function ImageMetadata() {
     <div className="panel">
       <h2>Image metadata</h2>
       <p className="sub">See what your photo quietly carries — camera, date, and whether it reveals where you were.
-        Read on your device; the file never uploads.</p>
+        Read on your phone; the file stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — metadata is read locally." onFiles={load} />
+        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — metadata is read locally." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -334,7 +334,7 @@ export function AddBorder() {
       <p className="sub">A clean frame around your photo — white padding for Instagram, a thin border for print,
         or an exact canvas size the photo sits inside.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — framed on your device." onFiles={load} />
+        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — framed on your phone." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -448,9 +448,9 @@ export function FaviconGenerator() {
     <div className="panel">
       <h2>Favicon generator</h2>
       <p className="sub">Your logo or photo turned into a proper favicon.ico plus every PNG size browsers and
-        phones ask for — made on your device, no upload.</p>
+        phones ask for — made on your phone, photo stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your logo or photo" hint="Square works best. JPG, PNG, WebP or HEIC." onFiles={load} />
+        <Dropzone title="Put your logo or photo here" hint="Square works best. JPG, PNG, WebP or HEIC." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -619,7 +619,7 @@ export function BlurImage() {
       <p className="sub">Hide a face, number plate, NID number or address before you share the photo.
         Drag a box over the sensitive part, or cover the whole image.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — hidden on your device, never uploaded." onFiles={load} />
+        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — hidden on your phone, never uploaded." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -640,8 +640,8 @@ export function BlurImage() {
           {areaMode
             ? region && region.w > 0.01
               ? `Area selected: ${Math.round(region.w * photo.width)}×${Math.round(region.h * photo.height)} px. Drag again to redo it.`
-              : 'Drag on the photo to draw a box over the part to hide.'
-            : 'Whole image will be covered. Switch to “Select area” to hide only part of it.'}
+              : 'Drag on the photo. Draw a box on the part to hide.'
+            : 'Full photo will be covered. Use “Select area” to hide one part.'}
         </p>
         <div className="controls">
           <div className="chips" style={{ marginTop: 0 }}>
@@ -717,9 +717,9 @@ export function BrightnessContrast() {
     <div className="panel">
       <h2>Brightness &amp; contrast</h2>
       <p className="sub">A dark room photo, a washed-out scan, dull colours — three sliders, live preview,
-        full-resolution download. Nothing uploads.</p>
+        full-resolution download. Photo stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — adjusted on your device." onFiles={load} />
+        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — adjusted on your phone." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />

@@ -39,7 +39,7 @@ export function Passport() {
       <h2>Passport size photo</h2>
       <p className="sub">Exact print size at 300 DPI, plus a 4×6 sheet for the studio. This tool sizes and crops — it does not change your background, so shoot against a plain wall.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — done on your device." onFiles={load} />
+        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — done on your phone." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -98,7 +98,7 @@ export function Crop() {
       <h2>Crop image</h2>
       <p className="sub">Square, circle or ratio crop — zoom and slide until the framing is right.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — cropped on your device." onFiles={load} />
+        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — cropped on your phone." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -148,7 +148,7 @@ export function Rotate() {
       <h2>Rotate &amp; flip</h2>
       <p className="sub">Sideways phone photo? Turn it upright, or mirror it — full resolution kept.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — fixed on your device." onFiles={load} />
+        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — fixed on your phone." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -236,10 +236,10 @@ export function TextTool({ mode }: { mode: 'watermark' | 'text' }) {
     <div className="panel">
       <h2>{mode === 'watermark' ? 'Add watermark' : 'Add text to photo'}</h2>
       <p className="sub">{mode === 'watermark'
-        ? 'Your name across the photo so reposts still point back to you.'
-        : 'A name, date or caption on the photo — clean pill label, full resolution.'}</p>
+        ? 'Your name on the photo. People will know it is yours.'
+        : 'Name, date or words on the photo. Full size.'}</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — stamped on your device." onFiles={load} />
+        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — stamped on your phone." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -305,7 +305,7 @@ export function Collage() {
       <h2>Collage maker</h2>
       <p className="sub">Before/after, product shots, family grid — 2 to 6 photos in one frame.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone multiple title="Drop your photos here" hint="JPG, PNG, WebP or HEIC — joined on your device." onFiles={add} />
+        <Dropzone multiple title="Put your photos here" hint="JPG, PNG, WebP or HEIC — joined on your phone." onFiles={add} />
       </div>
       {busy && <p className="note">{busy}</p>}
       {items.length > 0 && (<>
@@ -354,7 +354,7 @@ const SOCIAL: [string, number, number][] = [
   ['Instagram story 1080×1920', 1080, 1920],
 ];
 
-/** Social media exact sizes, cover-crop with focal point. */
+/** Social media right sizes, cover-crop with focal point. */
 export function SocialSize() {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [preset, setPreset] = useState(SOCIAL[3]);
@@ -377,7 +377,7 @@ export function SocialSize() {
       <h2>Social media sizes</h2>
       <p className="sub">Exact platform dimensions, cropped to fill — no stretching, no surprise cut-offs.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or HEIC — sized on your device." onFiles={load} />
+        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — sized on your phone." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />

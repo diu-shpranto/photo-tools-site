@@ -23,7 +23,7 @@ type LangId = typeof LANGS[number]['id'];
 const STATUS_LABEL: Record<string, string> = {
   'loading tesseract core': 'Loading OCR engine…',
   'initializing tesseract': 'Starting OCR engine…',
-  'loading language traineddata': 'Downloading language data (first time only)…',
+  'loading language traineddata': 'Downloading language (first time only)…',
   'initializing api': 'Preparing…',
   'recognizing text': 'Reading text…',
 };
@@ -113,7 +113,7 @@ export function ImageToText() {
     <div className="panel">
       <h2>Screenshot or photo → text</h2>
       <p className="sub">ছবি থেকে লেখা — drop a screenshot, a photographed page or a notice. The reading happens
-        on your device; the image is never uploaded. First use downloads the OCR engine + language data
+        on your phone; the image is never uploaded. First use downloads the OCR engine + language data
         (a few MB, cached after that), so give it a moment on a slow connection.</p>
       <div className="presetbox">
         <div className="presetlabel">Text language</div>
@@ -128,8 +128,8 @@ export function ImageToText() {
           Clear, straight, high-contrast text works best; handwriting and blurry photos usually do not.</p>
       </div>
       <div style={{ marginTop: 14 }}>
-        <Dropzone title="Drop your image here"
-          hint="Screenshot, JPG, PNG, WebP or HEIC — paste works too. Nothing uploads."
+        <Dropzone title="Put your photo here"
+          hint="Screenshot, JPG, PNG, WebP or HEIC — paste works too. Photo stays on your phone."
           onFiles={files => { setText(''); setConfidence(null); setOcrError(''); load(files); }} />
       </div>
       {busy && <p className="note">{busy}</p>}
@@ -208,7 +208,7 @@ export function QrCodeGenerator() {
       setDataUrl(url); setQrError('');
     } catch (err) {
       setDataUrl('');
-      setQrError('That text is too long for one QR code — shorten it and try again. '
+      setQrError('Text is too long for one QR code. Make it short and try again. '
         + `(${err instanceof Error ? err.message : 'unknown error'})`.slice(0, 160));
     }
   }, [value, size, fg, bg, level]);
@@ -237,9 +237,9 @@ export function QrCodeGenerator() {
       const bitmap = await createImageBitmap(file);
       const codes = await new BD({ formats: ['qr_code'] }).detect(bitmap);
       if (codes.length && codes[0].rawValue) setReadResult(codes[0].rawValue);
-      else setReadError('No QR code found in that image. Try a sharper, straighter photo with the whole code in frame.');
+      else setReadError('No QR code found. Try a clear, straight photo. Keep the full code in the photo.');
     } catch {
-      setReadError('That image could not be read as a QR code on this device.');
+      setReadError('Sorry, this QR code could not be read.');
     } finally { setReading(false); }
   };
 
@@ -248,7 +248,7 @@ export function QrCodeGenerator() {
   return (
     <div className="panel">
       <h2>QR code generator</h2>
-      <p className="sub">Link, phone number, Wi-Fi name, any text — made on your device, no upload, no expiry,
+      <p className="sub">Link, phone number, Wi-Fi name, any text — made on your phone, photo stays on your phone, no expiry,
         no tracking redirect. The code contains exactly what you type.</p>
       <div className="controls">
         <label className="field">Text or link
@@ -285,14 +285,14 @@ export function QrCodeGenerator() {
 
       <div className="half">
         <h3 className="half-title">Read a QR code <span>স্ক্যান</span></h3>
-        <p className="sub">Have a QR image or screenshot? Drop it here to see what is inside — read on your device.</p>
+        <p className="sub">Have a QR image or screenshot? Drop it here to see what is inside — read on your phone.</p>
         {readerSupported === false && (
           <p className="note" role="status">QR reading is not available in this browser (no BarcodeDetector API) —
             the generator above still works. To read a QR code, use your phone camera app.</p>
         )}
         <div style={{ marginTop: 14 }}>
-          <Dropzone title="Drop a QR image here" hint="Screenshot or photo of a QR code. Nothing uploads."
-            buttonLabel="Choose QR image" onFiles={readQr} />
+          <Dropzone title="Put a QR photo here" hint="Screenshot or photo of a QR code. Photo stays on your phone."
+            buttonLabel="Pick a QR photo" onFiles={readQr} />
         </div>
         {reading && <p className="note">Reading…</p>}
         <ErrorBox error={readError} />

@@ -301,8 +301,8 @@ await clickBtn('Compress 2 photo'); await page.waitForTimeout(1000);
 }
 await goto('/job-photo-resizer');
 {
-  const warn = await page.locator('text=cropped to a square').count();
-  check('job page centre-crop warning by upload', warn > 0);
+  const warn = await page.locator('text=Photo will be square').count();
+  check('job page square-crop warning by upload', warn > 0);
 }
 await upload(`${T}/photo.jpg`);
 await page.waitForTimeout(600);
@@ -313,7 +313,7 @@ await page.waitForTimeout(600);
   check('job crop sliders + live preview', sliders >= 3 && zoomLabel > 0 && canvas > 0, `sliders=${sliders}`);
   await clickBtn('Make 300×300'); await page.waitForTimeout(800);
   const done = await page.locator('.done').first().textContent();
-  check('done safely-under note with exact KB', /Done ✓ safely under 100 KB — exact size [\d.]+ KB/.test(done ?? ''), done?.trim() ?? '');
+  check('done under-KB note with size', /Done ✓ Under 100 KB — size is [\d.]+ KB/.test(done ?? ''), done?.trim() ?? '');
   const dlName = await page.getByRole('button', { name: /Download/ }).first().textContent();
   check('download filename has no spaces', !(dlName ?? '').includes('job photo-'), dlName?.trim() ?? '');
 }
@@ -326,7 +326,7 @@ await goto('/'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(600);
 await goto('/jpg-to-png');
 check('png larger-file warning shown before convert', (await page.locator('text=much larger than JPG').count()) > 0);
 await goto('/passport-size-photo-maker'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(600);
-check('passport slider labels explain numbers', (await page.locator('text=100% = whole frame fits').count()) > 0);
+check('passport slider labels in simple English', (await page.locator('text=Move left').count()) > 0);
 
 // --- crop system: drag / zoom / grid / centre-face / blur / reset ---
 await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
@@ -363,10 +363,10 @@ await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`); await page.wai
   check('crop straighten slider rotates', Math.abs(s3.rot - 3) < 0.2, `rot=${s3.rot}`);
   await clickBtn('Grid'); await page.waitForTimeout(200);
   check('crop grid toggle', (await page.locator('.cropgrid').count()) > 0);
-  await clickBtn('Centre face'); await page.waitForTimeout(900);
+  await clickBtn('Put face in middle'); await page.waitForTimeout(900);
   const note = await page.locator('.cropstage .note[role=status]').textContent().catch(() => '');
   check('centre-face honest note (detect or fallback)',
-    /Face found|No face found|not available in this browser/.test(note ?? ''), (note ?? '').trim().slice(0, 80));
+    /Face found|No face found|cannot find faces/.test(note ?? ''), (note ?? '').trim().slice(0, 80));
   await clickBtn('Reset'); await page.waitForTimeout(700);
   const s4 = await state();
   check('crop reset restores framing', Math.abs(s4.zoom - 1) < 0.02 && Math.abs(s4.rot) < 0.2, JSON.stringify(s4));
@@ -381,7 +381,7 @@ await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`); await page.wai
 }
 await goto('/signature-resizer'); await upload(`${T}/signature.jpg`); await page.waitForTimeout(700);
 check('signature crop stage present', (await page.locator('.cropframe').count()) > 0
-  && (await page.locator('button', { hasText: 'Centre' }).count()) > 0);
+  && (await page.locator('button', { hasText: 'Put in middle' }).count()) > 0);
 await goto('/passport-size-photo-maker'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
 check('passport crop stage present', (await page.locator('.cropframe').count()) > 0
   && (await page.locator('.cropbadge').textContent() ?? '').includes('45 × 55'));
@@ -638,9 +638,10 @@ for (const path of ['/compress-pdf', '/merge-pdf', '/bn', '/bn/job-photo-resizer
 {
   const home = await (await fetch(base + '/')).text();
   check('home category sections + search + why/privacy/faq',
-    home.includes('Job application tools') && home.includes('Convert &amp; compress')
-    && home.includes('PDF &amp; documents') && home.includes('Text &amp; QR')
-    && home.includes('Search tools') && home.includes('never leave your device')
+    home.includes('For Job Forms') && home.includes('Make Small &amp; Change Type')
+    && home.includes('PDF Tools') && home.includes('Text &amp; QR')
+    && home.includes('Search a tool') && home.includes('stays on your phone')
+    && home.includes('Make big photos')
     && home.includes('Why') && home.includes('Questions'));
   check('footer tool categories', home.includes('foot-col') && home.includes('href="/batch-image-resizer"'));
   check('batch + 200/500KB pages in sitemap',
@@ -1271,6 +1272,27 @@ await mobile.screenshot({ path: join(root, 'screenshots/phase4-breadcrumb-bn-mob
 await goto('/');
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.screenshot({ path: join(root, 'screenshots/phase4-home-desktop.png') });
+// Y5 Space Rocket screenshots + mobile upload-above-fold check
+await goto('/'); await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/y5-live-home-desktop.png') });
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => window.scrollTo(0, 0));
+{
+  const m = await mobile.evaluate(() => {
+    const d = document.querySelector('.drop');
+    const r = d?.getBoundingClientRect();
+    return { scrollW: document.documentElement.scrollWidth, dropTop: r?.top ?? 9999, dropBottom: r?.bottom ?? 9999 };
+  });
+  check('y5 mobile home: no overflow, upload above fold', m.scrollW <= 390 && m.dropTop < 844,
+    `scrollW=${m.scrollW} dropTop=${Math.round(m.dropTop)} dropBottom=${Math.round(m.dropBottom)}`);
+}
+await mobile.screenshot({ path: join(root, 'screenshots/y5-live-home-mobile.png') });
+await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(900);
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/y5-live-job-desktop.png') });
+await mobile.goto(base + '/compress-image-to-100kb', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => window.scrollTo(0, 0));
+await mobile.screenshot({ path: join(root, 'screenshots/y5-live-100kb-mobile.png') });
 console.log('screenshots written');
 
 await browser.close();
