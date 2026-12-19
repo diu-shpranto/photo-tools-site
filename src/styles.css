@@ -94,17 +94,17 @@ button.chip:hover{border-color:var(--faint)}
 .search-clear:hover{color:var(--ink);border-color:var(--faint)}
 .catblock{margin-top:30px}
 .cat-head h3{font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
 .ttile{border:1px solid var(--line);border-radius:10px;padding:13px;display:flex;
   flex-direction:column;gap:3px;min-height:84px;color:var(--ink);min-width:0}
 .ttile:hover{text-decoration:none;border-color:var(--accent)}
 .ttile:hover .name{color:var(--accent)}
 .ttile.active{background:var(--accent-bg);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.ttile-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.ttile .name{font-weight:650;font-size:15px;line-height:1.3}
+.ttile-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:6px;row-gap:1px;min-width:0}
+.ttile .name{font-weight:650;font-size:15px;line-height:1.3;min-width:0;overflow-wrap:break-word}
 .ttile p{color:var(--muted);font-size:12.5px;line-height:1.45;margin-top:auto;padding-top:6px}
-.ttile .tag{flex:0 0 auto;font-size:12.5px;color:var(--faint);
-  font-variant-numeric:tabular-nums;white-space:nowrap}
+.ttile .tag{flex:0 0 auto;max-width:100%;margin-left:auto;font-size:12.5px;color:var(--faint);text-align:right;
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ttile-most{flex:0 0 auto;font-size:11px;font-weight:700;letter-spacing:.06em;
   color:var(--accent);text-transform:uppercase;white-space:nowrap}
 .ttile.lead{grid-column:span 3;background:var(--accent-bg);border-color:#cfe0d8;min-height:0}
@@ -292,7 +292,7 @@ footer{margin-top:64px;border-top:1px solid var(--line);background:var(--panel)}
   .panel{padding:18px 16px}
   .searchbox{margin-left:0;width:100%}
   .searchbox input{flex:1;width:auto}
-  .tiles{grid-template-columns:1fr 1fr}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ttile.lead{grid-column:span 2}
   .irow{flex-wrap:wrap;gap:2px 14px;padding:11px 2px}
   .irow .name{flex:1 1 auto}
@@ -316,7 +316,7 @@ footer{margin-top:64px;border-top:1px solid var(--line);background:var(--panel)}
 .recent{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-top:18px;font-size:13.5px}
 .recent-label{font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
 .recent-link{color:var(--body);text-decoration:underline;text-underline-offset:3px}
-.quickblock .tiles{grid-template-columns:repeat(4,1fr)}
+.quickblock .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 .tiles{grid-auto-rows:1fr}
 .ttile{min-height:44px}
 .chip{min-height:36px;display:inline-flex;align-items:center}
@@ -330,7 +330,7 @@ footer{margin-top:64px;border-top:1px solid var(--line);background:var(--panel)}
 @media(max-width:760px){
   .head-in{gap:14px}
   .lang-switch{font-size:13px}
-  .quickblock .tiles{grid-template-columns:1fr 1fr}
+  .quickblock .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tools{margin-top:40px}
   .catblock{margin-top:24px}
   .result-btns{width:100%}

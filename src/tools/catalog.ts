@@ -39,6 +39,7 @@ export const CATEGORIES: ToolCategory[] = [
       { name: 'Photo Under 200KB', desc: 'Less than 200KB. Still looks good.', href: '/compress-image-to-200kb', tag: 'exact KB', keywords: '200kb ছবি কমপ্রেস exact kb email' },
       { name: 'Photo Under 500KB', desc: 'Less than 500KB. Looks like new.', href: '/compress-image-to-500kb', tag: 'exact KB', keywords: '500kb ছবি কমপ্রেস exact kb' },
       { name: 'Custom KB', desc: 'Choose your target file size. Compress to any KB you need.', href: '/compress-image-to-custom-kb', tag: 'Flexible size', keywords: 'custom kb যেকোনো kb compress to any kb target size flexible' },
+      { name: 'Image Upscaler', desc: 'Make a small photo bigger.', href: '/image-upscaler', tag: '2× · 4×', keywords: 'upscale enlarge bigger ছবি বড় করা 2x 4x increase size resolution' },
     ],
   },
   {

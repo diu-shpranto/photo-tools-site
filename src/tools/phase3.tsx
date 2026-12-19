@@ -5,7 +5,7 @@ import {
 } from '../components';
 import {
   makeCanvas, canvasToBlob, drawCover, drawStretch, baseName, fmtKB, downloadBlob,
-  loadImageFile, setJpegDpi, makeIco, type LoadedImage,
+  loadImageFile, setJpegDpi, makeIco, upscaleCanvas, type LoadedImage,
 } from '../core/image';
 import { makeZip } from '../core/zip';
 
@@ -757,6 +757,89 @@ export function BrightnessContrast() {
         </div>
       </>)}
       {result && <ResultPreview result={result} label="Edited photo" />}
+    </div>
+  );
+}
+
+/* ---------------- Image upscaler (honest, no AI) ---------------- */
+
+export function ImageUpscaler() {
+  const { photo, previewUrl, error, busy, load } = usePhoto();
+  const [scale, setScale] = useState<2 | 3 | 4 | 'custom'>(2);
+  const [customW, setCustomW] = useState(1200);
+  const [format, setFormat] = useState<'jpg' | 'png'>('jpg');
+  const [result, setResult] = useState<Result | null>(null);
+  const [working, setWorking] = useState(false);
+
+  const outW = photo ? (scale === 'custom' ? customW : photo.width * scale) : 0;
+  const outH = photo && outW > 0 ? Math.round(photo.height * outW / photo.width) : 0;
+  const err = !photo ? ''
+    : scale === 'custom' && !(customW > photo.width)
+      ? `Custom width must be bigger than your photo (${photo.width} px).`
+      : outW > 8000 || outH > 8000 || outW * outH > 64_000_000
+        ? 'That is too big for a phone browser. Pick a smaller size (max 8000 px each side).'
+        : '';
+
+  const run = async () => {
+    if (!photo || err) return;
+    setWorking(true);
+    try {
+      // Let the button state paint before the heavy canvas work.
+      await new Promise(r => setTimeout(r, 30));
+      const canvas = upscaleCanvas(photo.bitmap, outW, outH);
+      const blob = format === 'jpg'
+        ? await canvasToBlob(canvas, 'image/jpeg', 0.95)
+        : await canvasToBlob(canvas, 'image/png');
+      setResult(makeResult(blob, `${baseName(photo.name)}-${outW}x${outH}.${format}`,
+        `${outW}×${outH} px ${format.toUpperCase()} · was ${photo.width}×${photo.height} px`,
+        `Done ✓ ${outW}×${outH} px — ${fmtKB(blob.size)}`,
+        { origW: photo.width, origH: photo.height, origSize: photo.size,
+          outW, outH, beforeUrl: previewUrl || undefined }));
+    } finally { setWorking(false); }
+  };
+
+  return (
+    <div className="panel">
+      <h2>Make a small photo bigger</h2>
+      <p className="sub">2×, 3× or 4× bigger, or pick your own width. Photo stays on your phone.</p>
+      <div style={{ marginTop: 16 }}>
+        <Dropzone title="Drop a photo here" hint="JPG, PNG, WebP or HEIC — made bigger on your phone." onFiles={load} />
+      </div>
+      {busy && <p className="note">{busy}</p>}
+      <ErrorBox error={error} />
+      {photo && (<>
+        <PhotoMeta photo={photo} />
+        <div className="controls">
+          <div className="chips" style={{ marginTop: 0 }} role="group" aria-label="How much bigger">
+            {([2, 3, 4] as const).map(n => (
+              <button key={n} className={'chip' + (scale === n ? ' on' : '')}
+                onClick={() => setScale(n)}>{n}× bigger</button>
+            ))}
+            <button className={'chip' + (scale === 'custom' ? ' on' : '')}
+              onClick={() => setScale('custom')}>Custom width</button>
+          </div>
+          {scale === 'custom' && (
+            <label className="field">New width (px)
+              <input type="number" min={photo.width + 1} max={8000} value={customW}
+                aria-label="Custom width in pixels"
+                onChange={e => setCustomW(+e.target.value)} /></label>
+          )}
+          <div className="chips" role="group" aria-label="File type">
+            <button className={'chip' + (format === 'jpg' ? ' on' : '')} onClick={() => setFormat('jpg')}>JPG</button>
+            <button className={'chip' + (format === 'png' ? ' on' : '')} onClick={() => setFormat('png')}>PNG</button>
+          </div>
+          {err
+            ? <p className="note" role="alert">{err}</p>
+            : <p className="note">New size: <strong>{outW}×{outH} px</strong> (was {photo.width}×{photo.height} px).</p>}
+          <button className="btn" disabled={working || !!err} onClick={run}>
+            {working ? 'Working…' : `Make it ${outW}×${outH}`}
+          </button>
+          <p className="note">Honest note: this makes the photo bigger, it is not AI.
+            New detail cannot be created — a soft or blurry photo stays soft, just bigger.
+            It helps when a form or print shop asks for a bigger size.</p>
+        </div>
+      </>)}
+      {result && <ResultPreview result={result} label="Bigger photo" />}
     </div>
   );
 }

@@ -289,10 +289,10 @@ await clickBtn('Compress 2 photo'); await page.waitForTimeout(1000);
   const privacy = await (await fetch(base + '/privacy')).text();
   const about = await (await fetch(base + '/about')).text();
   const home = await (await fetch(base + '/')).text();
-  check('privacy page honest + github contact', privacy.includes('never leave') && privacy.includes('github.com/diu-shpranto/photo-tools-site') && privacy.includes('No tracking cookies'));
-  check('about page + contact', about.includes('open source') && about.includes('github.com/diu-shpranto/photo-tools-site'));
-  check('footer privacy/about links, no placeholder text',
-    home.includes('href="/privacy"') && home.includes('href="/about"') && !home.includes('Placeholder name'));
+  check('privacy page honest + XolveKart contact, no GitHub', privacy.includes('never leave') && privacy.includes('xolvekart.netlify.app') && !/github/i.test(privacy) && privacy.includes('No tracking cookies'));
+  check('about page XolveKart branding + contact, no GitHub', about.includes('by') && about.includes('XolveKart') && about.includes('xolvekart.netlify.app') && !/github/i.test(about));
+  check('footer privacy/about links + PhotoResizeX by XolveKart, no GitHub/placeholder',
+    home.includes('href="/privacy"') && home.includes('href="/about"') && home.includes('by') && home.includes('XolveKart') && !/github/i.test(home) && !home.includes('Placeholder name'));
   const nf = await fetch(base + '/definitely-not-a-page');
   const nfHtml = await nf.text();
   check('branded 404.html in dist root', existsSync(join(dist, '404.html')) && nf.status === 404 &&
@@ -1589,9 +1589,9 @@ await mobile.waitForTimeout(300);
       scrollW: document.documentElement.scrollWidth,
     };
   });
-  check('3-dot dropdown opens with About/Privacy/All Tools/GitHub',
+  check('3-dot dropdown opens with About/Privacy/All Tools/XolveKart',
     d.open && d.expanded === 'true' && d.scrollW <= 390
-    && ['About', 'Privacy', 'All Tools', 'GitHub'].every(t => d.items.includes(t)),
+    && ['About', 'Privacy', 'All Tools', 'XolveKart'].every(t => d.items.includes(t)),
     JSON.stringify(d));
 }
 await mobile.screenshot({ path: join(root, 'screenshots/header-dots-mobile.png') });
@@ -1653,6 +1653,32 @@ await mobile.waitForTimeout(400);
     m.scrollW <= 390 && m.searchW > 300, JSON.stringify(m));
 }
 await mobile.screenshot({ path: join(root, 'screenshots/refinement-home-mobile.png') });
+// tile spec/title overflow audit at 390px: every tile child inside its tile
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+{
+  const audit = await mobile.evaluate(() => {
+    const bad = [];
+    document.querySelectorAll('.ttile').forEach(t => {
+      const tr = t.getBoundingClientRect();
+      t.querySelectorAll('.name,.tag,.ttile-most,p').forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.right > tr.right + 0.5 || r.left < tr.left - 0.5)
+          bad.push(`${t.getAttribute('href')} ${el.className} "${el.textContent.trim()}" right=${Math.round(r.right)} tileRight=${Math.round(tr.right)}`);
+      });
+    });
+    return { tiles: document.querySelectorAll('.ttile').length, bad,
+      scrollW: document.documentElement.scrollWidth };
+  });
+  check('mobile tiles: no spec/title overflow inside any tile',
+    audit.tiles > 20 && audit.bad.length === 0 && audit.scrollW <= 390, JSON.stringify(audit));
+}
+await mobile.evaluate(() => {
+  const h = [...document.querySelectorAll('.cat-head h3')]
+    .find(el => el.textContent.trim().toLowerCase() === 'convert');
+  h?.scrollIntoView({ block: 'start' });
+});
+await mobile.waitForTimeout(400);
+await mobile.screenshot({ path: join(root, 'screenshots/convert-tiles-mobile.png') });
 
 // Custom KB Compressor page + card
 await goto('/');
@@ -1673,6 +1699,28 @@ await clickBtn('Compress under 75KB'); await page.waitForTimeout(1500);
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
   check('Custom KB page: 75KB output under target',
     isJpg(bytes) && bytes.length <= 75 * 1024, `${(bytes.length / 1024).toFixed(1)}KB`);
+}
+
+// Image Upscaler card + 300x300 -> 600x600 exact
+await goto('/');
+{
+  const card = await page.evaluate(() => {
+    const a = document.querySelector('a.ttile[href="/image-upscaler"]');
+    return { present: !!a, text: a?.textContent.replace(/\s+/g, ' ').trim() ?? '' };
+  });
+  check('Image Upscaler card in Resize & Compress',
+    card.present && card.text.includes('Image Upscaler') && card.text.includes('2× · 4×')
+    && card.text.includes('Make a small photo bigger'), JSON.stringify(card));
+}
+await goto('/image-upscaler');
+await upload(`${T}/small-300.jpg`);
+await clickBtn('Make it 600×600'); await page.waitForTimeout(1200);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('Image Upscaler: 300x300 -> 600x600 exact', isJpg(bytes) && w === 600 && h === 600, `${w}x${h}`);
+  const honest = await page.evaluate(() => document.body.textContent.includes('not AI'));
+  check('Image Upscaler honest note on page', honest);
 }
 
 // standardized drag-and-drop: hero valid drop, invalid file, PDF invalid

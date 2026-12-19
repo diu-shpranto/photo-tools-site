@@ -232,6 +232,33 @@ export function drawStretch(ctx: CanvasRenderingContext2D, img: Drawable, w: num
   ctx.drawImage(tmp, 0, 0);
 }
 
+/**
+ * High-quality upscale: grow in ≤1.5× steps with smoothing on, then a
+ * mild sharpen. One big drawImage jump is softer. This makes more
+ * pixels, not more detail — a soft photo stays soft, just bigger.
+ */
+export function upscaleCanvas(img: ImageBitmap, w: number, h: number): HTMLCanvasElement {
+  let cur: Drawable = img;
+  let cw = img.width, ch = img.height;
+  while (cw < w || ch < h) {
+    const nw = Math.min(w, Math.max(cw + 1, Math.round(cw * 1.5)));
+    const nh = Math.min(h, Math.max(ch + 1, Math.round(ch * 1.5)));
+    const [step, sctx] = makeCanvas(nw, nh);
+    sctx.imageSmoothingEnabled = true;
+    sctx.imageSmoothingQuality = 'high';
+    sctx.drawImage(cur, 0, 0, cw, ch, 0, 0, nw, nh);
+    cur = step; cw = nw; ch = nh;
+    if (nw === w && nh === h) break;
+  }
+  const [out, octx] = makeCanvas(w, h);
+  octx.imageSmoothingEnabled = true;
+  octx.imageSmoothingQuality = 'high';
+  octx.drawImage(cur, 0, 0, cw, ch, 0, 0, w, h);
+  // Mild sharpen; skip very large outputs (slow, little gain).
+  if (w * h <= 16_000_000) sharpenCanvas(out, 0.15);
+  return out;
+}
+
 /** Draw the whole bitmap fitted inside w×h (stepped + sharpened when small).
  *  fx/fy position it (0..1), zoom > 1 crops in like drawCover. */
 export function drawContain(ctx: CanvasRenderingContext2D, img: ImageBitmap, w: number, h: number, fx = 0.5, fy = 0.5, zoom = 1) {

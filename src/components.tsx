@@ -210,8 +210,8 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
             <a role="menuitem" href="/privacy" onClick={() => setDotsOpen(false)}>Privacy</a>
             <a role="menuitem" href="/#tools" onClick={() => setDotsOpen(false)}>All Tools</a>
             <div className="dots-lang"><LanguageSwitcher path={path} /></div>
-            <a role="menuitem" href="https://github.com/diu-shpranto/photo-tools-site"
-              target="_blank" rel="noreferrer" onClick={() => setDotsOpen(false)}>GitHub</a>
+            <a role="menuitem" href="https://xolvekart.netlify.app"
+              target="_blank" rel="noreferrer" onClick={() => setDotsOpen(false)}>XolveKart</a>
           </div>
         )}
       </div>
@@ -249,6 +249,7 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
         <div className="foot-brand">
           <Logo />
           <p>Exact-size photo tools for job forms and everyday use. Runs in your browser, made in Bangladesh.</p>
+          <p>{BRAND} by <a href="https://xolvekart.netlify.app">XolveKart</a></p>
           <nav className="foot-legal">
             <a href="/privacy">Privacy</a><a href="/about">About &amp; contact</a><a href="/bn">বাংলা version</a>
           </nav>
@@ -261,7 +262,7 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
         ))}
       </div>
       <div className="foot-base">
-        <span>© 2026 {BRAND}</span>
+        <span>© 2026 {BRAND} by <a href="https://xolvekart.netlify.app">XolveKart</a></span>
         <span>ছবি আপনার ফোনেই থাকে — কোথাও upload হয় না।</span>
       </div>
     </div></footer>

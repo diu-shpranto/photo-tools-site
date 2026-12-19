@@ -85,3 +85,10 @@ gps[1] = 'N'; gps[2] = (IFDRational(23, 1), IFDRational(48, 1), IFDRational(0, 1
 gps[3] = 'E'; gps[4] = (IFDRational(90, 1), IFDRational(24, 1), IFDRational(0, 1))
 eximg.save('/tmp/pt-test/exif.jpg', quality=92, exif=ex.tobytes())
 print('exif fixture done')
+# Image upscaler: exact 300x300 input the 2x output must double to 600x600.
+small = Image.new('RGB', (300, 300), (70, 130, 110))
+sd = ImageDraw.Draw(small)
+sd.ellipse([75, 45, 225, 195], fill=(235, 190, 150))
+sd.rectangle([45, 195, 255, 300], fill=(25, 60, 90))
+small.save('/tmp/pt-test/small-300.jpg', quality=92)
+print('small fixture done')

@@ -7,7 +7,7 @@ import { Passport, Crop, Rotate, TextTool, Collage, SocialSize } from './tools/e
 import { JobPhotoAndSignature } from './tools/jobform';
 import { ImageToText, QrCodeGenerator } from './tools/text';
 import { CompressPdf, MergePdf, SplitPdf, RotatePdf } from './tools/pdftools';
-import { DpiConverter, ImageMetadata, AddBorder, FaviconGenerator, BlurImage, BrightnessContrast } from './tools/phase3';
+import { DpiConverter, ImageMetadata, AddBorder, FaviconGenerator, BlurImage, BrightnessContrast, ImageUpscaler } from './tools/phase3';
 import { BatchResizer } from './tools/batch';
 import { BnHome } from './tools/bangla';
 import { CATEGORIES, ALL_TOOLS, searchTools, breadcrumbFor, toolFor, type ToolEntry, type Crumb } from './tools/catalog';
@@ -177,8 +177,9 @@ function Privacy() {
           Your photos are never part of that traffic. One honest exception: the image-to-text (OCR) tool
           downloads its reading engine and language data from a public CDN the first time you use it
           (cached after that) — your image still never leaves the device.</p>
-        <p>Questions or something looks wrong? The project is open source — reach us through
-          {' '}<a href="https://github.com/diu-shpranto/photo-tools-site" style={{ textDecoration: 'underline' }}>github.com/diu-shpranto/photo-tools-site</a>.</p>
+        <p>Questions or something looks wrong? {BRAND} is by
+          {' '}<a href="https://xolvekart.netlify.app" style={{ textDecoration: 'underline' }}>XolveKart</a>
+          {' '}— reach us through the XolveKart site.</p>
       </div>
     </section>
   );
@@ -190,15 +191,16 @@ function About() {
       <span className="spec-line">About</span>
       <h1>Photo tools for job forms</h1>
       <div className="howto">
-        <p>{BRAND} is a small set of photo tools built for the right sizes forms ask for:
+        <p>{BRAND} is by <a href="https://xolvekart.netlify.app" style={{ textDecoration: 'underline' }}>XolveKart</a>.
+          It is a small set of photo tools built for the right sizes forms ask for:
           a 300×300 job photo under 100KB, a 300×80 signature, a passport photo at print size,
           a file squeezed under 20KB for an old portal. Pick the preset, drop the photo, download —
           the result matches the spec every time, because it is plain maths, not AI guessing.</p>
         <p>Everything runs in your browser. Photo stays on your phone, no sign-up, no daily limit, no watermark.
           ছবি আপনার ফোনেই থাকে — কোথাও upload হয় না।</p>
-        <p><strong>Contact:</strong> the project is open source at
-          {' '}<a href="https://github.com/diu-shpranto/photo-tools-site" style={{ textDecoration: 'underline' }}>github.com/diu-shpranto/photo-tools-site</a>
-          {' '}— open an issue there for bugs, wrong sizes, or a tool you wish existed.</p>
+        <p><strong>Contact:</strong> {BRAND} is a XolveKart product. For bugs, wrong sizes,
+          or a tool you wish existed, reach us through
+          {' '}<a href="https://xolvekart.netlify.app" style={{ textDecoration: 'underline' }}>xolvekart.netlify.app</a>.</p>
         <p>See also our <a href="/privacy" style={{ textDecoration: 'underline' }}>privacy page</a> —
           the short version is that your photos never leave your device.</p>
       </div>
@@ -815,6 +817,24 @@ export const PAGES: PageDef[] = [
         related={[['Signature resizer', '/signature-resizer'], ['Image compressor', '/image-compressor'],
           ['Crop image', '/crop-image'], ['Add text to photo', '/add-text-to-photo']]}>
         <BrightnessContrast />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/image-upscaler',
+    title: `Image Upscaler — Make a Photo Bigger 2x 4x, Free, No Upload | ${BRAND}`,
+    description: 'Make a small photo 2x, 3x or 4x bigger, or set your own width. Free, in your browser, no upload. Bigger size, honestly not AI — soft photos stay soft.',
+    render: () => (
+      <ToolPage spec="2× · 3× · 4× · Custom width"
+        title={<>Image <span className="hl">upscaler</span></>}
+        lede="Small photo, but the form or print shop wants a bigger one? Make it 2×, 3× or 4× bigger here — free, and your photo stays on your phone."
+        faq={[['Will it make my photo sharp and clear?', 'No — and anyone who promises that for free is not being honest. This tool makes more pixels, smoothly, with a little sharpening. It cannot create detail that was never in the photo. A soft photo stays soft, just bigger.'],
+          ['When is bigger actually useful?', 'When a form, website or print shop asks for a minimum size, like 600×600 or 1200 px wide, and your photo is smaller. The bigger file passes the size check and prints at the right size.'],
+          ['How big can I go?', 'Up to 8000 px each side. Very big outputs can be slow on a phone, so 2× or 3× is usually the sweet spot.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Image compressor', '/image-compressor'], ['Custom KB compressor', '/compress-image-to-custom-kb'],
+          ['Crop image', '/crop-image'], ['DPI & print size', '/dpi-converter']]}>
+        <ImageUpscaler />
       </ToolPage>
     ),
   },
