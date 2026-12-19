@@ -29,16 +29,25 @@ const FREE_FAQ: [string, string] = ['Is it free?',
 const HEIC_FAQ: [string, string] = ['My photo is from an iPhone (HEIC). Will it work?',
   'Yes. We change it to JPG on your phone first. It may take a few seconds.'];
 
-function ToolRows({ tools, active }: { tools: ToolEntry[]; active?: number }) {
+const LEAD_HREFS = new Set(['/job-photo-and-signature', '/job-photo-resizer']);
+
+function ToolTiles({ tools, active, lead = false }: { tools: ToolEntry[]; active?: number; lead?: boolean }) {
   return (
-    <div className="rows">
-      {tools.map((t, i) => (
-        <a className={'trow' + (active === i ? ' active' : '')} key={t.href} href={t.href}>
-          <span className="name">{t.name}</span>
-          <p>{t.desc}</p>
-          {t.tag && <span className="tag">{t.tag}</span>}
-        </a>
-      ))}
+    <div className="tiles">
+      {tools.map((t, i) => {
+        const isLead = lead && LEAD_HREFS.has(t.href);
+        return (
+          <a className={'ttile' + (isLead ? ' lead' : '') + (active === i ? ' active' : '')} key={t.href} href={t.href}>
+            <span className="ttile-top">
+              <span className="name">{t.name}</span>
+              {isLead && t.href === '/job-photo-and-signature'
+                ? <span className="ttile-most">Most used</span>
+                : t.tag && <span className="tag">{t.tag}</span>}
+            </span>
+            <p>{t.desc}</p>
+          </a>
+        );
+      })}
     </div>
   );
 }
@@ -74,7 +83,7 @@ function ToolFinder() {
       {searching ? (
         results.length ? (<>
           <p className="note" role="status">{results.length} {results.length === 1 ? 'tool' : 'tools'} found. Press Enter to open.</p>
-          <ToolRows tools={results} active={active} />
+          <ToolTiles tools={results} active={active} />
         </>) : (
           <p className="note" role="status">No tool found for “{query}”. Try “photo”, “kb” or “pdf”.</p>
         )
@@ -82,7 +91,7 @@ function ToolFinder() {
         CATEGORIES.map(cat => (
           <div className="catblock" key={cat.id}>
             <div className="cat-head"><h3>{cat.label}</h3></div>
-            <ToolRows tools={cat.tools} />
+            <ToolTiles tools={cat.tools} lead />
           </div>
         ))
       )}

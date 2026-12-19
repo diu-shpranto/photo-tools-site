@@ -23,12 +23,15 @@ export function BnHome() {
     <section className="tools">
       <div className="tools-head"><h2>সব tool</h2><span>সব free · Upload হয় না</span></div>
       <div className="catblock">
-        <div className="rows">
-          {BN_ROWS.map(([name, desc, href, tag]) => (
-            <a className="trow" key={href + name} href={href}>
-              <span className="name">{name}</span>
+        <div className="tiles">
+          {BN_ROWS.map(([name, desc, href, tag], i) => (
+            <a className={'ttile' + (i < 2 ? ' lead' : '')} key={href + name} href={href}>
+              <span className="ttile-top">
+                <span className="name">{name}</span>
+                {i === 0 ? <span className="ttile-most">সবচেয়ে বেশি ব্যবহৃত</span>
+                  : tag && <span className="tag">{tag}</span>}
+              </span>
               <p>{desc}</p>
-              <span className="tag">{tag}</span>
             </a>
           ))}
         </div>

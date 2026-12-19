@@ -650,23 +650,23 @@ for (const path of ['/compress-pdf', '/merge-pdf', '/bn', '/bn/job-photo-resizer
 }
 await goto('/');
 {
-  const all = await page.locator('.trow').count();
+  const all = await page.locator('.ttile').count();
   await page.locator('input[aria-label="Search tools"]').fill('signature');
   await page.waitForTimeout(400);
-  const found = await page.locator('.trow').count();
-  const names = await page.locator('.trow .name').allTextContents();
+  const found = await page.locator('.ttile').count();
+  const names = await page.locator('.ttile .name').allTextContents();
   check('tool search filters live', all > 25 && found >= 2 && found < all
     && names.some(n => /signature/i.test(n)), `all=${all} found=${found} ${names.join('|').slice(0, 80)}`);
   await page.keyboard.press('ArrowDown');
-  const active = await page.locator('.trow.active').count();
+  const active = await page.locator('.ttile.active').count();
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
-  const restored = await page.locator('.trow').count();
+  const restored = await page.locator('.ttile').count();
   check('search keyboard: arrow highlights, Esc restores', active === 1 && restored === all,
     `active=${active} restored=${restored}`);
   await page.locator('input[aria-label="Search tools"]').fill('স্বাক্ষর');
   await page.waitForTimeout(400);
-  const bn = await page.locator('.trow').count();
+  const bn = await page.locator('.ttile').count();
   check('tool search matches Bangla', bn >= 2, `bn=${bn}`);
 }
 // batch: 3 files -> 300x300 ZIP with 3 exact entries
@@ -1278,8 +1278,9 @@ await page.screenshot({ path: join(root, 'screenshots/phase4-home-desktop.png') 
   const job = await (await fetch(base + '/job-photo-resizer')).text();
   const emoji = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{26FF}\u{FE0F}]/u;
   check('no emoji in home/tool chrome', !emoji.test(home) && !emoji.test(job));
-  check('realdev home: tool first, rows, plain privacy',
-    home.includes('Drop a photo here') && home.includes('class="trow"')
+  check('realdev home: tool first, tiles, plain privacy',
+    home.includes('Drop a photo here') && home.includes('ttile lead')
+    && home.includes('Most used')
     && home.includes('Your photo stays on your phone')
     && !home.includes('orbit') && !home.includes('badge'));
 }
@@ -1312,6 +1313,52 @@ await mobile.evaluate(() => window.scrollTo(0, 0));
     `scrollW=${m.scrollW} dropBottom=${Math.round(m.dropBottom)}`);
 }
 await mobile.screenshot({ path: join(root, 'screenshots/realdev-live-job-mobile.png') });
+// All-tools two-column tiles: layout, lead tiles, /bn tiles, screenshots
+await goto('/'); await page.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
+await page.waitForTimeout(300);
+{
+  const t = await page.evaluate(() => {
+    const tiles = [...document.querySelectorAll('.ttile')];
+    const lead = [...document.querySelectorAll('.ttile.lead')];
+    const grid = document.querySelector('.tiles');
+    return { n: tiles.length, lead: lead.length,
+      cols: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0,
+      leadNames: lead.map(e => e.querySelector('.name')?.textContent) };
+  });
+  check('all-tools tiles desktop: 3 cols, 2 lead tiles', t.n > 25 && t.lead === 2 && t.cols === 3
+    && t.leadNames.join('|').includes('Photo + Signature') && t.leadNames.join('|').includes('Job Photo'),
+    JSON.stringify(t));
+}
+await page.screenshot({ path: join(root, 'screenshots/tiles-live-desktop.png') });
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
+await mobile.waitForTimeout(300);
+{
+  const t = await mobile.evaluate(() => {
+    const grid = document.querySelector('.tiles');
+    const first = document.querySelector('.ttile:not(.lead)');
+    const second = first?.nextElementSibling;
+    return { scrollW: document.documentElement.scrollWidth,
+      cols: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0,
+      sideBySide: !!first && !!second
+        && Math.abs(first.getBoundingClientRect().top - second.getBoundingClientRect().top) < 2
+        && second.getBoundingClientRect().left > first.getBoundingClientRect().left };
+  });
+  check('all-tools tiles mobile: 2 cols side by side, no overflow',
+    t.scrollW <= 390 && t.cols === 2 && t.sideBySide, JSON.stringify(t));
+}
+await mobile.screenshot({ path: join(root, 'screenshots/tiles-live-mobile.png') });
+await mobile.goto(base + '/bn', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => document.querySelector('.tools')?.scrollIntoView());
+await mobile.waitForTimeout(300);
+{
+  const t = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth,
+    tiles: document.querySelectorAll('.ttile').length,
+    lead: document.querySelectorAll('.ttile.lead').length }));
+  check('bn home tool tiles: 9 tiles, 2 lead, no overflow',
+    t.scrollW <= 390 && t.tiles === 9 && t.lead === 2, JSON.stringify(t));
+}
+await mobile.screenshot({ path: join(root, 'screenshots/tiles-live-bn-mobile.png') });
 console.log('screenshots written');
 
 await browser.close();
