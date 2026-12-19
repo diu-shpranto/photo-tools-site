@@ -1,0 +1,224 @@
+import React, { useState } from 'react';
+import { Dropzone, usePhotos, makeResult, plural, sizeChange, useAutoScroll, type Result } from '../components';
+import {
+  makeCanvas, canvasToBlob, encodeUnderKB, drawStretch, drawCover, drawContain,
+  baseName, fmtKB, downloadBlob, type LoadedImage,
+} from '../core/image';
+import { makeZip } from '../core/zip';
+
+type Mode = 'resize' | 'exactkb' | 'convert';
+type Fmt = 'image/jpeg' | 'image/png' | 'image/webp';
+type Fit = 'fill' | 'fit' | 'stretch';
+const EXT: Record<Fmt, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+interface BatchResult extends Result { outW: number; outH: number }
+
+async function processOne(
+  photo: LoadedImage, mode: Mode,
+  opts: { w: number; h: number; fit: Fit; kb: number; fmt: Fmt; quality: number },
+): Promise<BatchResult> {
+  const base = baseName(photo.name);
+  if (mode === 'exactkb') {
+    const [c, ctx] = makeCanvas(photo.width, photo.height);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(photo.bitmap, 0, 0);
+    const out = await encodeUnderKB(c, Math.max(1, opts.kb), 0.92);
+    return {
+      ...makeResult(out.blob, `${base}-under-${opts.kb}kb.jpg`, `${out.width}×${out.height} px JPG, under ${opts.kb}KB`),
+      outW: out.width, outH: out.height,
+    };
+  }
+  if (mode === 'convert') {
+    const [c, ctx] = makeCanvas(photo.width, photo.height);
+    if (opts.fmt === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+    ctx.drawImage(photo.bitmap, 0, 0);
+    const blob = await canvasToBlob(c, opts.fmt, opts.fmt === 'image/png' ? undefined : opts.quality / 100);
+    return {
+      ...makeResult(blob, `${base}.${EXT[opts.fmt]}`, `${photo.width}×${photo.height} px ${EXT[opts.fmt].toUpperCase()}`),
+      outW: photo.width, outH: photo.height,
+    };
+  }
+  // resize
+  const w = Math.max(1, Math.round(opts.w)), h = Math.max(1, Math.round(opts.h));
+  const [c, ctx] = makeCanvas(w, h);
+  if (opts.fmt === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }
+  if (opts.fit === 'fill') drawCover(ctx, photo.bitmap, w, h);
+  else if (opts.fit === 'fit') drawContain(ctx, photo.bitmap, w, h);
+  else drawStretch(ctx, photo.bitmap, w, h);
+  if (opts.kb > 0) {
+    const out = await encodeUnderKB(c, opts.kb);
+    return {
+      ...makeResult(out.blob, `${base}-${out.width}x${out.height}.jpg`, `${out.width}×${out.height} px JPG, under ${opts.kb}KB`),
+      outW: out.width, outH: out.height,
+    };
+  }
+  const blob = await canvasToBlob(c, opts.fmt, opts.fmt === 'image/png' ? undefined : opts.quality / 100);
+  return {
+    ...makeResult(blob, `${base}-${w}x${h}.${EXT[opts.fmt]}`, `${w}×${h} px ${EXT[opts.fmt].toUpperCase()}`),
+    outW: w, outH: h,
+  };
+}
+
+/** Batch resize / exact-KB / convert with per-file results + ZIP download. */
+export function BatchResizer() {
+  const { items, busy, add, remove, clear } = usePhotos();
+  const [mode, setMode] = useState<Mode>('resize');
+  const [w, setW] = useState(300); const [h, setH] = useState(300);
+  const [fit, setFit] = useState<Fit>('fill');
+  const [kb, setKb] = useState(100);
+  const [useKb, setUseKb] = useState(true);
+  const [fmt, setFmt] = useState<Fmt>('image/jpeg');
+  const [quality, setQuality] = useState(90);
+  const [results, setResults] = useState<Map<number, BatchResult>>(new Map());
+  const [working, setWorking] = useState('');
+  const [zipping, setZipping] = useState(false);
+  const listRef = useAutoScroll<HTMLDivElement>(items.length > 0 ? items.length : null);
+  const usable = items.filter(i => i.photo);
+
+  const run = async () => {
+    const next = new Map<number, BatchResult>();
+    let done = 0;
+    for (const item of usable) {
+      setWorking(`Processing ${done + 1} of ${usable.length}…`);
+      // Yield so the progress label paints between heavy encodes.
+      await new Promise(r => setTimeout(r, 0));
+      next.set(item.id, await processOne(item.photo!, mode,
+        { w, h, fit, kb: mode === 'exactkb' ? kb : useKb ? kb : 0, fmt, quality }));
+      done++;
+      setResults(new Map(next));
+    }
+    setWorking('');
+  };
+
+  const downloadAll = async () => {
+    const entries = [...results.values()];
+    if (!entries.length) return;
+    setZipping(true);
+    try {
+      const seen = new Map<string, number>();
+      const named = entries.map(r => {
+        const n = (seen.get(r.filename) ?? 0) + 1;
+        seen.set(r.filename, n);
+        return { name: n === 1 ? r.filename : r.filename.replace(/(\.[^.]+)$/, `-${n}$1`), blob: r.blob };
+      });
+      downloadBlob(await makeZip(named), 'photoresizex-batch.zip');
+    } finally { setZipping(false); }
+  };
+
+  const totalOrig = usable.reduce((s, i) => s + i.photo!.size, 0);
+  const totalOut = [...results.values()].reduce((s, r) => s + r.blob.size, 0);
+
+  return (
+    <div className="panel">
+      <h2>Batch image resizer</h2>
+      <p className="sub">Add many photos, pick one target for all of them — exact pixels, exact KB, or a new format.
+        Every result is previewed with its size, and the whole batch downloads as one ZIP. Nothing uploads.</p>
+      <div style={{ marginTop: 16 }}>
+        <Dropzone multiple title="Drop your photos here"
+          hint="JPG, PNG, WebP or iPhone HEIC — as many as your device can hold." onFiles={add} />
+      </div>
+      {busy && <p className="note">{busy}</p>}
+      {items.length > 0 && (<>
+        <div className="controls" ref={listRef}>
+          <div className="chips" style={{ marginTop: 0 }} role="group" aria-label="Batch mode">
+            {([['resize', 'Resize to px'], ['exactkb', 'Exact KB'], ['convert', 'Convert format']] as [Mode, string][]).map(([m, label]) => (
+              <button key={m} className={'chip' + (mode === m ? ' on' : '')}
+                onClick={() => { setMode(m); setResults(new Map()); }}>{label}</button>
+            ))}
+          </div>
+
+          {mode === 'resize' && (<>
+            <div className="chips" style={{ marginTop: 0 }}>
+              {([['300×300 job photo', 300, 300], ['300×80 signature', 300, 80],
+                ['1080×1080 post', 1080, 1080], ['1280×720 thumbnail', 1280, 720]] as [string, number, number][]).map(([label, pw, ph]) => (
+                <button key={label} className={'chip' + (w === pw && h === ph ? ' on' : '')}
+                  onClick={() => { setW(pw); setH(ph); }}>{label}</button>
+              ))}
+            </div>
+            <div className="row">
+              <label className="field">Width (px)<input type="number" min={1} value={w} onChange={e => setW(+e.target.value)} /></label>
+              <label className="field">Height (px)<input type="number" min={1} value={h} onChange={e => setH(+e.target.value)} /></label>
+              <label className="field">Framing
+                <select value={fit} onChange={e => setFit(e.target.value as Fit)} aria-label="Framing">
+                  <option value="fill">Fill — crop to frame</option>
+                  <option value="fit">Fit — whole photo, white bars</option>
+                  <option value="stretch">Stretch — exact px, may distort</option>
+                </select></label>
+            </div>
+            <div className="row">
+              <label className="check"><input type="checkbox" checked={useKb} onChange={e => setUseKb(e.target.checked)} />
+                Also keep each file under</label>
+              <label className="field">KB<input type="number" min={1} value={kb} disabled={!useKb} onChange={e => setKb(+e.target.value)} /></label>
+              <span className="note" style={{ marginTop: 0 }}>{useKb ? 'Output is JPG when a KB ceiling is on.' : ''}</span>
+            </div>
+          </>)}
+
+          {mode === 'exactkb' && (<>
+            <div className="chips" style={{ marginTop: 0 }}>
+              {[20, 50, 100, 200, 500].map(v => (
+                <button key={v} className={'chip' + (kb === v ? ' on' : '')} onClick={() => setKb(v)}>Under {v}KB</button>
+              ))}
+            </div>
+            <label className="field">Or custom target (KB)
+              <input type="number" min={1} value={kb} onChange={e => setKb(+e.target.value)} /></label>
+            <p className="note">Dimensions stay as they are unless the KB target forces a shrink. Output is JPG.</p>
+          </>)}
+
+          {mode !== 'exactkb' && !(mode === 'resize' && useKb) && (
+            <div className="row">
+              <div className="chips" style={{ marginTop: 0 }}>
+                {(['image/jpeg', 'image/png', 'image/webp'] as Fmt[]).map(f => (
+                  <button key={f} className={'chip' + (fmt === f ? ' on' : '')} onClick={() => setFmt(f)}>To {EXT[f].toUpperCase()}</button>
+                ))}
+              </div>
+              {fmt !== 'image/png' && (
+                <label className="field">Quality: {quality}
+                  <input type="range" min={10} max={100} value={quality} onChange={e => setQuality(+e.target.value)} /></label>
+              )}
+            </div>
+          )}
+          {fmt === 'image/png' && mode !== 'exactkb' && (
+            <p className="note">⚠ PNG files are usually much larger than JPG — often 5–10× the size. That is normal; PNG keeps every pixel exactly.</p>
+          )}
+
+          <div className="row">
+            <button className="btn" style={{ flex: 1 }} disabled={!!working || !usable.length} onClick={run}>
+              {working || `Process ${plural(usable.length, 'photo')}`}
+            </button>
+            <button className="minibtn plain" onClick={() => { clear(); setResults(new Map()); }}>Clear</button>
+          </div>
+          {results.size > 0 && (
+            <div className="row">
+              <button className="btn ghost" style={{ flex: 1, marginTop: 0 }} disabled={zipping} onClick={downloadAll}>
+                {zipping ? 'Zipping…' : `Download all ${plural(results.size, 'file')} (ZIP)`}
+              </button>
+            </div>
+          )}
+          {results.size >= usable.length && usable.length > 0 && (
+            <p className="note" role="status">Batch total: {fmtKB(totalOrig)} → {fmtKB(totalOut)} · {sizeChange(totalOrig, totalOut)}</p>
+          )}
+        </div>
+        <div className="filelist">
+          {items.map(item => {
+            const r = results.get(item.id);
+            return (
+              <div className="filerow" key={item.id}>
+                <img src={r?.url ?? item.thumb} alt="" />
+                <div className="grow">
+                  <div className="name">{item.file.name}</div>
+                  <div className="meta">{item.error ?? (item.photo
+                    ? r
+                      ? <>{item.photo.width}×{item.photo.height} · {fmtKB(item.photo.size)} → <b>{r.outW}×{r.outH} · {fmtKB(r.blob.size)}</b> · <span className="ok">{sizeChange(item.photo.size, r.blob.size)}</span></>
+                      : `${item.photo.width}×${item.photo.height} · ${fmtKB(item.photo.size)}`
+                    : '')}</div>
+                </div>
+                {r && <button className="minibtn" onClick={() => downloadBlob(r.blob, r.filename)}>Download</button>}
+                <button className="minibtn plain" onClick={() => remove(item.id)}>✕</button>
+              </div>
+            );
+          })}
+        </div>
+      </>)}
+    </div>
+  );
+}
