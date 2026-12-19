@@ -215,12 +215,13 @@ export function drawStretch(ctx: CanvasRenderingContext2D, img: Drawable, w: num
   ctx.drawImage(tmp, 0, 0);
 }
 
-/** Draw the whole bitmap fitted inside w×h, centred (stepped + sharpened when small). */
-export function drawContain(ctx: CanvasRenderingContext2D, img: ImageBitmap, w: number, h: number) {
-  const scale = Math.min(w / img.width, h / img.height);
+/** Draw the whole bitmap fitted inside w×h (stepped + sharpened when small).
+ *  fx/fy position it (0..1), zoom > 1 crops in like drawCover. */
+export function drawContain(ctx: CanvasRenderingContext2D, img: ImageBitmap, w: number, h: number, fx = 0.5, fy = 0.5, zoom = 1) {
+  const scale = Math.min(w / img.width, h / img.height) * zoom;
   const dw = img.width * scale, dh = img.height * scale;
   const [tmp, tctx] = makeCanvas(w, h);
-  steppedDraw(tctx, img, 0, 0, img.width, img.height, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  steppedDraw(tctx, img, 0, 0, img.width, img.height, (w - dw) * fx, (h - dh) * fy, dw, dh);
   maybeSharpen(tmp, scale < 1);
   ctx.drawImage(tmp, 0, 0);
 }

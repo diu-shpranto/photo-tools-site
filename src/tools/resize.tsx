@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, type Result } from '../components';
+import React, { useState } from 'react';
+import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, FocalControls, CropPreview, kbNote, plural, useAutoScroll, type Result } from '../components';
 import { makeCanvas, canvasToBlob, encodeUnderKB, drawCover, drawStretch, drawContain, baseName, fmtKB, downloadBlob } from '../core/image';
 
-async function renderResized(photo: { bitmap: ImageBitmap }, w: number, h: number, cover: boolean) {
+async function renderResized(photo: { bitmap: ImageBitmap }, w: number, h: number, cover: boolean, fx: number, fy: number, zoom: number) {
   const [c, ctx] = makeCanvas(w, h);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-  if (cover) drawCover(ctx, photo.bitmap, w, h);
+  if (cover) drawCover(ctx, photo.bitmap, w, h, fx, fy, zoom);
   else drawStretch(ctx, photo.bitmap, w, h);
   return c;
 }
@@ -16,12 +16,14 @@ export function HeroResizer() {
   const [w, setW] = useState(300); const [h, setH] = useState(300);
   const [kb, setKb] = useState(100); const [useKb, setUseKb] = useState(true);
   const [cover, setCover] = useState(true);
+  const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(0.5); const [zoom, setZoom] = useState(1);
+  const [activePreset, setActivePreset] = useState('300×300 job photo');
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
+  const panelRef = useAutoScroll<HTMLDivElement>(photo);
 
-  useEffect(() => { if (photo && !result) { /* keep user's numbers */ } }, [photo]); // eslint-disable-line
-
-  const preset = (pw: number, ph: number, pkb: number | null) => {
+  const preset = (label: string, pw: number, ph: number, pkb: number | null) => {
+    setActivePreset(label);
     setW(pw); setH(ph);
     if (pkb) { setKb(pkb); setUseKb(true); } else setUseKb(false);
   };
@@ -30,11 +32,11 @@ export function HeroResizer() {
     if (!photo) return;
     setWorking(true);
     try {
-      const canvas = await renderResized(photo, Math.max(1, w), Math.max(1, h), cover);
+      const canvas = await renderResized(photo, Math.max(1, w), Math.max(1, h), cover, fx, fy, zoom);
       if (useKb) {
         const out = await encodeUnderKB(canvas, Math.max(1, kb));
         setResult(makeResult(out.blob, `${baseName(photo.name)}-${out.width}x${out.height}.jpg`,
-          `${out.width}×${out.height} px JPG, under ${kb}KB`));
+          `${out.width}×${out.height} px JPG, under ${kb}KB`, kbNote(out.blob.size, kb, photo.size)));
       } else {
         const blob = await canvasToBlob(canvas, 'image/jpeg', 0.95);
         setResult(makeResult(blob, `${baseName(photo.name)}-${w}x${h}.jpg`, `${w}×${h} px JPG`));
@@ -45,19 +47,22 @@ export function HeroResizer() {
   return (<>
     <Dropzone title="Drop your photo here" hint="JPG, PNG, WebP or iPhone HEIC. We resize it on your device and hand it straight back." onFiles={load} />
     <div className="chips">
-      <button className="chip" onClick={() => preset(300, 300, 100)}>300×300 job photo</button>
-      <button className="chip" onClick={() => preset(300, 80, 60)}>300×80 signature</button>
-      <button className="chip" onClick={() => preset(600, 600, 100)}>Under 100KB</button>
-      <button className="chip" onClick={() => preset(600, 600, 50)}>Under 50KB</button>
+      {([['300×300 job photo', 300, 300, 100], ['300×80 signature', 300, 80, 60],
+        ['Under 100KB', 600, 600, 100], ['Under 50KB', 600, 600, 50]] as [string, number, number, number][]).map(([label, pw, ph, pkb]) => (
+        <button key={label} className={'chip' + (activePreset === label ? ' on' : '')}
+          onClick={() => preset(label, pw, ph, pkb)}>{label}</button>
+      ))}
       <a className="chip" href="/passport-size-photo-maker">Passport size</a>
     </div>
     {busy && <p className="note">{busy}</p>}
     <ErrorBox error={error} />
     {photo && (
-      <div className="panel" style={{ marginTop: 22 }}>
+      <div className="panel" style={{ marginTop: 22 }} ref={panelRef}>
         <h2>Resize it</h2>
         <PhotoMeta photo={photo} />
-        {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
+        {cover
+          ? <CropPreview photo={photo} w={Math.max(1, w)} h={Math.max(1, h)} fx={fx} fy={fy} zoom={zoom} />
+          : previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
         <div className="controls">
           <div className="row">
             <label className="field">Width (px)<input type="number" min={1} value={w} onChange={e => setW(+e.target.value)} /></label>
@@ -66,6 +71,7 @@ export function HeroResizer() {
           </div>
           <label className="check"><input type="checkbox" checked={useKb} onChange={e => setUseKb(e.target.checked)} /> Keep the file under the KB limit</label>
           <label className="check"><input type="checkbox" checked={cover} onChange={e => setCover(e.target.checked)} /> Crop to fill (no stretching)</label>
+          {cover && <FocalControls fx={fx} fy={fy} zoom={zoom} setFx={setFx} setFy={setFy} setZoom={setZoom} />}
           <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Resize photo'}</button>
         </div>
         {result && <ResultPreview result={result} />}
@@ -79,6 +85,7 @@ export function ExactKb({ targetKB }: { targetKB: number }) {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
+  const controlsRef = useAutoScroll<HTMLDivElement>(photo);
   const run = async () => {
     if (!photo) return;
     setWorking(true);
@@ -88,7 +95,7 @@ export function ExactKb({ targetKB }: { targetKB: number }) {
       ctx.drawImage(photo.bitmap, 0, 0);
       const out = await encodeUnderKB(c, targetKB);
       setResult(makeResult(out.blob, `${baseName(photo.name)}-under-${targetKB}kb.jpg`,
-        `${out.width}×${out.height} px JPG, under ${targetKB}KB`));
+        `${out.width}×${out.height} px JPG, under ${targetKB}KB`, kbNote(out.blob.size, targetKB, photo.size)));
     } finally { setWorking(false); }
   };
   return (
@@ -100,11 +107,13 @@ export function ExactKb({ targetKB }: { targetKB: number }) {
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
-      {photo && (<>
-        <PhotoMeta photo={photo} />
-        {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
-        <button className="btn" disabled={working} onClick={run}>{working ? 'Compressing…' : `Compress under ${targetKB}KB`}</button>
-      </>)}
+      {photo && (
+        <div ref={controlsRef}>
+          <PhotoMeta photo={photo} />
+          {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
+          <button className="btn" disabled={working} onClick={run}>{working ? 'Compressing…' : `Compress under ${targetKB}KB`}</button>
+        </div>
+      )}
       {result && <ResultPreview result={result} />}
     </div>
   );
@@ -112,9 +121,11 @@ export function ExactKb({ targetKB }: { targetKB: number }) {
 
 /** Fixed-spec form photo: exact px, exact KB ceiling, JPG. */
 export function FixedSpec({ w, h, kb, cleanWhite, noun }: { w: number; h: number; kb: number; cleanWhite?: boolean; noun: string }) {
-  const { photo, previewUrl, error, busy, load } = usePhoto();
+  const { photo, error, busy, load } = usePhoto();
+  const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(cleanWhite ? 0.5 : 0.35); const [zoom, setZoom] = useState(1);
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
+  const controlsRef = useAutoScroll<HTMLDivElement>(photo);
   const run = async () => {
     if (!photo) return;
     setWorking(true);
@@ -124,7 +135,7 @@ export function FixedSpec({ w, h, kb, cleanWhite, noun }: { w: number; h: number
       if (cleanWhite) {
         // Fit the whole signature inside, then threshold: paper -> pure
         // white, ink -> darker. Deterministic, no AI involved.
-        drawContain(ctx, photo.bitmap, w, h);
+        drawContain(ctx, photo.bitmap, w, h, fx, fy, zoom);
         const img = ctx.getImageData(0, 0, w, h);
         const d = img.data;
         for (let i = 0; i < d.length; i += 4) {
@@ -134,10 +145,11 @@ export function FixedSpec({ w, h, kb, cleanWhite, noun }: { w: number; h: number
         }
         ctx.putImageData(img, 0, 0);
       } else {
-        drawCover(ctx, photo.bitmap, w, h);
+        drawCover(ctx, photo.bitmap, w, h, fx, fy, zoom);
       }
       const out = await encodeUnderKB(c, kb);
-      setResult(makeResult(out.blob, `${noun}-${w}x${h}.jpg`, `${out.width}×${out.height} px JPG, under ${kb}KB`));
+      setResult(makeResult(out.blob, `${noun.replace(/\s+/g, '-')}-${w}x${h}.jpg`,
+        `${out.width}×${out.height} px JPG, under ${kb}KB`, kbNote(out.blob.size, kb, photo.size)));
     } finally { setWorking(false); }
   };
   return (
@@ -147,13 +159,22 @@ export function FixedSpec({ w, h, kb, cleanWhite, noun }: { w: number; h: number
       <div style={{ marginTop: 16 }}>
         <Dropzone title={`Drop your ${noun} here`} hint="JPG, PNG, WebP or HEIC — done on your device, nothing uploads." onFiles={load} />
       </div>
+      {!cleanWhite && (
+        <p className="note">⚠ The photo is cropped to a square — keep your face near the middle.
+          After uploading, use the Zoom / Move sliders to reposition so nothing important is cut off.</p>
+      )}
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
-      {photo && (<>
-        <PhotoMeta photo={photo} />
-        {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
-        <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : `Make ${w}×${h} ${noun}`}</button>
-      </>)}
+      {photo && (
+        <div ref={controlsRef}>
+          <PhotoMeta photo={photo} />
+          <CropPreview photo={photo} w={w} h={h} fx={fx} fy={fy} zoom={zoom} contain={cleanWhite} cleanWhite={cleanWhite} />
+          <div className="controls">
+            <FocalControls fx={fx} fy={fy} zoom={zoom} setFx={setFx} setFy={setFy} setZoom={setZoom} />
+          </div>
+          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : `Make ${w}×${h} ${noun}`}</button>
+        </div>
+      )}
       {result && <ResultPreview result={result} />}
     </div>
   );
@@ -194,7 +215,7 @@ export function Compressor() {
             <input type="range" min={10} max={95} value={quality} onChange={e => setQuality(+e.target.value)} />
           </label>
           <div className="row">
-            <button className="btn" style={{ flex: 1 }} disabled={working} onClick={run}>{working ? 'Compressing…' : `Compress ${items.filter(i => i.photo).length} photo(s)`}</button>
+            <button className="btn" style={{ flex: 1 }} disabled={working} onClick={run}>{working ? 'Compressing…' : `Compress ${plural(items.filter(i => i.photo).length, 'photo')}`}</button>
             <button className="minibtn plain" onClick={() => { clear(); setResults(new Map()); }}>Clear</button>
           </div>
         </div>

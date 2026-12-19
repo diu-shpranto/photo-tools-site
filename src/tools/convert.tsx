@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dropzone, usePhotos, makeResult, type Result } from '../components';
+import { Dropzone, usePhotos, makeResult, plural, useAutoScroll, type Result } from '../components';
 import { makeCanvas, canvasToBlob, drawStretch, baseName, fmtKB, downloadBlob } from '../core/image';
 import { imagesToPdf } from '../core/pdf';
 
@@ -12,6 +12,7 @@ export function FormatConvert({ fixed, title, hint }: { fixed?: Fmt; title: stri
   const [fmt, setFmt] = useState<Fmt>(fixed ?? 'image/webp');
   const [results, setResults] = useState<Map<number, Result>>(new Map());
   const [working, setWorking] = useState(false);
+  const listRef = useAutoScroll<HTMLDivElement>(items.length > 0 ? items.length : null);
   const out = fixed ?? fmt;
   const run = async () => {
     setWorking(true);
@@ -36,8 +37,12 @@ export function FormatConvert({ fixed, title, hint }: { fixed?: Fmt; title: stri
         <Dropzone multiple title="Drop your photos here" hint="Batch conversion on your device — no queue, no account." onFiles={add} />
       </div>
       {busy && <p className="note">{busy}</p>}
+      {out === 'image/png' && (
+        <p className="note">⚠ Heads up: PNG files are usually much larger than JPG — often 5–10× the size.
+          That is normal; PNG keeps every pixel exactly.</p>
+      )}
       {items.length > 0 && (<>
-        <div className="controls">
+        <div className="controls" ref={listRef}>
           {!fixed && (
             <div className="chips" style={{ marginTop: 0 }}>
               {(['image/webp', 'image/jpeg', 'image/png'] as Fmt[]).map(f => (
@@ -47,7 +52,7 @@ export function FormatConvert({ fixed, title, hint }: { fixed?: Fmt; title: stri
           )}
           <div className="row">
             <button className="btn" style={{ flex: 1 }} disabled={working} onClick={run}>
-              {working ? 'Converting…' : `Convert ${items.filter(i => i.photo).length} photo(s) to ${EXT[out].toUpperCase()}`}
+              {working ? 'Converting…' : `Convert ${plural(items.filter(i => i.photo).length, 'photo')} to ${EXT[out].toUpperCase()}`}
             </button>
             <button className="minibtn plain" onClick={() => { clear(); setResults(new Map()); }}>Clear</button>
           </div>
@@ -96,7 +101,7 @@ export function ImageToPdf() {
         jpegs.push({ bytes: new Uint8Array(await blob.arrayBuffer()), width: c.width, height: c.height });
       }
       const pdf = await imagesToPdf(jpegs);
-      setResult(makeResult(pdf, 'photos.pdf', `${jpegs.length} page(s), A4`));
+      setResult(makeResult(pdf, 'photos.pdf', `${plural(jpegs.length, 'page')}, A4`));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not build the PDF.');
     } finally { setWorking(false); }
@@ -132,12 +137,7 @@ export function ImageToPdf() {
           <button className="minibtn plain" onClick={() => { clear(); setResult(null); }}>Clear</button>
         </div>
       </>)}
-      {result && (
-        <div className="preview">
-          <div className="meta">{result.meta} · <span className="ok">{fmtKB(result.blob.size)}</span></div>
-          <button className="btn teal" onClick={() => downloadBlob(result.blob, result.filename)}>Download {result.filename}</button>
-        </div>
-      )}
+      {result && <PdfResult result={result} />}
     </div>
   );
 }
@@ -204,6 +204,17 @@ export function PdfToJpg() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function PdfResult({ result }: { result: Result }) {
+  const ref = useAutoScroll<HTMLDivElement>(result.url);
+  return (
+    <div className="preview" ref={ref}>
+      <div className="done" role="status">Done ✓ your PDF is ready</div>
+      <div className="meta">{result.meta} · <span className="ok">{fmtKB(result.blob.size)}</span></div>
+      <button className="btn" onClick={() => downloadBlob(result.blob, result.filename)}>Download {result.filename}</button>
     </div>
   );
 }

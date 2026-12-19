@@ -72,6 +72,72 @@ function Home() {
   </>);
 }
 
+
+function Privacy() {
+  return (
+    <section className="toolpage">
+      <span className="badge">Privacy · No upload, ever</span>
+      <h1>Your photos <span className="hl">never leave</span> your device.</h1>
+      <div className="howto">
+        <p>Every tool on this site runs entirely inside your browser, on your own phone or computer.
+          When you pick a photo, it is opened and processed locally — it is <strong>not uploaded to any server</strong>,
+          not stored anywhere, and not seen by anyone. Close the tab and the photo is gone from the page.</p>
+        <p><strong>No account.</strong> There is no sign-up, no login, and nothing to leak.</p>
+        <p><strong>No tracking cookies.</strong> This site currently sets no cookies and runs no analytics.
+          If that ever changes, this page will say so plainly before it happens.</p>
+        <p><strong>What does load:</strong> the page itself and its fonts from Google Fonts, like most websites.
+          Your photos are never part of that traffic — you can even turn on airplane mode after the page
+          loads and the tools keep working.</p>
+        <p>Questions or something looks wrong? The project is open source — reach us through
+          {' '}<a href="https://github.com/diu-shpranto/photo-tools-site" style={{ textDecoration: 'underline' }}>github.com/diu-shpranto/photo-tools-site</a>.</p>
+      </div>
+    </section>
+  );
+}
+
+function About() {
+  return (
+    <section className="toolpage">
+      <span className="badge">About · Contact</span>
+      <h1>Photo tools for <span className="hl">forms</span>, done right.</h1>
+      <div className="howto">
+        <p>{BRAND} is a small set of photo tools built for the exact sizes forms ask for:
+          a 300×300 job photo under 100KB, a 300×80 signature, a passport photo at print size,
+          a file squeezed under 20KB for an old portal. Pick the preset, drop the photo, download —
+          the result matches the spec every time, because it is plain maths, not AI guessing.</p>
+        <p>Everything runs in your browser. No upload, no sign-up, no daily limit, no watermark.
+          ছবি আপনার ফোনেই থাকে — কোথাও upload হয় না।</p>
+        <p><strong>Contact:</strong> the project is open source at
+          {' '}<a href="https://github.com/diu-shpranto/photo-tools-site" style={{ textDecoration: 'underline' }}>github.com/diu-shpranto/photo-tools-site</a>
+          {' '}— open an issue there for bugs, wrong sizes, or a tool you wish existed.</p>
+        <p>See also our <a href="/privacy" style={{ textDecoration: 'underline' }}>privacy page</a> —
+          the short version is that your photos never leave your device.</p>
+      </div>
+    </section>
+  );
+}
+
+function NotFound() {
+  return (
+    <section className="toolpage">
+      <span className="badge">404 · Wrong form</span>
+      <h1>This page <span className="hl">does not exist</span>.</h1>
+      <p className="lede">The link may be mistyped or the page may have moved. The tools are all here:</p>
+      <div className="index" style={{ marginTop: 24 }}>
+        {CARDS.map(([, name, desc, href], i) => (
+          <a className="irow" key={href} href={href}>
+            <span className="no">{String(i + 1).padStart(2, '0')}</span>
+            <span className="name">{name}</span>
+            <span className="desc">{desc}</span>
+            <span className="go">→</span>
+          </a>
+        ))}
+      </div>
+      <p className="note" style={{ marginTop: 18 }}><a href="/" style={{ textDecoration: 'underline' }}>← Back to the photo resizer</a></p>
+    </section>
+  );
+}
+
 interface PageDef extends Route { render: () => React.ReactNode }
 
 const exactKbPage = (kb: number, blurb: string, faqExtra: [string, string][]): PageDef => ({
@@ -377,12 +443,24 @@ export const PAGES: PageDef[] = [
       </ToolPage>
     ),
   },
+  {
+    path: '/privacy',
+    title: `Privacy — Your Photos Never Leave Your Device | ${BRAND}`,
+    description: 'How this site handles your photos: it does not. Every tool runs in your browser, nothing uploads, no account, no tracking cookies.',
+    render: () => <Privacy />,
+  },
+  {
+    path: '/about',
+    title: `About & Contact | ${BRAND}`,
+    description: 'Photo tools for the exact sizes forms ask for — 300×300 job photos, 300×80 signatures, passport sizes, exact-KB compression. Free, in your browser.',
+    render: () => <About />,
+  },
 ];
 
 export const ROUTES: Route[] = PAGES.map(({ path, title, description }) => ({ path, title, description }));
 
 export function App({ path }: { path: string }) {
   const clean = path.length > 1 ? path.replace(/\/$/, '') : path;
-  const page = PAGES.find(p => p.path === clean) ?? PAGES[0];
-  return <Layout>{page.render()}</Layout>;
+  const page = PAGES.find(p => p.path === clean);
+  return <Layout>{page ? page.render() : <NotFound />}</Layout>;
 }

@@ -1,17 +1,6 @@
 import React, { useState } from 'react';
-import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, type Result } from '../components';
+import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, FocalControls, type Result } from '../components';
 import { makeCanvas, canvasToBlob, drawCover, baseName, PASSPORT_SIZES, mmToPx } from '../core/image';
-
-function FocalControls({ fx, fy, zoom, setFx, setFy, setZoom }: {
-  fx: number; fy: number; zoom: number;
-  setFx: (n: number) => void; setFy: (n: number) => void; setZoom: (n: number) => void;
-}) {
-  return (<>
-    <label className="field">Zoom<input type="range" min={100} max={250} value={zoom * 100} onChange={e => setZoom(+e.target.value / 100)} /></label>
-    <label className="field">Move left ↔ right<input type="range" min={0} max={100} value={fx * 100} onChange={e => setFx(+e.target.value / 100)} /></label>
-    <label className="field">Move up ↔ down<input type="range" min={0} max={100} value={fy * 100} onChange={e => setFy(+e.target.value / 100)} /></label>
-  </>);
-}
 
 /** Passport size photo + 4×6 print sheet. Size/crop only — no background change. */
 export function Passport() {

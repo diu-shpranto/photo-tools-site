@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BRAND } from './config';
-import { loadImageFile, downloadBlob, drawStretch, fmtKB, type LoadedImage } from './core/image';
+import { loadImageFile, downloadBlob, drawStretch, drawCover, drawContain, fmtKB, type LoadedImage } from './core/image';
 
 export function Logo() {
   const dot = BRAND.endsWith('.');
@@ -23,8 +23,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <footer><div className="wrap foot">
       <Logo />
       <span>Free photo tools that run in your browser. Your photos stay on your device.</span>
-      <nav>{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}</nav>
-      <span className="file-no">Placeholder name — final name TBD</span>
+      <nav>{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}
+        <a href="/privacy">Privacy</a><a href="/about">About</a></nav>
     </div></footer>
   </>);
 }
@@ -128,10 +128,78 @@ export function usePhotos() {
   return { items, busy, add, remove, move, clear };
 }
 
-export interface Result { blob: Blob; url: string; filename: string; meta: string }
+export interface Result { blob: Blob; url: string; filename: string; meta: string; note?: string }
 
-export function makeResult(blob: Blob, filename: string, meta: string): Result {
-  return { blob, url: URL.createObjectURL(blob), filename, meta };
+export function makeResult(blob: Blob, filename: string, meta: string, note?: string): Result {
+  return { blob, url: URL.createObjectURL(blob), filename, meta, note };
+}
+
+/** "Done ✓ safely under 100 KB · 72.8 KB · 92% smaller" confirmation line. */
+export function kbNote(blobSize: number, limitKB: number, originalSize?: number): string {
+  const exact = (blobSize / 1024).toFixed(1);
+  const saved = originalSize && originalSize > blobSize
+    ? ` · ${Math.round((1 - blobSize / originalSize) * 100)}% smaller than your original` : '';
+  return `Done ✓ safely under ${limitKB} KB — exact size ${exact} KB${saved}`;
+}
+
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** Scroll an element into view when `trigger` becomes truthy (upload/result). */
+export function useAutoScroll<T extends HTMLElement>(trigger: unknown) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (trigger) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [trigger]);
+  return ref;
+}
+
+/** Zoom + move sliders with explained numbers, shared by crop-style tools. */
+export function FocalControls({ fx, fy, zoom, setFx, setFy, setZoom }: {
+  fx: number; fy: number; zoom: number;
+  setFx: (n: number) => void; setFy: (n: number) => void; setZoom: (n: number) => void;
+}) {
+  return (<>
+    <label className="field">Zoom — {Math.round(zoom * 100)}% (100% = whole frame fits)
+      <input type="range" min={100} max={250} value={zoom * 100} onChange={e => setZoom(+e.target.value / 100)} /></label>
+    <label className="field">Move left ↔ right — {Math.round(fx * 100)}% (50% = centre)
+      <input type="range" min={0} max={100} value={fx * 100} onChange={e => setFx(+e.target.value / 100)} /></label>
+    <label className="field">Move up ↔ down — {Math.round(fy * 100)}% (50% = centre)
+      <input type="range" min={0} max={100} value={fy * 100} onChange={e => setFy(+e.target.value / 100)} /></label>
+  </>);
+}
+
+/** Live preview of the exact crop that will be output. */
+export function CropPreview({ photo, w, h, fx, fy, zoom, contain, cleanWhite }: {
+  photo: LoadedImage; w: number; h: number; fx: number; fy: number; zoom: number;
+  contain?: boolean; cleanWhite?: boolean;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current; if (!canvas) return;
+    const scale = Math.min(1, 420 / Math.max(w, h));
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (contain) drawContain(ctx, photo.bitmap, canvas.width, canvas.height, fx, fy, zoom);
+    else drawCover(ctx, photo.bitmap, canvas.width, canvas.height, fx, fy, zoom);
+    if (cleanWhite) {
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const v = lum > 200 ? 255 : Math.max(0, Math.min(255, (lum - 40) * 1.15));
+        d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+  }, [photo, w, h, fx, fy, zoom, contain, cleanWhite]);
+  return (
+    <div className="preview">
+      <canvas ref={ref} style={{ maxWidth: '100%', height: 'auto', border: '1px solid var(--ink)' }} />
+      <div className="meta">Preview — this exact {w}×{h} crop is what downloads. Slide to reposition.</div>
+    </div>
+  );
 }
 
 export function ResultPreview({ result, label }: { result: Result; label?: string }) {
@@ -139,8 +207,10 @@ export function ResultPreview({ result, label }: { result: Result; label?: strin
   // upscale is what made 300×300 outputs look blurry in the preview even
   // when the file itself was sharp. Cap at natural size and say so.
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const boxRef = useAutoScroll<HTMLDivElement>(result.url);
   return (
-    <div className="preview">
+    <div className="preview" ref={boxRef}>
+      {result.note && <div className="done" role="status">{result.note}</div>}
       <img src={result.url} alt={label ?? 'Result preview'}
         onLoad={e => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
         style={natural ? { width: `min(100%, ${natural.w}px)`, height: 'auto' } : undefined} />
@@ -148,7 +218,7 @@ export function ResultPreview({ result, label }: { result: Result; label?: strin
         <div className="meta">Shown at actual size ({natural.w}×{natural.h} px) — the downloaded file is exactly this sharp.</div>
       )}
       <div className="meta">{result.meta} · <span className="ok">{fmtKB(result.blob.size)}</span></div>
-      <button className="btn teal" onClick={() => downloadBlob(result.blob, result.filename)}>Download {result.filename}</button>
+      <button className="btn" onClick={() => downloadBlob(result.blob, result.filename)}>Download {result.filename}</button>
     </div>
   );
 }

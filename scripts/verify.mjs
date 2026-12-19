@@ -13,7 +13,10 @@ const server = createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   let file = join(dist, p);
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-  if (!existsSync(file)) { res.writeHead(404); return res.end('not found'); }
+  if (!existsSync(file)) {
+    res.writeHead(404, { 'content-type': 'text/html' });
+    return res.end(readFileSync(join(dist, '404.html')));
+  }
   res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' });
   res.end(readFileSync(file));
 });
@@ -189,6 +192,50 @@ await clickBtn('Compress 2 photo'); await page.waitForTimeout(1000);
   check('compressor batch result', /→/.test(meta ?? ''), meta?.trim() ?? '');
 }
 
+// --- feedback fixes: privacy/about/404, crop sliders, done note, preset ---
+{
+  const privacy = await (await fetch(base + '/privacy')).text();
+  const about = await (await fetch(base + '/about')).text();
+  const home = await (await fetch(base + '/')).text();
+  check('privacy page honest + github contact', privacy.includes('never leave') && privacy.includes('github.com/diu-shpranto/photo-tools-site') && privacy.includes('No tracking cookies'));
+  check('about page + contact', about.includes('open source') && about.includes('github.com/diu-shpranto/photo-tools-site'));
+  check('footer privacy/about links, no placeholder text',
+    home.includes('href="/privacy"') && home.includes('href="/about"') && !home.includes('Placeholder name'));
+  const nf = await fetch(base + '/definitely-not-a-page');
+  const nfHtml = await nf.text();
+  check('branded 404.html in dist root', existsSync(join(dist, '404.html')) && nf.status === 404 &&
+    nfHtml.includes('does not exist') && nfHtml.includes('/job-photo-resizer'));
+  check('404 not in sitemap, privacy/about are', !sitemap.includes('/404') && sitemap.includes('/privacy') && sitemap.includes('/about'));
+}
+await goto('/job-photo-resizer');
+{
+  const warn = await page.locator('text=cropped to a square').count();
+  check('job page centre-crop warning by upload', warn > 0);
+}
+await upload(`${T}/photo.jpg`);
+await page.waitForTimeout(600);
+{
+  const sliders = await page.locator('input[type=range]').count();
+  const zoomLabel = await page.locator('text=Zoom — 100%').count();
+  const canvas = await page.locator('.preview canvas').count();
+  check('job crop sliders + live preview', sliders >= 3 && zoomLabel > 0 && canvas > 0, `sliders=${sliders}`);
+  await clickBtn('Make 300×300'); await page.waitForTimeout(800);
+  const done = await page.locator('.done').first().textContent();
+  check('done safely-under note with exact KB', /Done ✓ safely under 100 KB — exact size [\d.]+ KB/.test(done ?? ''), done?.trim() ?? '');
+  const dlName = await page.getByRole('button', { name: /Download/ }).first().textContent();
+  check('download filename has no spaces', !(dlName ?? '').includes('job photo-'), dlName?.trim() ?? '');
+}
+await goto('/'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(600);
+{
+  const on = await page.locator('.chip.on').first().textContent();
+  const sliders = await page.locator('input[type=range]').count();
+  check('hero preset highlight kept + crop sliders', (on ?? '').includes('300×300') && sliders >= 3, `on="${on?.trim()}" sliders=${sliders}`);
+}
+await goto('/jpg-to-png');
+check('png larger-file warning shown before convert', (await page.locator('text=much larger than JPG').count()) > 0);
+await goto('/passport-size-photo-maker'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(600);
+check('passport slider labels explain numbers', (await page.locator('text=100% = whole frame fits').count()) > 0);
+
 // --- mobile: no overflow, upload above fold ---
 const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
 for (const path of ['/', '/job-photo-resizer', '/compress-image-to-100kb']) {
@@ -198,6 +245,29 @@ for (const path of ['/', '/job-photo-resizer', '/compress-image-to-100kb']) {
     return { scrollW: document.documentElement.scrollWidth, dropBottom: drop ? drop.getBoundingClientRect().bottom + window.scrollY : 9999 };
   });
   check(`mobile ${path}`, m.scrollW <= 390 && m.dropBottom <= 844, `scrollW=${m.scrollW} dropBottom=${Math.round(m.dropBottom)}`);
+}
+
+// batch pages at 390px: no overflow, row controls inside viewport (long filename)
+{
+  const longName = { name: 'my-very-long-job-application-photo-final-version-2026.jpg', mimeType: 'image/jpeg', buffer: readFileSync(`${T}/photo.jpg`) };
+  for (const [path, file] of [
+    ['/jpg-to-png', longName], ['/png-to-jpg', `${T}/photo.png`], ['/webp-converter', longName],
+    ['/image-compressor', longName], ['/image-to-pdf', longName], ['/collage-maker', longName],
+  ]) {
+    await mobile.goto(base + path, { waitUntil: 'networkidle' });
+    await mobile.setInputFiles('input[type=file]', file);
+    await mobile.waitForTimeout(900);
+    const m = await mobile.evaluate(() => {
+      const btns = [...document.querySelectorAll('.filerow .minibtn, .row .btn, .row .minibtn')];
+      return {
+        scrollW: document.documentElement.scrollWidth,
+        maxRight: btns.length ? Math.max(...btns.map(b => b.getBoundingClientRect().right)) : 0,
+        rows: document.querySelectorAll('.filerow').length,
+      };
+    });
+    check(`mobile batch ${path} no overflow`, m.scrollW <= 390 && m.maxRight <= 391 && m.rows > 0,
+      `scrollW=${m.scrollW} maxRight=${Math.round(m.maxRight)} rows=${m.rows}`);
+  }
 }
 
 // --- screenshots ---
@@ -214,6 +284,18 @@ await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.
 await page.waitForTimeout(800);
 await clickBtn('Compress 2 photo'); await page.waitForTimeout(1000);
 await page.screenshot({ path: join(root, 'screenshots/compressor-result.png') });
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+await mobile.setInputFiles('input[type=file]', `${T}/photo.jpg`);
+await mobile.waitForTimeout(1200);
+await mobile.screenshot({ path: join(root, 'screenshots/feedback-home-mobile-crop.png') });
+await goto('/privacy'); await page.screenshot({ path: join(root, 'screenshots/feedback-privacy.png') });
+await goto('/definitely-not-a-page'); await page.screenshot({ path: join(root, 'screenshots/feedback-404.png') });
+await mobile.goto(base + '/jpg-to-png', { waitUntil: 'networkidle' });
+await mobile.setInputFiles('input[type=file]', { name: 'my-very-long-job-application-photo-final-version-2026.jpg', mimeType: 'image/jpeg', buffer: readFileSync(`${T}/photo.jpg`) });
+await mobile.waitForTimeout(900);
+await mobile.evaluate(() => document.querySelector('.filerow')?.scrollIntoView());
+await mobile.waitForTimeout(400);
+await mobile.screenshot({ path: join(root, 'screenshots/feedback-jpg-to-png-mobile.png') });
 console.log('screenshots written');
 
 await browser.close();

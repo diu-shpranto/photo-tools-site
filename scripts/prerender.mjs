@@ -21,6 +21,14 @@ for (const route of ROUTES) {
   writeFileSync(out, html);
   console.log('prerendered', route.path);
 }
+// Branded 404 (Vercel serves /404.html automatically for static output).
+writeFileSync(join(root, 'dist/404.html'), template
+  .replaceAll('<!--TITLE-->', 'Page not found — photo tools')
+  .replaceAll('<!--DESCRIPTION-->', 'This page does not exist. Free photo tools: resize to 300×300, compress under 100KB, passport sizes — in your browser, no upload.')
+  .replaceAll('<!--ORIGIN-->', ORIGIN)
+  .replaceAll('<!--PATH-->', '/404')
+  .replace('<!--APP-->', render('/404')));
+console.log('prerendered /404.html');
 const today = new Date().toISOString().slice(0, 10);
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${ROUTES.map(r =>
   `  <url><loc>${ORIGIN}${r.path === '/' ? '/' : r.path}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`;
