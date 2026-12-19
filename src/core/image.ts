@@ -265,6 +265,111 @@ export async function encodeUnderKB(canvas: HTMLCanvasElement, targetKB: number)
   return { blob, width: current.width, height: current.height };
 }
 
+/* ---------------- interactive crop system ----------------
+ * State: cx/cy = image centre as a fraction of the output frame,
+ * zoom 1..4 (1 = cover/contain fit), rot = straighten degrees ±5.
+ * The same state drives the on-screen stage and the final render, so
+ * what the user frames is exactly what downloads. */
+export interface CropState { cx: number; cy: number; zoom: number; rot: number }
+
+export interface CropGeometry {
+  dw: number; dh: number; // displayed image size in output px
+  scale: number;          // output px per source px
+  srcAcross: number;      // source pixels spanning the output width
+  ex: number; ey: number; // rotated half-extents in output px
+}
+
+export function cropGeometry(iw: number, ih: number, w: number, h: number,
+  state: CropState, contain = false): CropGeometry {
+  const fit = contain ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih);
+  let scale = fit * state.zoom;
+  const r = Math.abs(state.rot) * Math.PI / 180;
+  const cos = Math.cos(r), sin = Math.sin(r);
+  if (!contain && state.rot !== 0) {
+    // Extra scale so the rotated photo still covers every frame corner.
+    const dw0 = iw * scale, dh0 = ih * scale;
+    const factor = Math.max(1, w / (dw0 * cos + dh0 * sin), h / (dw0 * sin + dh0 * cos));
+    scale *= factor;
+  }
+  const dw = iw * scale, dh = ih * scale;
+  return {
+    dw, dh, scale,
+    srcAcross: w / scale,
+    ex: (dw * cos + dh * sin) / 2,
+    ey: (dw * sin + dh * cos) / 2,
+  };
+}
+
+/** Keep the photo covering the frame (cover) or inside it (contain). */
+export function clampCrop(state: CropState, iw: number, ih: number, w: number, h: number,
+  contain = false): CropState {
+  const zoom = Math.min(4, Math.max(1, state.zoom));
+  const rot = Math.min(5, Math.max(-5, state.rot));
+  const g = cropGeometry(iw, ih, w, h, { ...state, zoom, rot }, contain);
+  const range = (half: number, frame: number): [number, number] => {
+    const a = half / frame, b = 1 - half / frame;
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  const [lox, hix] = range(g.ex, w);
+  const [loy, hiy] = range(g.ey, h);
+  return {
+    cx: Math.min(hix, Math.max(lox, state.cx)),
+    cy: Math.min(hiy, Math.max(loy, state.cy)),
+    zoom, rot,
+  };
+}
+
+/** Default framing: focal point fy (0..1 of image height) at frame centre. */
+export function defaultCrop(iw: number, ih: number, w: number, h: number,
+  fy = 0.5, contain = false): CropState {
+  const g = cropGeometry(iw, ih, w, h, { cx: 0.5, cy: 0.5, zoom: 1, rot: 0 }, contain);
+  return clampCrop({ cx: 0.5, cy: 0.5 + (g.dh / h) * (0.5 - fy), zoom: 1, rot: 0 }, iw, ih, w, h, contain);
+}
+
+/**
+ * Render the framed crop at exact output size w×h through the same
+ * stepped-downscale + sharpening pipeline as every other tool (the
+ * blur fix), with straighten rotation applied. cleanWhite thresholds
+ * paper to pure white (signature).
+ */
+export function renderCropCanvas(photo: LoadedImage, w: number, h: number,
+  state: CropState, opts: { contain?: boolean; cleanWhite?: boolean } = {}): HTMLCanvasElement {
+  const contain = !!opts.contain;
+  const s = clampCrop(state, photo.width, photo.height, w, h, contain);
+  const g = cropGeometry(photo.width, photo.height, w, h, s, contain);
+  // Intermediate: stepped-downscale the whole photo so the final rotated
+  // draw never samples more than ~2 source px per output px.
+  const k = Math.min(1, 2 * g.scale);
+  let src: Drawable = photo.bitmap;
+  if (k < 1) {
+    const [inter, ictx] = makeCanvas(photo.width * k, photo.height * k);
+    steppedDraw(ictx, photo.bitmap, 0, 0, photo.width, photo.height, 0, 0, inter.width, inter.height);
+    src = inter;
+  }
+  const [c, ctx] = makeCanvas(w, h);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(s.cx * w, s.cy * h);
+  ctx.rotate(s.rot * Math.PI / 180);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, -g.dw / 2, -g.dh / 2, g.dw, g.dh);
+  ctx.restore();
+  if (opts.cleanWhite) {
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      const v = lum > 200 ? 255 : Math.max(0, Math.min(255, (lum - 40) * 1.15));
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  } else {
+    maybeSharpen(c, g.scale < 1);
+  }
+  return c;
+}
+
 export const PASSPORT_SIZES = [
   { id: '45x55', label: '45 × 55 mm', mm: [45, 55] as const, note: 'Bangladesh / EU passport & visa' },
   { id: '35x45', label: '35 × 45 mm', mm: [35, 45] as const, note: 'UK / Schengen visa, many ID cards' },

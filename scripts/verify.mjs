@@ -217,7 +217,7 @@ await page.waitForTimeout(600);
 {
   const sliders = await page.locator('input[type=range]').count();
   const zoomLabel = await page.locator('text=Zoom — 100%').count();
-  const canvas = await page.locator('.preview canvas').count();
+  const canvas = await page.locator('.cropframe canvas').count();
   check('job crop sliders + live preview', sliders >= 3 && zoomLabel > 0 && canvas > 0, `sliders=${sliders}`);
   await clickBtn('Make 300×300'); await page.waitForTimeout(800);
   const done = await page.locator('.done').first().textContent();
@@ -235,6 +235,64 @@ await goto('/jpg-to-png');
 check('png larger-file warning shown before convert', (await page.locator('text=much larger than JPG').count()) > 0);
 await goto('/passport-size-photo-maker'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(600);
 check('passport slider labels explain numbers', (await page.locator('text=100% = whole frame fits').count()) > 0);
+
+// --- crop system: drag / zoom / grid / centre-face / blur / reset ---
+await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
+{
+  const frame = page.locator('.cropframe');
+  const state = async () => JSON.parse(await frame.getAttribute('data-crop-state'));
+  const s0 = await state();
+  await frame.scrollIntoViewIfNeeded();
+  const box = await frame.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 90, box.y + box.height / 2 - 60, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const s1 = await state();
+  check('crop drag repositions photo', Math.abs(s1.cx - s0.cx) > 0.02 || Math.abs(s1.cy - s0.cy) > 0.02,
+    `cx ${s0.cx}→${s1.cx} cy ${s0.cy}→${s1.cy}`);
+  // zoom slider to 400% -> blur warning; back to 150% -> sharp note
+  const setRange = async (label, val) => page.evaluate(([label, val]) => {
+    const el = document.querySelector(`input[aria-label="${label}"]`);
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(el, String(val));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [label, val]);
+  await setRange('Zoom', 400); await page.waitForTimeout(500);
+  const s2 = await state();
+  const warn = await page.locator('.cropwarn').count();
+  check('crop zoom slider + blur warning at 400%', s2.zoom > 3.9 && warn > 0, `zoom=${s2.zoom} warn=${warn}`);
+  await setRange('Zoom', 150); await page.waitForTimeout(500);
+  check('crop sharp note back at 150%', (await page.locator('.cropok').count()) > 0);
+  await setRange('Straighten', 3); await page.waitForTimeout(300);
+  const s3 = await state();
+  check('crop straighten slider rotates', Math.abs(s3.rot - 3) < 0.2, `rot=${s3.rot}`);
+  await clickBtn('Grid'); await page.waitForTimeout(200);
+  check('crop grid toggle', (await page.locator('.cropgrid').count()) > 0);
+  await clickBtn('Centre face'); await page.waitForTimeout(900);
+  const note = await page.locator('.cropstage .note[role=status]').textContent().catch(() => '');
+  check('centre-face honest note (detect or fallback)',
+    /Face found|No face found|not available in this browser/.test(note ?? ''), (note ?? '').trim().slice(0, 80));
+  await clickBtn('Reset'); await page.waitForTimeout(700);
+  const s4 = await state();
+  check('crop reset restores framing', Math.abs(s4.zoom - 1) < 0.02 && Math.abs(s4.rot) < 0.2, JSON.stringify(s4));
+  const est = await page.locator('.cropmeta').textContent();
+  check('crop live output + estimated KB', /300 × 300 px/.test(est ?? '') && /≈ \d+ KB/.test(est ?? ''), (est ?? '').replace(/\s+/g, ' ').slice(0, 90));
+  // output still exact spec after interacting
+  await clickBtn('Make 300×300'); await page.waitForTimeout(800);
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('job photo exact spec after crop interactions', w === 300 && h === 300 && bytes.length <= 100 * 1024,
+    `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
+}
+await goto('/signature-resizer'); await upload(`${T}/signature.jpg`); await page.waitForTimeout(700);
+check('signature crop stage present', (await page.locator('.cropframe').count()) > 0
+  && (await page.locator('button', { hasText: 'Centre' }).count()) > 0);
+await goto('/passport-size-photo-maker'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
+check('passport crop stage present', (await page.locator('.cropframe').count()) > 0
+  && (await page.locator('.cropbadge').textContent() ?? '').includes('45 × 55'));
 
 // --- mobile: no overflow, upload above fold ---
 const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -296,6 +354,24 @@ await mobile.waitForTimeout(900);
 await mobile.evaluate(() => document.querySelector('.filerow')?.scrollIntoView());
 await mobile.waitForTimeout(400);
 await mobile.screenshot({ path: join(root, 'screenshots/feedback-jpg-to-png-mobile.png') });
+// crop-live screenshots: job photo crop stage, desktop + mobile
+await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(900);
+await page.locator('.cropframe').scrollIntoViewIfNeeded(); await page.waitForTimeout(400);
+await page.screenshot({ path: join(root, 'screenshots/crop-live-desktop.png') });
+await mobile.goto(base + '/job-photo-resizer', { waitUntil: 'networkidle' });
+await mobile.setInputFiles('input[type=file]', `${T}/photo.jpg`);
+await mobile.waitForTimeout(1200);
+{
+  const m = await mobile.evaluate(() => {
+    const f = document.querySelector('.cropframe');
+    const r = f?.getBoundingClientRect();
+    return { scrollW: document.documentElement.scrollWidth, frameW: r?.width ?? 0, frameRight: r?.right ?? 9999 };
+  });
+  check('mobile crop stage fits 390px', m.scrollW <= 390 && m.frameW > 200 && m.frameRight <= 391,
+    `scrollW=${m.scrollW} frameW=${Math.round(m.frameW)} right=${Math.round(m.frameRight)}`);
+}
+await mobile.locator('.cropframe').scrollIntoViewIfNeeded(); await mobile.waitForTimeout(400);
+await mobile.screenshot({ path: join(root, 'screenshots/crop-live-mobile.png') });
 console.log('screenshots written');
 
 await browser.close();

@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BRAND } from './config';
-import { loadImageFile, downloadBlob, drawStretch, drawCover, drawContain, fmtKB, type LoadedImage } from './core/image';
+import {
+  loadImageFile, downloadBlob, drawStretch, drawCover, drawContain, fmtKB,
+  cropGeometry, clampCrop, defaultCrop, renderCropCanvas, encodeUnderKB, canvasToBlob,
+  type LoadedImage, type CropState,
+} from './core/image';
 
 export function Logo() {
   // Gallery Studio wordmark: final X in magenta.
@@ -199,6 +203,298 @@ export function CropPreview({ photo, w, h, fx, fy, zoom, contain, cleanWhite }: 
     <div className="preview">
       <canvas ref={ref} style={{ maxWidth: '100%', height: 'auto', border: '1px solid var(--ink)' }} />
       <div className="meta">Preview — this exact {w}×{h} crop is what downloads. Slide to reposition.</div>
+    </div>
+  );
+}
+
+/** Crop state that resets to sensible framing whenever a new photo loads. */
+export function useCropState(photo: LoadedImage | null, w: number, h: number, fy = 0.5, contain = false) {
+  const [crop, setCrop] = useState<CropState>({ cx: 0.5, cy: 0.5, zoom: 1, rot: 0 });
+  const dims = useRef({ w, h, fy, contain });
+  dims.current = { w, h, fy, contain };
+  useEffect(() => {
+    if (photo) {
+      const d = dims.current;
+      setCrop(defaultCrop(photo.width, photo.height, d.w, d.h, d.fy, d.contain));
+    }
+  }, [photo]);
+  const resetCrop = useCallback(() => {
+    if (photo) {
+      const d = dims.current;
+      setCrop(defaultCrop(photo.width, photo.height, d.w, d.h, d.fy, d.contain));
+    }
+  }, [photo]);
+  return { crop, setCrop, resetCrop };
+}
+
+/**
+ * Interactive crop stage (prototype-proven): drag to reposition, pinch /
+ * wheel / slider zoom (synced), rule-of-thirds grid, centre-face via the
+ * browser FaceDetector when available (honest centre-crop fallback),
+ * straighten ±5°, reset, before/after, live actual-size output preview
+ * with estimated KB and a blur warning when source pixels run out.
+ * The same CropState renders the final file — framing = download.
+ */
+export function CropStage({ photo, w, h, crop, setCrop, resetCrop, contain, cleanWhite, kbLimit, previewUrl, badge }: {
+  photo: LoadedImage; w: number; h: number;
+  crop: CropState; setCrop: (c: CropState) => void; resetCrop: () => void;
+  contain?: boolean; cleanWhite?: boolean; kbLimit?: number | null;
+  previewUrl?: string; badge?: string;
+}) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLCanvasElement>(null);
+  const outRef = useRef<HTMLCanvasElement>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const lastPinch = useRef(0);
+  const raf = useRef(0);
+  const [grid, setGrid] = useState(false);
+  const [before, setBefore] = useState(false);
+  const [hint, setHint] = useState(true);
+  const [faceNote, setFaceNote] = useState('');
+  const [estKB, setEstKB] = useState<number | null>(null);
+
+  const apply = useCallback((next: CropState) => {
+    setCrop(clampCrop(next, photo.width, photo.height, w, h, contain));
+  }, [photo, w, h, contain, setCrop]);
+
+  const animateTo = useCallback((target: CropState) => {
+    cancelAnimationFrame(raf.current);
+    const from = { ...crop };
+    const to = clampCrop(target, photo.width, photo.height, w, h, contain);
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const p = Math.min(1, (t - t0) / 450);
+      const e = 1 - Math.pow(1 - p, 3);
+      setCrop({
+        cx: from.cx + (to.cx - from.cx) * e,
+        cy: from.cy + (to.cy - from.cy) * e,
+        zoom: from.zoom + (to.zoom - from.zoom) * e,
+        rot: from.rot + (to.rot - from.rot) * e,
+      });
+      if (p < 1) raf.current = requestAnimationFrame(step);
+    };
+    raf.current = requestAnimationFrame(step);
+  }, [crop, photo, w, h, contain, setCrop]);
+
+  // Draw the stage (what you frame) — direct bitmap draw, GPU-friendly.
+  useEffect(() => {
+    const frame = frameRef.current, canvas = stageRef.current;
+    if (!frame || !canvas) return;
+    const draw = () => {
+      const fw = frame.clientWidth, fh = frame.clientHeight;
+      if (!fw || !fh) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(fw * dpr); canvas.height = Math.round(fh * dpr);
+      const ctx = canvas.getContext('2d')!;
+      const g = cropGeometry(photo.width, photo.height, fw, fh, crop, contain);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.translate(crop.cx * fw, crop.cy * fh);
+      ctx.rotate(crop.rot * Math.PI / 180);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(photo.bitmap, -g.dw / 2, -g.dh / 2, g.dw, g.dh);
+      ctx.restore();
+      if (cleanWhite) {
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const d = img.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          const v = lum > 200 ? 255 : Math.max(0, Math.min(255, (lum - 40) * 1.15));
+          d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+    };
+    draw();
+    const ro = new ResizeObserver(draw);
+    ro.observe(frame);
+    return () => ro.disconnect();
+  }, [photo, crop, contain, cleanWhite, w, h]);
+
+  // Live actual-size output + estimated KB (debounced, exact pipeline).
+  useEffect(() => {
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      const out = outRef.current;
+      if (!out || w * h > 1600 * 1600) { setEstKB(null); return; }
+      const rendered = renderCropCanvas(photo, w, h, crop, { contain, cleanWhite });
+      out.width = w; out.height = h;
+      out.getContext('2d')!.drawImage(rendered, 0, 0);
+      try {
+        const blob = kbLimit
+          ? (await encodeUnderKB(rendered, kbLimit)).blob
+          : await canvasToBlob(rendered, 'image/jpeg', 0.95);
+        if (!cancelled) setEstKB(blob.size / 1024);
+      } catch { if (!cancelled) setEstKB(null); }
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [photo, w, h, crop, contain, cleanWhite, kbLimit]);
+
+  const zoomAt = useCallback((newZoom: number, clientX: number, clientY: number) => {
+    const frame = frameRef.current; if (!frame) return;
+    const rect = frame.getBoundingClientRect();
+    const px = (clientX - rect.left) / rect.width;
+    const py = (clientY - rect.top) / rect.height;
+    const zoom = Math.min(4, Math.max(1, newZoom));
+    const ratio = zoom / crop.zoom;
+    apply({ ...crop, zoom, cx: px - (px - crop.cx) * ratio, cy: py - (py - crop.cy) * ratio });
+  }, [crop, apply]);
+
+  // Wheel zoom needs a non-passive listener to stop page scroll.
+  useEffect(() => {
+    const frame = frameRef.current; if (!frame) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setHint(false);
+      zoomAt(crop.zoom * (e.deltaY < 0 ? 1.08 : 0.925), e.clientX, e.clientY);
+    };
+    frame.addEventListener('wheel', onWheel, { passive: false });
+    return () => frame.removeEventListener('wheel', onWheel);
+  }, [crop, zoomAt]);
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    cancelAnimationFrame(raf.current);
+    frameRef.current?.setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2) {
+      const p = [...pointers.current.values()];
+      lastPinch.current = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+    }
+    setHint(false);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const prev = pointers.current.get(e.pointerId);
+    if (!prev || !frameRef.current) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const rect = frameRef.current.getBoundingClientRect();
+    if (pointers.current.size === 1) {
+      apply({ ...crop, cx: crop.cx + (e.clientX - prev.x) / rect.width, cy: crop.cy + (e.clientY - prev.y) / rect.height });
+    } else if (pointers.current.size === 2) {
+      const p = [...pointers.current.values()];
+      const dist = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      if (lastPinch.current > 0) {
+        zoomAt(crop.zoom * dist / lastPinch.current, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2);
+      }
+      lastPinch.current = dist;
+    }
+  };
+  const endPointer = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId);
+    lastPinch.current = 0;
+  };
+
+  const centreFace = async () => {
+    if (contain) { animateTo(defaultCrop(photo.width, photo.height, w, h, 0.5, true)); return; }
+    const FD = (window as unknown as { FaceDetector?: new (o?: object) => { detect: (b: ImageBitmap) => Promise<{ boundingBox: { x: number; y: number; width: number; height: number } }[]> } }).FaceDetector;
+    if (FD) {
+      try {
+        const faces = await new FD({ fastMode: true, maxDetectedFaces: 1 }).detect(photo.bitmap);
+        if (faces.length) {
+          const b = faces[0].boundingBox;
+          const faceCx = (b.x + b.width / 2) / photo.width;
+          const faceCy = (b.y + b.height / 2) / photo.height;
+          const fit = Math.max(w / photo.width, h / photo.height);
+          const zoom = Math.min(2.5, Math.max(1, 0.42 * w / (photo.width * fit * (b.width / photo.width))));
+          const g = cropGeometry(photo.width, photo.height, w, h, { ...crop, zoom }, contain);
+          animateTo({
+            cx: 0.5 - (faceCx - 0.5) * g.dw / w,
+            cy: 0.42 - (faceCy - 0.5) * g.dh / h,
+            zoom, rot: crop.rot,
+          });
+          setFaceNote('Face found in your browser — centred it. Drag to fine-tune.');
+          return;
+        }
+        setFaceNote('No face found in this photo — centred the crop instead. Drag to adjust.');
+      } catch {
+        setFaceNote('Face detection is not available in this browser — centred the crop instead. Drag to adjust.');
+      }
+    } else {
+      setFaceNote('Face detection is not available in this browser — centred the crop instead. Drag to adjust.');
+    }
+    animateTo({ ...crop, cx: 0.5, cy: 0.5 });
+  };
+
+  const g = cropGeometry(photo.width, photo.height, w, h, crop, contain);
+  const blur = !contain && g.srcAcross < w * 1.1;
+  const rangeOf = (half: number, frame: number): [number, number] => {
+    const a = half / frame, b = 1 - half / frame;
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  const [lox, hix] = rangeOf(g.ex, w);
+  const [loy, hiy] = rangeOf(g.ey, h);
+  const sliderVal = (v: number, lo: number, hi: number) =>
+    hi - lo < 0.001 ? 0 : Math.round(((v - lo) / (hi - lo)) * 200 - 100);
+  const sliderPos = (val: number, lo: number, hi: number) => lo + ((val + 100) / 200) * (hi - lo);
+
+  return (
+    <div className="cropstage">
+      <div className="cropframe" ref={frameRef} tabIndex={0} role="application"
+        aria-label="Crop frame — drag to move, pinch or scroll to zoom"
+        data-crop-state={JSON.stringify({ cx: +crop.cx.toFixed(3), cy: +crop.cy.toFixed(3), zoom: +crop.zoom.toFixed(3), rot: +crop.rot.toFixed(2) })}
+        style={{ aspectRatio: `${w} / ${h}`, width: `min(100%, ${Math.round(440 * w / h)}px)` }}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove}
+        onPointerUp={endPointer} onPointerCancel={endPointer}
+        onKeyDown={e => {
+          const step = e.shiftKey ? 0.05 : 0.01;
+          if (e.key === 'ArrowLeft') { apply({ ...crop, cx: crop.cx - step }); e.preventDefault(); }
+          else if (e.key === 'ArrowRight') { apply({ ...crop, cx: crop.cx + step }); e.preventDefault(); }
+          else if (e.key === 'ArrowUp') { apply({ ...crop, cy: crop.cy - step }); e.preventDefault(); }
+          else if (e.key === 'ArrowDown') { apply({ ...crop, cy: crop.cy + step }); e.preventDefault(); }
+          else if (e.key === '+' || e.key === '=') { apply({ ...crop, zoom: crop.zoom * 1.1 }); e.preventDefault(); }
+          else if (e.key === '-') { apply({ ...crop, zoom: crop.zoom / 1.1 }); e.preventDefault(); }
+        }}>
+        <canvas ref={stageRef} />
+        {grid && <div className="cropgrid"><i /><i /><i /><i /></div>}
+        <span className="cropbadge">{badge ?? `${w} × ${h}`}</span>
+        {hint && <span className="crophint">Drag to move · Pinch to zoom</span>}
+      </div>
+      <div className="cropbtns">
+        <button type="button" className="minibtn" onClick={centreFace}>{contain ? '◎ Centre' : '◎ Centre face'}</button>
+        <button type="button" className={'minibtn plain' + (grid ? ' on' : '')} aria-pressed={grid} onClick={() => setGrid(!grid)}>Grid</button>
+        {previewUrl && (
+          <button type="button" className={'minibtn plain' + (before ? ' on' : '')} aria-pressed={before} onClick={() => setBefore(!before)}>
+            {before ? 'Showing before' : 'Before / after'}
+          </button>
+        )}
+        <button type="button" className="minibtn plain" onClick={() => { cancelAnimationFrame(raf.current); resetCrop(); }}>Reset</button>
+      </div>
+      {faceNote && <p className="note" role="status">{faceNote}</p>}
+      <div className="controls">
+        <label className="field">Zoom — {Math.round(crop.zoom * 100)}% (100% = whole frame fits)
+          <input type="range" min={100} max={400} value={Math.round(crop.zoom * 100)} aria-label="Zoom"
+            onChange={e => {
+              const rect = frameRef.current?.getBoundingClientRect();
+              if (rect) zoomAt(+e.target.value / 100, rect.left + rect.width / 2, rect.top + rect.height / 2);
+              else apply({ ...crop, zoom: +e.target.value / 100 });
+            }} /></label>
+        <label className="field">Move left ↔ right
+          <input type="range" min={-100} max={100} value={sliderVal(crop.cx, lox, hix)} aria-label="Move left right"
+            onChange={e => apply({ ...crop, cx: sliderPos(+e.target.value, lox, hix) })} /></label>
+        <label className="field">Move up ↔ down
+          <input type="range" min={-100} max={100} value={sliderVal(crop.cy, loy, hiy)} aria-label="Move up down"
+            onChange={e => apply({ ...crop, cy: sliderPos(+e.target.value, loy, hiy) })} /></label>
+        <label className="field">Straighten — {crop.rot.toFixed(1)}°
+          <input type="range" min={-5} max={5} step={0.1} value={crop.rot} aria-label="Straighten"
+            onChange={e => apply({ ...crop, rot: +e.target.value })} /></label>
+      </div>
+      <div className="cropout">
+        <canvas ref={outRef} style={{ width: `min(180px, 100%)`, aspectRatio: `${w} / ${h}` }} />
+        <div className="cropmeta">
+          <div><b>{w} × {h} px</b> · JPG{kbLimit ? ` · under ${kbLimit} KB` : ''}</div>
+          <div>Estimated size <span className="kb">{estKB !== null ? `≈ ${estKB.toFixed(0)} KB` : '…'}</span></div>
+          <div>Source crop ≈ {Math.round(g.srcAcross)} px across · shown at actual output size</div>
+        </div>
+      </div>
+      {blur
+        ? <div className="cropwarn" role="alert">⚠ Zoomed in too far — the original photo is running out of pixels, so the {w}×{h} result will look soft/blurry. Zoom out a little for a sharp result.</div>
+        : !contain && <div className="cropok">✓ Sharp — plenty of source pixels for a clean {w}×{h}.</div>}
+      {before && previewUrl && (
+        <div className="cropbefore">
+          <img src={previewUrl} alt="Original photo before cropping" />
+          <p>Before — original photo ({photo.width} × {photo.height})</p>
+        </div>
+      )}
     </div>
   );
 }

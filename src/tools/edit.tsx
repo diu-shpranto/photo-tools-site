@@ -1,24 +1,23 @@
 import React, { useState } from 'react';
-import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, FocalControls, type Result } from '../components';
-import { makeCanvas, canvasToBlob, drawCover, baseName, PASSPORT_SIZES, mmToPx } from '../core/image';
+import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, FocalControls, CropStage, useCropState, type Result } from '../components';
+import { makeCanvas, canvasToBlob, drawCover, renderCropCanvas, baseName, PASSPORT_SIZES, mmToPx } from '../core/image';
 
 /** Passport size photo + 4×6 print sheet. Size/crop only — no background change. */
 export function Passport() {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [sizeId, setSizeId] = useState('45x55');
-  const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(0.35); const [zoom, setZoom] = useState(1);
   const [single, setSingle] = useState<Result | null>(null);
   const [sheet, setSheet] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
   const size = PASSPORT_SIZES.find(s => s.id === sizeId)!;
+  const pw0 = mmToPx(size.mm[0]), ph0 = mmToPx(size.mm[1]);
+  const { crop, setCrop, resetCrop } = useCropState(photo, pw0, ph0, 0.35);
   const run = async () => {
     if (!photo) return;
     setWorking(true);
     try {
-      const pw = mmToPx(size.mm[0]), ph = mmToPx(size.mm[1]);
-      const [c, ctx] = makeCanvas(pw, ph);
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, pw, ph);
-      drawCover(ctx, photo.bitmap, pw, ph, fx, fy, zoom);
+      const pw = pw0, ph = ph0;
+      const c = renderCropCanvas(photo, pw, ph, crop);
       const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
       setSingle(makeResult(blob, `passport-${sizeId}.jpg`, `${size.label} · ${pw}×${ph} px at 300 DPI`));
       // 4×6 inch print sheet at 300 DPI with as many copies as fit.
@@ -45,7 +44,6 @@ export function Passport() {
       <ErrorBox error={error} />
       {photo && (<>
         <PhotoMeta photo={photo} />
-        {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
         <div className="controls">
           <div className="chips" style={{ marginTop: 0 }}>
             {PASSPORT_SIZES.map(s => (
@@ -53,7 +51,10 @@ export function Passport() {
             ))}
           </div>
           <p className="note">{size.note}</p>
-          <FocalControls fx={fx} fy={fy} zoom={zoom} setFx={setFx} setFy={setFy} setZoom={setZoom} />
+        </div>
+        <CropStage photo={photo} w={pw0} h={ph0} crop={crop} setCrop={setCrop} resetCrop={resetCrop}
+          previewUrl={previewUrl} badge={`${size.label} · 300 DPI`} />
+        <div className="controls">
           <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Make passport photo + sheet'}</button>
         </div>
       </>)}

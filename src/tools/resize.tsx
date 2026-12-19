@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, FocalControls, CropPreview, kbNote, plural, useAutoScroll, type Result } from '../components';
-import { makeCanvas, canvasToBlob, encodeUnderKB, drawCover, drawStretch, drawContain, baseName, fmtKB, downloadBlob } from '../core/image';
+import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, CropStage, useCropState, kbNote, plural, useAutoScroll, type Result } from '../components';
+import { makeCanvas, canvasToBlob, encodeUnderKB, drawStretch, renderCropCanvas, baseName, fmtKB, downloadBlob, type CropState } from '../core/image';
 
-async function renderResized(photo: { bitmap: ImageBitmap }, w: number, h: number, cover: boolean, fx: number, fy: number, zoom: number) {
+async function renderResized(photo: Parameters<typeof renderCropCanvas>[0], w: number, h: number, cover: boolean, crop: CropState) {
+  if (cover) return renderCropCanvas(photo, w, h, crop);
   const [c, ctx] = makeCanvas(w, h);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-  if (cover) drawCover(ctx, photo.bitmap, w, h, fx, fy, zoom);
-  else drawStretch(ctx, photo.bitmap, w, h);
+  drawStretch(ctx, photo.bitmap, w, h);
   return c;
 }
 
@@ -16,7 +16,7 @@ export function HeroResizer() {
   const [w, setW] = useState(300); const [h, setH] = useState(300);
   const [kb, setKb] = useState(100); const [useKb, setUseKb] = useState(true);
   const [cover, setCover] = useState(true);
-  const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(0.5); const [zoom, setZoom] = useState(1);
+  const { crop, setCrop, resetCrop } = useCropState(photo, Math.max(1, w), Math.max(1, h));
   const [activePreset, setActivePreset] = useState('300×300 job photo');
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
@@ -32,7 +32,7 @@ export function HeroResizer() {
     if (!photo) return;
     setWorking(true);
     try {
-      const canvas = await renderResized(photo, Math.max(1, w), Math.max(1, h), cover, fx, fy, zoom);
+      const canvas = await renderResized(photo, Math.max(1, w), Math.max(1, h), cover, crop);
       if (useKb) {
         const out = await encodeUnderKB(canvas, Math.max(1, kb));
         setResult(makeResult(out.blob, `${baseName(photo.name)}-${out.width}x${out.height}.jpg`,
@@ -61,7 +61,8 @@ export function HeroResizer() {
         <h2>Resize it</h2>
         <PhotoMeta photo={photo} />
         {cover
-          ? <CropPreview photo={photo} w={Math.max(1, w)} h={Math.max(1, h)} fx={fx} fy={fy} zoom={zoom} />
+          ? <CropStage photo={photo} w={Math.max(1, w)} h={Math.max(1, h)} crop={crop} setCrop={setCrop}
+              resetCrop={resetCrop} kbLimit={useKb ? kb : null} previewUrl={previewUrl} />
           : previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
         <div className="controls">
           <div className="row">
@@ -71,7 +72,6 @@ export function HeroResizer() {
           </div>
           <label className="check"><input type="checkbox" checked={useKb} onChange={e => setUseKb(e.target.checked)} /> Keep the file under the KB limit</label>
           <label className="check"><input type="checkbox" checked={cover} onChange={e => setCover(e.target.checked)} /> Crop to fill (no stretching)</label>
-          {cover && <FocalControls fx={fx} fy={fy} zoom={zoom} setFx={setFx} setFy={setFy} setZoom={setZoom} />}
           <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Resize photo'}</button>
         </div>
         {result && <ResultPreview result={result} />}
@@ -121,8 +121,8 @@ export function ExactKb({ targetKB }: { targetKB: number }) {
 
 /** Fixed-spec form photo: exact px, exact KB ceiling, JPG. */
 export function FixedSpec({ w, h, kb, cleanWhite, noun }: { w: number; h: number; kb: number; cleanWhite?: boolean; noun: string }) {
-  const { photo, error, busy, load } = usePhoto();
-  const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(cleanWhite ? 0.5 : 0.35); const [zoom, setZoom] = useState(1);
+  const { photo, previewUrl, error, busy, load } = usePhoto();
+  const { crop, setCrop, resetCrop } = useCropState(photo, w, h, cleanWhite ? 0.5 : 0.35, cleanWhite);
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
   const controlsRef = useAutoScroll<HTMLDivElement>(photo);
@@ -130,23 +130,7 @@ export function FixedSpec({ w, h, kb, cleanWhite, noun }: { w: number; h: number
     if (!photo) return;
     setWorking(true);
     try {
-      const [c, ctx] = makeCanvas(w, h);
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-      if (cleanWhite) {
-        // Fit the whole signature inside, then threshold: paper -> pure
-        // white, ink -> darker. Deterministic, no AI involved.
-        drawContain(ctx, photo.bitmap, w, h, fx, fy, zoom);
-        const img = ctx.getImageData(0, 0, w, h);
-        const d = img.data;
-        for (let i = 0; i < d.length; i += 4) {
-          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          const v = lum > 200 ? 255 : Math.max(0, Math.min(255, (lum - 40) * 1.15));
-          d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
-        }
-        ctx.putImageData(img, 0, 0);
-      } else {
-        drawCover(ctx, photo.bitmap, w, h, fx, fy, zoom);
-      }
+      const c = renderCropCanvas(photo, w, h, crop, { contain: cleanWhite, cleanWhite });
       const out = await encodeUnderKB(c, kb);
       setResult(makeResult(out.blob, `${noun.replace(/\s+/g, '-')}-${w}x${h}.jpg`,
         `${out.width}×${out.height} px JPG, under ${kb}KB`, kbNote(out.blob.size, kb, photo.size)));
@@ -161,17 +145,15 @@ export function FixedSpec({ w, h, kb, cleanWhite, noun }: { w: number; h: number
       </div>
       {!cleanWhite && (
         <p className="note">⚠ The photo is cropped to a square — keep your face near the middle.
-          After uploading, use the Zoom / Move sliders to reposition so nothing important is cut off.</p>
+          After uploading, drag the photo inside the frame (or use Centre face) so nothing important is cut off.</p>
       )}
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
       {photo && (
         <div ref={controlsRef}>
           <PhotoMeta photo={photo} />
-          <CropPreview photo={photo} w={w} h={h} fx={fx} fy={fy} zoom={zoom} contain={cleanWhite} cleanWhite={cleanWhite} />
-          <div className="controls">
-            <FocalControls fx={fx} fy={fy} zoom={zoom} setFx={setFx} setFy={setFy} setZoom={setZoom} />
-          </div>
+          <CropStage photo={photo} w={w} h={h} crop={crop} setCrop={setCrop} resetCrop={resetCrop}
+            contain={cleanWhite} cleanWhite={cleanWhite} kbLimit={kb} previewUrl={previewUrl} />
           <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : `Make ${w}×${h} ${noun}`}</button>
         </div>
       )}
