@@ -5,7 +5,7 @@ import {
   cropGeometry, clampCrop, defaultCrop, renderCropCanvas, encodeUnderKB, canvasToBlob,
   type LoadedImage, type CropState,
 } from './core/image';
-import { CATEGORIES } from './tools/catalog';
+import { CATEGORIES, breadcrumbFor } from './tools/catalog';
 
 export function Logo() {
   // Minimal Japanese Atelier: vermillion hanko stamp + wordmark, final X in vermillion.
@@ -18,14 +18,33 @@ const NAV = [
   ['Batch', '/batch-image-resizer'], ['PDF', '/image-to-pdf'], ['বাংলা', '/bn'],
 ];
 
-export function Layout({ children }: { children: React.ReactNode }) {
+export function Breadcrumb({ path }: { path: string }) {
+  const crumbs = breadcrumbFor(path);
+  if (crumbs.length < 2) return null;
+  return (
+    <nav className="crumbs" aria-label="Breadcrumb">
+      <ol>
+        {crumbs.map((c, i) => (
+          <li key={c.href + c.label}>
+            {i === crumbs.length - 1
+              ? <span aria-current="page">{c.label}</span>
+              : <a href={c.href}>{c.label}</a>}
+            {i < crumbs.length - 1 && <span className="crumb-sep" aria-hidden="true">/</span>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+export function Layout({ children, path = '/' }: { children: React.ReactNode; path?: string }) {
   return (<>
     <header><div className="wrap head-in">
       <Logo />
       <nav>{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}</nav>
       <span className="file-no">Exact size · Exact KB</span>
     </div></header>
-    <main className="wrap">{children}</main>
+    <main className="wrap"><Breadcrumb path={path} />{children}</main>
     <footer><div className="wrap">
       <div className="foot-grid">
         <div className="foot-brand">
@@ -99,7 +118,7 @@ export function usePhoto() {
     setError(''); setBusy('Opening your photo…');
     try {
       const img = await loadImageFile(file, file.name, setBusy);
-      setPhoto(img);
+      setPhoto(prev => { prev?.bitmap.close(); return img; });
       const c = document.createElement('canvas');
       const scale = Math.min(1, 640 / Math.max(img.width, img.height));
       c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
@@ -138,7 +157,10 @@ export function usePhotos() {
     setItems(prev => [...prev, ...fresh]);
     setBusy('');
   }, []);
-  const remove = useCallback((id: number) => setItems(prev => prev.filter(i => i.id !== id)), []);
+  const remove = useCallback((id: number) => setItems(prev => {
+    prev.find(i => i.id === id)?.photo?.bitmap.close();
+    return prev.filter(i => i.id !== id);
+  }), []);
   const move = useCallback((id: number, dir: -1 | 1) => setItems(prev => {
     const idx = prev.findIndex(i => i.id === id);
     const j = idx + dir;
@@ -146,7 +168,10 @@ export function usePhotos() {
     const next = [...prev]; [next[idx], next[j]] = [next[j], next[idx]];
     return next;
   }), []);
-  const clear = useCallback(() => setItems([]), []);
+  const clear = useCallback(() => setItems(prev => {
+    prev.forEach(i => i.photo?.bitmap.close());
+    return [];
+  }), []);
   return { items, busy, add, remove, move, clear };
 }
 
@@ -161,6 +186,22 @@ export interface Result { blob: Blob; url: string; filename: string; meta: strin
 
 export function makeResult(blob: Blob, filename: string, meta: string, note?: string, compare?: Compare): Result {
   return { blob, url: URL.createObjectURL(blob), filename, meta, note, compare };
+}
+
+/**
+ * Revoke preview object URLs of results that have been replaced or
+ * removed (batch/convert lists). Downloads use the Blob, not the URL.
+ */
+export function useResultUrls(results: Iterable<Result>) {
+  const prev = useRef<string[]>([]);
+  const urls = [...results].map(r => r.url);
+  const key = urls.join('|');
+  useEffect(() => {
+    const keep = new Set(key ? key.split('|') : []);
+    prev.current.forEach(u => { if (!keep.has(u)) URL.revokeObjectURL(u); });
+    prev.current = [...keep];
+  }, [key]);
+  useEffect(() => () => { prev.current.forEach(u => URL.revokeObjectURL(u)); }, []);
 }
 
 /** "92% smaller" / "3.2× larger" — honest in both directions. */
@@ -559,6 +600,9 @@ export function ResultPreview({ result, label }: { result: Result; label?: strin
   // when the file itself was sharp. Cap at natural size and say so.
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const boxRef = useAutoScroll<HTMLDivElement>(result.url);
+  // Free the preview object URL when this result is replaced/unmounted.
+  // (Download uses the Blob directly, so revoking the preview URL is safe.)
+  useEffect(() => () => URL.revokeObjectURL(result.url), [result.url]);
   return (
     <div className="preview" ref={boxRef}>
       {result.note && <div className="done" role="status">{result.note}</div>}

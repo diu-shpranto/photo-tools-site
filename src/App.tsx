@@ -10,9 +10,17 @@ import { CompressPdf, MergePdf, SplitPdf, RotatePdf } from './tools/pdftools';
 import { DpiConverter, ImageMetadata, AddBorder, FaviconGenerator, BlurImage, BrightnessContrast } from './tools/phase3';
 import { BatchResizer } from './tools/batch';
 import { BnHome } from './tools/bangla';
-import { CATEGORIES, ALL_TOOLS, searchTools, kanji, type ToolEntry } from './tools/catalog';
+import { CATEGORIES, ALL_TOOLS, searchTools, kanji, breadcrumbFor, toolFor, type ToolEntry, type Crumb } from './tools/catalog';
 
-export interface Route { path: string; title: string; description: string; lang?: string; alt?: [string, string][] }
+export interface Route {
+  path: string; title: string; description: string; lang?: string; alt?: [string, string][];
+  /** Breadcrumb trail (visible UI + JSON-LD share this). */
+  crumbs: Crumb[];
+  /** True for single-tool pages (SoftwareApplication JSON-LD). */
+  isTool: boolean;
+  toolName?: string;
+  category?: string;
+}
 
 const PRIVACY_FAQ: [string, string] = ['Is my photo uploaded anywhere?',
   'No. Every tool on this site runs inside your browser, on your own device. Your photo is never sent to a server, so there is nothing for anyone to see, store or leak.'];
@@ -226,10 +234,12 @@ function NotFound() {
   );
 }
 
-interface PageDef extends Route { render: () => React.ReactNode }
+interface PageDef extends Omit<Route, 'crumbs' | 'isTool' | 'toolName' | 'category'> { render: () => React.ReactNode }
 
 const exactKbPage = (kb: number, blurb: string, faqExtra: [string, string][]): PageDef => ({
   path: `/compress-image-to-${kb}kb`,
+  // The 100KB page has a Bangla twin — hreflang must be reciprocal.
+  ...(kb === 100 ? { alt: [['en', '/compress-image-to-100kb'], ['bn', '/bn/compress-image-to-100kb'], ['x-default', '/compress-image-to-100kb']] as [string, string][] } : {}),
   title: `Compress Image to ${kb}KB Online Free — No Upload | ${BRAND}`,
   description: `Compress any JPG, PNG, WebP or HEIC photo to under ${kb}KB, free and unlimited. Runs in your browser — your photo never uploads.`,
   render: () => (
@@ -877,10 +887,19 @@ export const PAGES: PageDef[] = [
   },
 ];
 
-export const ROUTES: Route[] = PAGES.map(({ path, title, description, lang, alt }) => ({ path, title, description, lang, alt }));
+export const ROUTES: Route[] = PAGES.map(({ path, title, description, lang, alt }) => {
+  const found = toolFor(path);
+  return {
+    path, title, description, lang, alt,
+    crumbs: breadcrumbFor(path),
+    isTool: !!found,
+    toolName: found?.tool.name,
+    category: found?.category.label,
+  };
+});
 
 export function App({ path }: { path: string }) {
   const clean = path.length > 1 ? path.replace(/\/$/, '') : path;
   const page = PAGES.find(p => p.path === clean);
-  return <Layout>{page ? page.render() : <NotFound />}</Layout>;
+  return <Layout path={clean}>{page ? page.render() : <NotFound />}</Layout>;
 }

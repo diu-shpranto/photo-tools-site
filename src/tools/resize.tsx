@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, CropStage, useCropState, kbNote, plural, sizeChange, useAutoScroll, type Result } from '../components';
+import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, CropStage, useCropState, kbNote, plural, sizeChange, useAutoScroll, useResultUrls, type Result } from '../components';
 import { makeCanvas, canvasToBlob, encodeUnderKB, drawStretch, renderCropCanvas, baseName, fmtKB, downloadBlob, type CropState } from '../core/image';
 import { FORM_PRESETS, FormPresetPicker, type FormPreset } from './jobform';
 import { makeZip } from '../core/zip';
@@ -218,6 +218,7 @@ export function Compressor() {
   const { items, busy, add, remove, clear } = usePhotos();
   const [quality, setQuality] = useState(75);
   const [results, setResults] = useState<Map<number, Result>>(new Map());
+  useResultUrls(results.values());
   const [working, setWorking] = useState(false);
   const run = async () => {
     setWorking(true);

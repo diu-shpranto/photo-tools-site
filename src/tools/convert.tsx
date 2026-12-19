@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Dropzone, usePhotos, makeResult, plural, sizeChange, useAutoScroll, type Result } from '../components';
+import React, { useEffect, useState } from 'react';
+import { Dropzone, usePhotos, makeResult, plural, sizeChange, useAutoScroll, useResultUrls, type Result } from '../components';
 import { makeCanvas, canvasToBlob, drawStretch, baseName, fmtKB, downloadBlob } from '../core/image';
 import { imagesToPdf } from '../core/pdf';
 import { makeZip } from '../core/zip';
@@ -12,6 +12,7 @@ export function FormatConvert({ fixed, title, hint }: { fixed?: Fmt; title: stri
   const { items, busy, add, remove, clear } = usePhotos();
   const [fmt, setFmt] = useState<Fmt>(fixed ?? 'image/webp');
   const [results, setResults] = useState<Map<number, Result>>(new Map());
+  useResultUrls(results.values());
   const [working, setWorking] = useState(false);
   const listRef = useAutoScroll<HTMLDivElement>(items.length > 0 ? items.length : null);
   const out = fixed ?? fmt;
@@ -156,6 +157,7 @@ export function ImageToPdf() {
 /** PDF -> JPG/PNG per page via pdf.js (Apache-2.0), lazy-loaded. */
 export function PdfToJpg() {
   const [pages, setPages] = useState<Result[]>([]);
+  useResultUrls(pages);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [fmt, setFmt] = useState<'image/jpeg' | 'image/png'>('image/jpeg');
@@ -221,6 +223,7 @@ export function PdfToJpg() {
 
 function PdfResult({ result }: { result: Result }) {
   const ref = useAutoScroll<HTMLDivElement>(result.url);
+  useEffect(() => () => URL.revokeObjectURL(result.url), [result.url]);
   return (
     <div className="preview" ref={ref}>
       <div className="done" role="status">Done ✓ your PDF is ready</div>

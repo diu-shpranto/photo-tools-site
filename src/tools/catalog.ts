@@ -106,3 +106,42 @@ export function searchTools(query: string): ToolEntry[] {
     return words.every(w => hay.includes(w));
   });
 }
+
+export interface Crumb { label: string; href: string }
+
+/**
+ * Breadcrumb trail for a route (Home / Category / Tool). The same data
+ * drives the visible breadcrumb and the BreadcrumbList JSON-LD, so the
+ * two can never disagree. Category crumbs link to the homepage tool
+ * finder section (categories have no pages of their own); the Bangla
+ * category links to /bn. Home returns a single crumb (no UI shown).
+ */
+export function breadcrumbFor(path: string): Crumb[] {
+  const clean = path.length > 1 ? path.replace(/\/$/, '') : path;
+  if (clean === '/') return [{ label: 'Home', href: '/' }];
+  if (clean === '/privacy') return [{ label: 'Home', href: '/' }, { label: 'Privacy', href: '/privacy' }];
+  if (clean === '/about') return [{ label: 'Home', href: '/' }, { label: 'About & contact', href: '/about' }];
+  if (clean === '/bn') return [{ label: 'Home', href: '/' }, { label: 'বাংলা version', href: '/bn' }];
+  for (const cat of CATEGORIES) {
+    const tool = cat.tools.find(t => t.href === clean);
+    if (tool) {
+      return [
+        { label: 'Home', href: '/' },
+        { label: cat.label, href: cat.id === 'bn' ? '/bn' : '/#tools' },
+        { label: tool.name, href: tool.href },
+      ];
+    }
+  }
+  return [{ label: 'Home', href: '/' }];
+}
+
+/** Catalog entry + category for a tool route, or null for non-tool pages. */
+export function toolFor(path: string): { tool: ToolEntry; category: ToolCategory } | null {
+  const clean = path.length > 1 ? path.replace(/\/$/, '') : path;
+  if (clean === '/bn') return null; // Bangla home, not a single tool
+  for (const category of CATEGORIES) {
+    const tool = category.tools.find(t => t.href === clean);
+    if (tool) return { tool, category };
+  }
+  return null;
+}

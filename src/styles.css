@@ -16,6 +16,14 @@ header{border-bottom:1px solid var(--line)}
 nav{display:flex;gap:32px;flex-wrap:wrap}
 nav a{font-weight:500;font-size:13.5px;letter-spacing:.06em;padding:2px 0}
 nav a:hover{color:var(--verm)}
+.crumbs{padding:20px 0 0;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.crumbs ol{list-style:none;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.crumbs li{display:flex;gap:8px;align-items:center;min-width:0}
+.crumbs a:hover{color:var(--verm)}
+.crumbs [aria-current]{color:var(--verm)}
+.crumb-sep{color:var(--chip)}
+.crumbs+.toolpage{padding-top:30px}
+.crumbs+.hero{padding-top:34px}
 .hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:64px;align-items:center;padding:52px 0 68px;position:relative}
 .hero>*,.toolgrid>*{min-width:0}
 .vtext{position:absolute;right:0;top:44px;writing-mode:vertical-rl;font-family:"Noto Serif JP",serif;

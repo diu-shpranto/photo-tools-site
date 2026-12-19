@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dropzone, usePhotos, makeResult, plural, sizeChange, useAutoScroll, type Result } from '../components';
+import { Dropzone, usePhotos, makeResult, plural, sizeChange, useAutoScroll, useResultUrls, type Result } from '../components';
 import {
   makeCanvas, canvasToBlob, encodeUnderKB, drawStretch, drawCover, drawContain,
   baseName, fmtKB, downloadBlob, type LoadedImage,
@@ -72,6 +72,7 @@ export function BatchResizer() {
   const [results, setResults] = useState<Map<number, BatchResult>>(new Map());
   const [working, setWorking] = useState('');
   const [zipping, setZipping] = useState(false);
+  useResultUrls(results.values());
   const listRef = useAutoScroll<HTMLDivElement>(items.length > 0 ? items.length : null);
   const usable = items.filter(i => i.photo);
 

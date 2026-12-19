@@ -30,7 +30,8 @@ const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} 
 // --- raw prerendered HTML ---
 for (const route of ROUTES) {
   const html = await (await fetch(base + route.path)).text();
-  const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '';
+  const title = (html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '')
+    .replaceAll('&quot;', '"').replaceAll('&amp;', '&');
   const h1 = html.match(/<h1>([\s\S]*?)<\/h1>/)?.[1].replace(/<[^>]+>/g, '') ?? '';
   check(`route ${route.path}`, title === route.title && h1.length > 3, `title="${title.slice(0, 60)}" h1="${h1.slice(0, 50)}"`);
 }
@@ -54,6 +55,97 @@ function jpgDims(b) {
 }
 const isJpg = b => b[0] === 0xff && b[1] === 0xd8;
 const isPng = b => b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG';
+
+// --- Phase 4: SEO structured data, canonical/hreflang, OG, breadcrumbs ---
+{
+  const { readdirSync } = await import('node:fs');
+  const { gzipSync } = await import('node:zlib');
+  const decode = t => t.replaceAll('&quot;', '"').replaceAll('&#x27;', "'")
+    .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  const strip = t => decode(t.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+  const pages = new Map();
+  for (const route of ROUTES) pages.set(route.path, await (await fetch(base + route.path)).text());
+  const origin = pages.get('/').match(/rel="canonical" href="(https?:\/\/[^/"]+)\//)?.[1] ?? '';
+  let canonicalOk = !!origin, ogOk = true, crumbsOk = true, ldOk = true, faqOk = true, appOk = true, dummyOk = true;
+  const altMap = new Map(ROUTES.map(r => [r.path, r.alt ?? []]));
+  for (const route of ROUTES) {
+    const html = pages.get(route.path);
+    const canonical = html.match(/rel="canonical" href="([^"]+)"/)?.[1] ?? '';
+    if (canonical !== origin + (route.path === '/' ? '/' : route.path)) canonicalOk = false;
+    if (!html.includes('property="og:image"') || !html.includes('/og-image.png')
+      || !html.includes('name="twitter:card" content="summary_large_image"')
+      || !html.includes('property="og:locale"')) ogOk = false;
+    const hasCrumbs = html.includes('aria-label="Breadcrumb"');
+    if (hasCrumbs !== (route.crumbs.length > 1)) crumbsOk = false;
+    if (hasCrumbs && !html.includes('aria-current="page"')) crumbsOk = false;
+    if (/TODO|Lorem ipsum|dummy/i.test(html.replace(/<!--[\s\S]*?-->/g, ''))) dummyOk = false;
+    let graph = [];
+    try {
+      graph = JSON.parse(html.match(/application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] ?? '{}')['@graph'] ?? [];
+    } catch { ldOk = false; }
+    const byType = t => graph.find(g => g['@type'] === t);
+    const bc = byType('BreadcrumbList');
+    if ((route.crumbs.length > 1) !== !!bc) ldOk = false;
+    if (bc && bc.itemListElement.map(i => i.name).join('|') !== route.crumbs.map(c => c.label).join('|')) ldOk = false;
+    if (bc && bc.itemListElement.at(-1).item !== canonical) ldOk = false;
+    const app = byType('SoftwareApplication');
+    if (route.isTool !== !!app) appOk = false;
+    if (app && (app.offers?.price !== '0' || app.aggregateRating || app.review)) appOk = false;
+    const summaries = [...html.matchAll(/<details><summary>([\s\S]*?)<\/summary>/g)].map(m => strip(m[1]));
+    const faq = byType('FAQPage');
+    if ((summaries.length > 0) !== !!faq) faqOk = false;
+    if (faq && faq.mainEntity.map(q => q.name).join('|') !== summaries.join('|')) faqOk = false;
+    if (faq && faq.mainEntity.some(q => !q.acceptedAnswer?.text)) faqOk = false;
+  }
+  check('canonical correct on every route', canonicalOk, origin);
+  check('OG + Twitter meta on every route', ogOk);
+  check('breadcrumb UI matches route trail', crumbsOk);
+  check('JSON-LD parses, BreadcrumbList matches UI trail', ldOk);
+  check('SoftwareApplication on tool pages only, free, no fake ratings', appOk,
+    `${ROUTES.filter(r => r.isTool).length} tool pages`);
+  check('FAQPage JSON-LD matches visible FAQ exactly', faqOk);
+  check('no dummy/TODO/lorem in rendered pages', dummyOk);
+  // hreflang reciprocity: every alternate target must link back.
+  let hreflangOk = true;
+  for (const route of ROUTES) {
+    for (const [lang, href] of route.alt ?? []) {
+      if (lang === 'x-default') continue;
+      const back = altMap.get(href);
+      if (!back || !back.some(([, h]) => h === route.path)) hreflangOk = false;
+      if (!pages.get(route.path).includes(`hreflang="${lang}" href="${origin}${href}"`)) hreflangOk = false;
+    }
+  }
+  check('hreflang reciprocal (en/bn/x-default)', hreflangOk,
+    `${ROUTES.filter(r => r.alt).length} routes with alternates`);
+  const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+  check('sitemap locs = routes, lastmod on all',
+    locs.length === ROUTES.length
+    && ROUTES.every(r => locs.includes(origin + (r.path === '/' ? '/' : r.path)))
+    && (sitemap.match(/<lastmod>/g) ?? []).length === ROUTES.length);
+  const og = Buffer.from(await (await fetch(base + '/og-image.png')).arrayBuffer());
+  check('og-image.png 1200×630', isPng(og) && og.readUInt32BE(16) === 1200 && og.readUInt32BE(20) === 630,
+    `${(og.length / 1024).toFixed(1)}KB`);
+  const nf = await (await fetch(base + '/definitely-not-a-page')).text();
+  check('404 noindex', nf.includes('name="robots" content="noindex, follow"'));
+  // Performance: homepage loads only app + react chunks; heavy libs stay lazy.
+  const homeAssets = [...pages.get('/').matchAll(/assets\/([\w.-]+\.js)/g)].map(m => m[1]);
+  const assetFiles = readdirSync(join(dist, 'assets'));
+  const sizeOf = f => statSync(join(dist, 'assets', f)).size;
+  const gzOf = f => gzipSync(readFileSync(join(dist, 'assets', f))).length;
+  const mainJs = homeAssets.filter(f => f.startsWith('index-'));
+  const reactJs = homeAssets.filter(f => f.startsWith('react-'));
+  check('homepage JS = app + react chunks only', mainJs.length === 1 && reactJs.length === 1
+    && homeAssets.length <= 3, homeAssets.join(', '));
+  const lazy = assetFiles.filter(f => f.endsWith('.js') && !homeAssets.includes(f));
+  check('heavy libs in lazy chunks (heic/pdf/pdf-lib/exif/ocr/qr)',
+    lazy.length >= 5 && lazy.some(f => sizeOf(f) > 1_000_000),
+    lazy.map(f => `${f.split('-')[0]} ${(sizeOf(f) / 1024).toFixed(0)}KB`).join(', '));
+  const firstLoad = [...mainJs, ...reactJs].reduce((s, f) => s + gzOf(f), 0)
+    + gzOf(assetFiles.find(f => f.endsWith('.css')));
+  check('first-load JS+CSS gzip budget < 160KB', firstLoad < 160 * 1024,
+    `${(firstLoad / 1024).toFixed(1)}KB gzip (app ${(gzOf(mainJs[0]) / 1024).toFixed(1)} + react ${(gzOf(reactJs[0]) / 1024).toFixed(1)})`);
+}
+
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || `${process.env.HOME}/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome` });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
@@ -1159,6 +1251,26 @@ await page.setInputFiles('input[type=file]', `${T}/doc.pdf`);
 await page.waitForFunction(() => document.body.innerText.includes('1 page'), null, { timeout: 30000 });
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.screenshot({ path: join(root, 'screenshots/phase3-rotate-desktop.png') });
+
+// --- Phase 4: breadcrumb screenshots + mobile overflow sweep ---
+for (const path of ['/', '/job-photo-resizer', '/bn/job-photo-resizer', '/batch-image-resizer',
+  '/merge-pdf', '/image-to-text', '/image-metadata', '/favicon-generator', '/privacy']) {
+  await mobile.goto(base + path, { waitUntil: 'networkidle' });
+  const m = await mobile.evaluate(() => ({
+    scrollW: document.documentElement.scrollWidth,
+    crumbs: !!document.querySelector('[aria-label="Breadcrumb"]'),
+  }));
+  check(`phase4 mobile ${path} no overflow`, m.scrollW <= 390, `scrollW=${m.scrollW} crumbs=${m.crumbs}`);
+}
+await goto('/job-photo-resizer');
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/phase4-breadcrumb-desktop.png') });
+await mobile.goto(base + '/bn/job-photo-resizer', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => window.scrollTo(0, 0));
+await mobile.screenshot({ path: join(root, 'screenshots/phase4-breadcrumb-bn-mobile.png') });
+await goto('/');
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/phase4-home-desktop.png') });
 console.log('screenshots written');
 
 await browser.close();

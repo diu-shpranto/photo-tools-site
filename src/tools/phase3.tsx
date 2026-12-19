@@ -402,12 +402,16 @@ export function FaviconGenerator() {
     if (!photo) { setPreviews([]); setIco(null); return; }
     let cancelled = false;
     (async () => {
-      const out = [];
+      const out: { size: number; url: string; blob: Blob }[] = [];
       for (const size of FAVICON_PNG_SIZES) {
         const blob = await renderSize(size);
         out.push({ size, blob, url: URL.createObjectURL(blob) });
       }
-      if (!cancelled) setPreviews(out);
+      if (!cancelled) {
+        setPreviews(prev => { prev.forEach(p => URL.revokeObjectURL(p.url)); return out; });
+      } else {
+        out.forEach(p => URL.revokeObjectURL(p.url));
+      }
     })();
     return () => { cancelled = true; };
   }, [photo, renderSize]);

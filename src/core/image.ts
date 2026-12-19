@@ -102,13 +102,30 @@ export async function decodeBitmap(blob: Blob): Promise<ImageBitmap> {
   return bitmapFromImg(await decodeViaImg(dataUrl));
 }
 
+/** Friendly ceilings so a huge file fails with words, not a frozen tab. */
+export const MAX_IMAGE_BYTES = 60 * 1024 * 1024;
+export const MAX_IMAGE_PIXELS = 120_000_000;
+
 export async function loadImageFile(
   file: File | Blob, name = 'photo', onProgress?: (label: string) => void,
 ): Promise<LoadedImage> {
   const fname = (file as File).name || name;
+  if (file.size > MAX_IMAGE_BYTES) {
+    throw new ImageDecodeError(formatLabel(file, fname),
+      `This photo is ${(file.size / 1024 / 1024).toFixed(0)} MB — too large for a browser tool to open safely. `
+      + 'Please use a copy under 60 MB (most phone photos are 2–12 MB).');
+  }
   const blob = await normalizeImageFile(file, fname, onProgress);
   try {
     const bitmap = await decodeBitmap(blob);
+    if (bitmap.width * bitmap.height > MAX_IMAGE_PIXELS) {
+      const { width: bw, height: bh } = bitmap;
+      const mp = Math.round(bw * bh / 1_000_000);
+      bitmap.close();
+      throw new ImageDecodeError(formatLabel(file, fname),
+        `This photo is ${bw}×${bh} (${mp} megapixels) — too large for a browser tool. `
+        + 'Please use a smaller copy (under ~120 megapixels).');
+    }
     return { bitmap, width: bitmap.width, height: bitmap.height, name: fname, size: file.size, type: blob.type || file.type };
   } catch (err) {
     if (err instanceof ImageDecodeError) throw err;

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Dropzone, makeResult, plural, useAutoScroll, type Result } from '../components';
 import { makeCanvas, canvasToBlob, baseName, fmtKB, downloadBlob } from '../core/image';
 import { imagesToPdf } from '../core/pdf';
@@ -13,6 +13,7 @@ async function loadPdfJs() {
 
 function PdfDownload({ result }: { result: Result }) {
   const ref = useAutoScroll<HTMLDivElement>(result.url);
+  useEffect(() => () => URL.revokeObjectURL(result.url), [result.url]);
   return (
     <div className="preview" ref={ref}>
       {result.note && <div className="done" role="status">{result.note}</div>}
