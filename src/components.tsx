@@ -7,9 +7,9 @@ import {
 } from './core/image';
 
 export function Logo() {
-  // Gallery Studio wordmark: final X in magenta.
+  // Minimal Japanese Atelier: vermillion hanko stamp + wordmark, final X in vermillion.
   const x = BRAND.endsWith('X');
-  return <a className="logo" href="/">{x ? BRAND.slice(0, -1) : BRAND}{x && <span>X</span>}</a>;
+  return <a className="logo" href="/"><span className="hanko" aria-hidden="true">写</span><span>{x ? BRAND.slice(0, -1) : BRAND}{x && <b>X</b>}</span></a>;
 }
 
 const NAV = [

@@ -35,6 +35,7 @@ const CARDS: [string, string, string, string][] = [
 function Home() {
   return (<>
     <section className="hero">
+      <div className="vtext" aria-hidden="true">正確なサイズ、正確な容量</div>
       <div>
         <span className="badge">Exact size · Exact KB · Free</span>
         <h1>Resize your photo to the <span className="hl">exact size</span> the form asks for.</h1>
@@ -43,9 +44,8 @@ function Home() {
         <Ticks />
       </div>
       <div>
-        <div className="frame" aria-hidden="true">
-          <div className="photo"></div>
-          <div className="caption"><span>Job photo</span><span>Under 100 KB</span></div>
+        <div className="enso" aria-hidden="true">
+          <div className="ring"><div className="core"><b>300×300</b><span>Job photo · under 100 KB</span><span className="jp">正確</span></div></div>
         </div>
         <div className="spec">
           <div><span>Job photo (Teletalk / BPSC)</span><b>300×300 px · &lt;100 KB</b></div>
@@ -56,13 +56,14 @@ function Home() {
       </div>
     </section>
     <section className="tools">
-      <div className="tools-head"><h2>Every tool, <span>one bench.</span></h2><span>সব free · No upload</span></div>
-      <div className="grid">
-        {CARDS.map(([tag, name, desc, href], i) => (
-          <a className="card" key={href} href={href}>
-            <span className="tag">{String(i + 1).padStart(2, '0')} · {tag}</span>
+      <div className="tools-head"><h2>Tools</h2><span>সব free · No upload</span></div>
+      <div className="rows">
+        {CARDS.map(([, name, desc, href], i) => (
+          <a className="trow" key={href} href={href}>
+            <span className="kanji">{['一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五'][i]}</span>
             <h3>{name}</h3>
             <p>{desc}</p>
+            <i>→</i>
           </a>
         ))}
       </div>

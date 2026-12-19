@@ -1,185 +1,202 @@
-/* Direction E — "Gallery Studio" (Pranto's pick, 20 Dec 2026).
-   Light grey gallery wall, black ink, magenta accent.
-   Space Grotesk display + Inter body; editorial, premium, photo-studio. */
+/* Direction L — "Minimal Japanese Atelier" (Pranto's pick, 20 Dec 2026).
+   Warm stone, vermillion hanko stamp, enso circle, kanji-numbered rows.
+   Zen Kaku Gothic display + Inter body; quiet, exact, lots of whitespace. */
 *{box-sizing:border-box;margin:0}
-:root{--ink:#141414;--magenta:#e6007e;--wall:#f3f3f0;--muted:#444;--faint:#666;--line:#dcdcd6}
-body{font-family:Inter,"Hind Siliguri",system-ui,sans-serif;background:var(--wall);color:var(--ink)}
+:root{--ink:#22201c;--verm:#c73e2c;--stone:#f4f1ea;--paper:#fbf9f4;--muted:#5c564c;--faint:#857d6f;--line:#ddd5c6;--line2:#e0d8c8;--chip:#c9c0ae}
+body{font-family:Inter,"Hind Siliguri",system-ui,sans-serif;background:var(--stone);color:var(--ink)}
 a{color:inherit;text-decoration:none}
-.wrap{max-width:1240px;margin:auto;padding:0 28px}
-header{border-bottom:1.5px solid var(--ink)}
-.head-in{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 0}
-.logo{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-weight:700;font-size:24px;letter-spacing:-.5px;white-space:nowrap}
-.logo span{color:var(--magenta)}
-.file-no{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);white-space:nowrap;font-weight:600}
-nav{display:flex;gap:28px;flex-wrap:wrap}
-nav a{font-weight:500;font-size:14px;padding:2px 0;border-bottom:2px solid transparent}
-nav a:hover{border-bottom-color:var(--magenta)}
-.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:56px;align-items:start;padding:48px 0 64px}
+.wrap{max-width:1180px;margin:auto;padding:0 32px;position:relative}
+header{border-bottom:1px solid var(--line)}
+.head-in{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:26px 0}
+.logo{font-family:"Zen Kaku Gothic New","Hind Siliguri",sans-serif;font-weight:900;font-size:23px;letter-spacing:.02em;white-space:nowrap;display:flex;align-items:center;gap:12px}
+.logo b{color:var(--verm)}
+.hanko{width:32px;height:32px;background:var(--verm);color:var(--stone);display:grid;place-items:center;
+  font-family:"Noto Serif JP",serif;font-weight:600;font-size:17px;border-radius:3px;flex:none}
+.file-no{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:var(--faint);white-space:nowrap;font-weight:600}
+nav{display:flex;gap:32px;flex-wrap:wrap}
+nav a{font-weight:500;font-size:13.5px;letter-spacing:.06em;padding:2px 0}
+nav a:hover{color:var(--verm)}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:64px;align-items:center;padding:52px 0 68px;position:relative}
 .hero>*,.toolgrid>*{min-width:0}
-.badge{display:block;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--magenta);font-weight:600;margin-bottom:20px}
-h1{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-size:clamp(44px,5.6vw,76px);line-height:.98;letter-spacing:-2px;font-weight:700}
-h1 .hl{color:var(--magenta)}
-h1 .teal{color:var(--magenta)}
-.lede{margin:24px 0 30px;font-size:18px;line-height:1.55;color:var(--muted);max-width:540px}
-.frame{background:var(--ink);padding:14px;border-radius:4px}
-.frame .photo{aspect-ratio:4/5;background:linear-gradient(160deg,#ffd9ec 0%,#ff8fc7 45%,#e6007e 100%);position:relative;overflow:hidden}
-.frame .photo:after{content:"300 × 300";position:absolute;left:16px;bottom:14px;background:#fff;padding:5px 12px;
-  font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:14px}
-.frame .photo:before{content:"";position:absolute;width:62%;height:62%;border-radius:50%;background:rgba(255,255,255,.35);top:12%;left:19%}
-.frame .caption{display:flex;justify-content:space-between;color:#fff;font-size:12.5px;padding:12px 4px 2px;letter-spacing:.06em;text-transform:uppercase}
-.spec{margin-top:26px;border-top:2px solid var(--ink)}
-.spec div{display:flex;justify-content:space-between;gap:16px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:14px}
-.spec b{font-family:"Space Grotesk",sans-serif;font-weight:700;white-space:nowrap}
-.ticks{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:20px;font-size:13px;color:#555}
-.ticks span:before{content:"✓ ";color:var(--magenta);font-weight:700}
-.drop{background:#fff;border:1.5px solid var(--ink);border-radius:4px;padding:34px 28px;position:relative;box-shadow:8px 8px 0 var(--ink)}
-.drop.drag{background:#fff0f7;border-color:var(--magenta);box-shadow:8px 8px 0 var(--magenta)}
-.stamp{position:absolute;top:18px;right:16px;background:var(--magenta);color:#fff;border-radius:999px;
-  font-size:11px;font-weight:600;letter-spacing:.08em;padding:5px 11px;text-transform:uppercase;pointer-events:none}
-.drop h2{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-size:22px;letter-spacing:-.3px;margin-bottom:6px;padding-right:104px}
-.drop p{font-size:14px;color:var(--faint);line-height:1.5}
-.btn{margin-top:18px;background:var(--magenta);color:#fff;border:0;border-radius:999px;
-  font:600 16px Inter,"Hind Siliguri",sans-serif;padding:15px 30px;cursor:pointer;min-width:0}
-.btn:hover:not(:disabled){background:var(--ink)}
+.vtext{position:absolute;right:0;top:44px;writing-mode:vertical-rl;font-family:"Noto Serif JP",serif;
+  font-size:15px;letter-spacing:.5em;color:#a39a8a;pointer-events:none}
+.badge{display:flex;align-items:center;gap:14px;font-size:11.5px;letter-spacing:.3em;text-transform:uppercase;
+  color:var(--verm);font-weight:600;margin-bottom:26px}
+.badge:before{content:"";width:38px;height:1px;background:var(--verm);flex:none}
+h1{font-family:"Zen Kaku Gothic New","Hind Siliguri",sans-serif;font-size:clamp(44px,5.4vw,74px);line-height:1.08;letter-spacing:-.01em;font-weight:900}
+h1 .hl,h1 .teal{color:var(--verm)}
+.lede{margin:26px 0 34px;font-size:17px;line-height:1.75;color:var(--muted);max-width:520px}
+.enso{display:grid;place-items:center}
+.ring{width:min(380px,80vw);aspect-ratio:1;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;position:relative}
+.ring:before{content:"";position:absolute;inset:34px;border-radius:50%;border:1px solid #e7e0d1}
+.ring:after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid transparent;border-top-color:var(--verm);transform:rotate(-38deg)}
+.core{text-align:center;z-index:1;padding:0 24px}
+.core b{font-family:"Zen Kaku Gothic New",sans-serif;font-size:52px;font-weight:900;display:block;line-height:1}
+.core span{display:block;margin-top:10px;font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:var(--faint)}
+.core .jp{font-family:"Noto Serif JP",serif;font-size:17px;color:var(--verm);letter-spacing:.4em;margin-top:16px;text-transform:none}
+.spec{margin-top:40px;border-top:1px solid var(--ink)}
+.spec div{display:flex;justify-content:space-between;gap:16px;padding:11px 2px;border-bottom:1px solid var(--line2);font-size:14px;color:var(--muted)}
+.spec b{font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;white-space:nowrap;color:var(--ink)}
+.ticks{display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:22px;font-size:13px;color:var(--faint);letter-spacing:.04em}
+.ticks span:before{content:"✓ ";color:var(--verm);font-weight:700}
+.drop{background:var(--paper);border:1px solid var(--line);padding:36px 32px;position:relative}
+.drop:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--verm)}
+.drop.drag{background:#fff;border-color:var(--verm)}
+.stamp{position:absolute;top:18px;right:16px;color:var(--verm);border:1px solid var(--verm);border-radius:2px;
+  font-size:10.5px;font-weight:600;letter-spacing:.14em;padding:4px 9px;text-transform:uppercase;pointer-events:none}
+.drop h2{font-family:"Zen Kaku Gothic New","Hind Siliguri",sans-serif;font-size:22px;font-weight:700;margin-bottom:7px;padding-right:104px}
+.drop p{font-size:14px;color:var(--faint);line-height:1.6;padding-right:96px}
+.btn{margin-top:20px;background:var(--ink);color:var(--stone);border:0;border-radius:2px;
+  font:600 15.5px Inter,"Hind Siliguri",sans-serif;letter-spacing:.04em;padding:16px 36px;cursor:pointer;min-width:0}
+.btn:hover:not(:disabled){background:var(--verm)}
 .btn:disabled{opacity:.55;cursor:wait}
-.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
-.btn.ghost:hover:not(:disabled){background:var(--ink);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--chip)}
+.btn.ghost:hover:not(:disabled){background:var(--ink);color:var(--stone)}
 .drop .btn{width:auto}
-.drop small{display:block;margin-top:12px;font-size:12.5px;color:var(--faint)}
-.chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}
-.chip{border:1.5px solid var(--ink);background:#fff;padding:8px 16px;border-radius:999px;
+.drop small{display:block;margin-top:14px;font-size:12.5px;color:var(--faint)}
+.chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:24px}
+.chip{border:1px solid var(--chip);background:transparent;padding:9px 17px;border-radius:2px;
   font:600 13.5px Inter,"Hind Siliguri",sans-serif;cursor:pointer;color:var(--ink)}
-.chip:hover{background:#ffe3f1}
-.chip.on{background:var(--ink);color:#fff}
-.tools{border-top:2px solid var(--ink);padding:44px 0 56px}
-.tools-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:26px}
-.tools h2,.section h2{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-size:32px;font-weight:700;letter-spacing:-1px}
-.tools h2 span,.section h2 span{color:var(--magenta)}
-.tools-head>span{font-size:12px;color:var(--faint);text-transform:uppercase;letter-spacing:.14em;font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.card{background:#fff;border:1.5px solid var(--ink);border-radius:4px;padding:22px;min-height:132px;display:block;transition:box-shadow .15s,transform .15s}
-.card:hover{box-shadow:6px 6px 0 var(--ink);transform:translate(-2px,-2px)}
-.card .tag{font-size:12px;color:var(--magenta);font-weight:700;letter-spacing:.14em}
-.card h3{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-size:18px;margin:10px 0 6px;letter-spacing:-.3px}
-.card p{font-size:13.5px;color:var(--faint);line-height:1.45}
-.index{border-top:2px solid var(--ink)}
+.chip:hover{border-color:var(--verm);color:var(--verm)}
+.chip.on{background:var(--verm);border-color:var(--verm);color:var(--paper)}
+.tools{border-top:1px solid var(--line);padding:52px 0 60px}
+.tools-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:30px}
+.tools h2,.section h2{font-family:"Zen Kaku Gothic New","Hind Siliguri",sans-serif;font-size:32px;font-weight:900}
+.tools h2 span,.section h2 span{color:var(--verm)}
+.tools-head>span{font-size:13px;color:var(--faint);letter-spacing:.04em}
+.rows{border-top:1px solid var(--ink)}
+.trow{display:grid;grid-template-columns:64px 1fr 1.4fr 40px;gap:20px;align-items:center;
+  padding:20px 4px;border-bottom:1px solid var(--line2)}
+.trow:hover{background:var(--paper)}
+.trow .kanji{font-family:"Noto Serif JP",serif;color:var(--verm);font-size:15px}
+.trow h3{font-family:"Zen Kaku Gothic New","Hind Siliguri",sans-serif;font-size:18px;font-weight:700}
+.trow p{font-size:14px;color:var(--faint);line-height:1.5}
+.trow i{font-style:normal;text-align:right;color:var(--verm);font-size:18px}
+.index{border-top:1px solid var(--ink)}
 .irow{display:grid;grid-template-columns:52px 1fr 1.4fr 40px;gap:12px;align-items:baseline;
-  padding:13px 6px;border-bottom:1px solid var(--line);font-size:15px}
-.irow:hover{background:#fff}
-.irow .no{color:var(--magenta);font-weight:700;font-size:13px}
+  padding:15px 6px;border-bottom:1px solid var(--line2);font-size:15px}
+.irow:hover{background:var(--paper)}
+.irow .no{font-family:"Noto Serif JP",serif;color:var(--verm);font-size:14px}
 .irow .name{font-weight:600}
 .irow .desc{color:var(--muted)}
-.irow .go{text-align:right;color:var(--magenta);font-weight:700}
-footer{border-top:1.5px solid var(--ink);padding:26px 0 40px;margin-top:20px}
-.foot{display:flex;justify-content:space-between;align-items:center;gap:16px 24px;flex-wrap:wrap;font-size:13.5px;color:#555}
-.foot .logo{font-size:19px;color:var(--ink)}
+.irow .go{text-align:right;color:var(--verm)}
+footer{border-top:1px solid var(--line);padding:28px 0 46px;margin-top:20px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:14px 24px;flex-wrap:wrap;font-size:13.5px;color:var(--faint)}
+.foot .logo{font-size:17px;color:var(--ink)}
+.foot .hanko{width:26px;height:26px;font-size:14px}
 .foot nav{gap:18px}
-.foot nav a{font-size:13.5px}
+.foot nav a{font-size:13.5px;color:var(--faint)}
+.foot nav a:hover{color:var(--verm)}
 /* tool pages */
-.toolpage{padding:48px 0 10px}
-.toolgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:56px;align-items:start}
-.toolpage h1{font-size:clamp(40px,4.6vw,64px)}
-.panel{background:#fff;border:1.5px solid var(--ink);border-radius:4px;box-shadow:8px 8px 0 var(--ink);padding:28px;position:relative;min-width:0}
-.panel h2{font-family:"Space Grotesk","Hind Siliguri",sans-serif;font-size:22px;font-weight:700;letter-spacing:-.3px;margin-bottom:6px}
-.panel .sub{color:var(--muted);font-size:14.5px;line-height:1.55}
-.panel .drop{box-shadow:none}
-.controls{margin-top:18px;display:grid;gap:14px}
+.toolpage{padding:52px 0 10px}
+.toolgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:64px;align-items:start}
+.toolpage h1{font-size:clamp(40px,4.6vw,62px)}
+.panel{background:var(--paper);border:1px solid var(--line);padding:32px;position:relative;min-width:0}
+.panel h2{font-family:"Zen Kaku Gothic New","Hind Siliguri",sans-serif;font-size:22px;font-weight:700;margin-bottom:7px}
+.panel .sub{color:var(--muted);font-size:14.5px;line-height:1.65}
+.panel .drop{border:0;padding:0;background:transparent}
+.panel .drop:before{display:none}
+.controls{margin-top:20px;display:grid;gap:16px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
-.field{display:grid;gap:6px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.field input[type=number],.field input[type=text],.field select{font:500 15px Inter,"Hind Siliguri",sans-serif;border:1.5px solid var(--ink);
-  padding:9px 11px;background:#fff;color:var(--ink);width:118px;border-radius:4px}
+.field{display:grid;gap:7px;font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.field input[type=number],.field input[type=text],.field select{font:500 15px Inter,"Hind Siliguri",sans-serif;border:1px solid var(--chip);
+  padding:10px 12px;background:var(--paper);color:var(--ink);width:118px;border-radius:2px}
 .field input[type=text]{width:210px}
-.field input[type=range]{accent-color:var(--magenta);width:min(260px,100%)}
-.field input[type=color]{width:52px;height:40px;border:1.5px solid var(--ink);background:#fff;padding:2px;cursor:pointer;border-radius:4px}
+.field input:focus,.field select:focus{outline:1px solid var(--verm);border-color:var(--verm)}
+.field input[type=range]{accent-color:var(--verm);width:min(260px,100%)}
+.field input[type=color]{width:52px;height:40px;border:1px solid var(--chip);background:var(--paper);padding:2px;cursor:pointer;border-radius:2px}
 .check{display:flex;gap:8px;align-items:center;font-weight:500;font-size:14.5px;cursor:pointer}
-.check input{width:18px;height:18px;accent-color:var(--magenta)}
-.preview{margin-top:18px;border:1.5px solid var(--ink);border-radius:4px;padding:14px;text-align:center;background:#fff}
+.check input{width:18px;height:18px;accent-color:var(--verm)}
+.preview{margin-top:20px;border:1px solid var(--line);padding:16px;text-align:center;background:var(--paper)}
 .preview img{max-width:100%;max-height:380px}
-.preview .meta{margin-top:10px;font-size:13.5px;color:var(--muted)}
-.preview .meta .ok{color:var(--magenta);font-weight:700}
+.preview .meta{margin-top:12px;font-size:13.5px;color:var(--muted)}
+.preview .meta .ok{color:var(--verm);font-weight:700}
 .preview .btn{width:100%}
-.err{margin-top:16px;background:#fff0f7;border:1.5px solid var(--magenta);border-left:5px solid var(--magenta);border-radius:4px;padding:14px 16px;font-size:14.5px;line-height:1.5}
-.note{margin-top:14px;font-size:13px;color:var(--faint);line-height:1.55}
-.filelist{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:0;border-top:2px solid var(--ink)}
-.filerow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;border-bottom:1px solid var(--line);padding:10px 4px}
-.filerow img{width:52px;height:52px;object-fit:cover;border:1.5px solid var(--ink);border-radius:4px;flex:none}
+.err{margin-top:16px;background:#f9ece8;border:1px solid var(--verm);border-left:4px solid var(--verm);padding:14px 16px;font-size:14.5px;line-height:1.55}
+.note{margin-top:14px;font-size:13px;color:var(--faint);line-height:1.6}
+.filelist{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:0;border-top:1px solid var(--ink)}
+.filerow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;border-bottom:1px solid var(--line2);padding:11px 4px}
+.filerow img{width:52px;height:52px;object-fit:cover;border:1px solid var(--line);flex:none}
 .filerow .grow{flex:1 1 130px;min-width:0}
 .filerow .name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .filerow .meta{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .filerow .minibtn{flex:none}
 .row .btn{flex:1 1 auto}
-.done{background:#eef7ee;border:1.5px solid #2e7d32;border-left:5px solid #2e7d32;border-radius:4px;color:#1b4d1e;
+.done{background:#eef3ea;border:1px solid #5b7a4e;border-left:4px solid #5b7a4e;color:#33482a;
   padding:11px 14px;font-weight:600;font-size:14.5px;margin-bottom:12px;text-align:left}
-.filerow .meta .ok{color:var(--magenta);font-weight:700}
-.minibtn{font:600 13px Inter,"Hind Siliguri",sans-serif;border:1.5px solid var(--ink);border-radius:999px;background:var(--ink);color:#fff;
-  padding:8px 15px;cursor:pointer;white-space:nowrap}
-.minibtn:hover{background:var(--magenta);border-color:var(--magenta)}
-.minibtn.plain{background:#fff;color:var(--ink)}
-.minibtn.plain:hover{background:var(--ink);color:#fff}
-.section{padding:44px 0 6px}
-.faq{max-width:820px;border-top:2px solid var(--ink);margin-top:22px}
-.faq details{border-bottom:1px solid var(--line);padding:15px 4px}
-.faq summary{font-weight:600;font-size:16px;cursor:pointer;letter-spacing:-.2px}
-.faq summary:hover{color:var(--magenta)}
-.faq p{margin-top:10px;color:var(--muted);line-height:1.6;font-size:15px;max-width:68ch}
-.related{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}
-.related a{font-size:13.5px;font-weight:600;border:1.5px solid var(--ink);border-radius:999px;background:#fff;padding:8px 16px}
-.related a:hover{background:var(--ink);color:#fff}
-.howto{max-width:820px;color:var(--muted);line-height:1.65;font-size:15.5px;display:grid;gap:12px;margin-top:18px}
-.howto a{color:var(--magenta);font-weight:600}
-@media(max-width:900px){.grid{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:820px){
+.filerow .meta .ok{color:var(--verm);font-weight:700}
+.minibtn{font:600 13px Inter,"Hind Siliguri",sans-serif;border:1px solid var(--ink);border-radius:2px;background:var(--ink);color:var(--stone);
+  padding:9px 16px;cursor:pointer;white-space:nowrap;letter-spacing:.03em}
+.minibtn:hover{background:var(--verm);border-color:var(--verm)}
+.minibtn.plain{background:transparent;color:var(--ink);border-color:var(--chip)}
+.minibtn.plain:hover{background:var(--ink);color:var(--stone);border-color:var(--ink)}
+.section{padding:48px 0 6px}
+.faq{max-width:820px;border-top:1px solid var(--ink);margin-top:24px}
+.faq details{border-bottom:1px solid var(--line2);padding:17px 4px}
+.faq summary{font-family:"Zen Kaku Gothic New","Hind Siliguri",sans-serif;font-weight:700;font-size:16.5px;cursor:pointer}
+.faq summary:hover{color:var(--verm)}
+.faq p{margin-top:11px;color:var(--muted);line-height:1.7;font-size:15px;max-width:68ch}
+.related{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}
+.related a{font-size:13.5px;font-weight:600;border:1px solid var(--chip);border-radius:2px;background:transparent;padding:9px 17px}
+.related a:hover{background:var(--verm);border-color:var(--verm);color:var(--paper)}
+.howto{max-width:820px;color:var(--muted);line-height:1.75;font-size:15.5px;display:grid;gap:14px;margin-top:20px}
+.howto a{color:var(--verm);font-weight:600}
+@media(max-width:860px){
   header nav{display:none}
-  .head-in{padding:18px 0}
-  .hero,.toolgrid{grid-template-columns:minmax(0,1fr);gap:30px;padding:20px 0 40px}
+  .wrap{padding:0 20px}
+  .head-in{padding:20px 0}
+  .vtext{display:none}
+  .hero,.toolgrid{grid-template-columns:minmax(0,1fr);gap:34px;padding:22px 0 44px}
   h1{font-size:42px}
-  .lede{margin:16px 0 20px;font-size:16px}
+  .lede{margin:18px 0 24px;font-size:16px}
+  .badge{margin-bottom:18px}
   .spec{display:none}
-  .frame .photo{aspect-ratio:16/10}
-  .toolpage{padding:24px 0 6px}
+  .ring{width:min(280px,74vw)}
+  .core b{font-size:40px}
+  .toolpage{padding:26px 0 6px}
   .toolpage h1{font-size:36px}
-  .toolpage .lede{font-size:15.5px;margin-top:12px}
+  .toolpage .lede{font-size:15.5px;margin-top:14px}
   .toolpage .ticks{display:none}
-  .panel{padding:22px 20px;box-shadow:6px 6px 0 var(--ink)}
-  .drop{padding:24px 20px;box-shadow:6px 6px 0 var(--ink)}
-  .grid{grid-template-columns:1fr 1fr}
+  .panel{padding:24px 20px}
+  .drop{padding:26px 22px}
+  .trow{grid-template-columns:44px 1fr 28px;gap:14px;padding:17px 2px}
+  .trow p{display:none}
   .irow{grid-template-columns:40px 1fr 32px}
   .irow .desc{display:none}
-  .tools{padding:34px 0 44px}
-  .wrap{padding:0 20px}
+  .tools{padding:40px 0 48px}
 }
-@media(max-width:520px){.file-no{display:none}.drop h2{padding-right:96px}.card{padding:18px;min-height:118px}}
+@media(max-width:520px){.file-no{display:none}.drop h2{padding-right:96px}}
 
 /* interactive crop stage */
-.cropstage{margin-top:18px}
-.cropframe{position:relative;margin:0 auto;overflow:hidden;background:#ddd;border:2px solid var(--ink);
-  border-radius:4px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;max-width:100%}
+.cropstage{margin-top:20px}
+.cropframe{position:relative;margin:0 auto;overflow:hidden;background:#e7e0d1;border:1px solid var(--ink);
+  touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;max-width:100%}
 .cropframe:active{cursor:grabbing}
-.cropframe:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+.cropframe:focus-visible{outline:2px solid var(--verm);outline-offset:2px}
 .cropframe canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .cropgrid{position:absolute;inset:0;pointer-events:none}
-.cropgrid i{position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 0 .5px rgba(0,0,0,.35)}
+.cropgrid i{position:absolute;background:rgba(251,249,244,.9);box-shadow:0 0 0 .5px rgba(34,32,28,.35)}
 .cropgrid i:nth-child(1){left:33.333%;top:0;width:1px;height:100%}
 .cropgrid i:nth-child(2){left:66.666%;top:0;width:1px;height:100%}
 .cropgrid i:nth-child(3){top:33.333%;left:0;height:1px;width:100%}
 .cropgrid i:nth-child(4){top:66.666%;left:0;height:1px;width:100%}
-.cropbadge{position:absolute;left:10px;top:10px;background:var(--magenta);color:#fff;
-  font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:11px;letter-spacing:1.4px;
-  padding:5px 10px;border-radius:999px;pointer-events:none}
-.crophint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(20,20,20,.78);
-  color:#fff;font-size:12px;font-weight:600;padding:6px 12px;border-radius:999px;pointer-events:none;white-space:nowrap}
-.cropbtns{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
-.minibtn.plain.on{background:var(--ink);color:#fff}
+.cropbadge{position:absolute;left:10px;top:10px;background:var(--verm);color:var(--paper);
+  font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;font-size:11px;letter-spacing:1.6px;
+  padding:5px 10px;border-radius:2px;pointer-events:none}
+.crophint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(34,32,28,.8);
+  color:var(--stone);font-size:12px;font-weight:600;padding:6px 13px;border-radius:2px;pointer-events:none;white-space:nowrap}
+.cropbtns{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.minibtn.plain.on{background:var(--ink);color:var(--stone);border-color:var(--ink)}
 .cropstage .controls .field input[type=range]{width:100%}
-.cropout{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:18px}
-.cropout canvas{border:2px solid var(--ink);background:#fff;display:block;height:auto}
-.cropmeta{font-size:14px;line-height:1.7;color:var(--muted)}
-.cropmeta b{font-family:"Space Grotesk",sans-serif;color:var(--ink)}
-.cropmeta .kb{color:var(--magenta);font-weight:700}
-.cropwarn{margin-top:14px;border:1.5px solid var(--magenta);border-left:5px solid var(--magenta);background:#fff0f7;
-  color:#8a004b;font-size:13.5px;font-weight:600;line-height:1.5;padding:11px 14px;border-radius:4px}
-.cropok{margin-top:14px;border:1.5px solid #2e7d32;border-left:5px solid #2e7d32;background:#eef7ee;
-  color:#1b4d1e;font-size:13.5px;font-weight:600;padding:11px 14px;border-radius:4px}
+.cropout{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:20px}
+.cropout canvas{border:1px solid var(--ink);background:var(--paper);display:block;height:auto}
+.cropmeta{font-size:14px;line-height:1.75;color:var(--muted)}
+.cropmeta b{font-family:"Zen Kaku Gothic New",sans-serif;color:var(--ink)}
+.cropmeta .kb{color:var(--verm);font-weight:700}
+.cropwarn{margin-top:14px;border:1px solid var(--verm);border-left:4px solid var(--verm);background:#f9ece8;
+  color:#7c2417;font-size:13.5px;font-weight:600;line-height:1.55;padding:11px 14px}
+.cropok{margin-top:14px;border:1px solid #5b7a4e;border-left:4px solid #5b7a4e;background:#eef3ea;
+  color:#33482a;font-size:13.5px;font-weight:600;padding:11px 14px}
 .cropbefore{margin-top:16px}
-.cropbefore img{width:100%;max-width:300px;border:2px solid var(--ink);display:block}
+.cropbefore img{width:100%;max-width:300px;border:1px solid var(--ink);display:block}
 .cropbefore p{font-size:12px;color:var(--faint);margin-top:7px;font-weight:600;letter-spacing:.4px}
