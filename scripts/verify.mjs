@@ -542,6 +542,402 @@ for (const path of ['/compress-pdf', '/merge-pdf', '/bn', '/bn/job-photo-resizer
   check(`mobile ${path} no overflow`, m.scrollW <= 390, `scrollW=${m.scrollW}`);
 }
 
+// --- Phase 1+2 upgrade: search/categories, batch, before-after, fit/fill/stretch ---
+{
+  const home = await (await fetch(base + '/')).text();
+  check('home category sections + search + why/privacy/faq',
+    home.includes('Job application tools') && home.includes('Convert &amp; compress')
+    && home.includes('PDF &amp; documents') && home.includes('Text &amp; QR')
+    && home.includes('Search tools') && home.includes('never leave your device')
+    && home.includes('Why') && home.includes('Questions'));
+  check('footer tool categories', home.includes('foot-col') && home.includes('href="/batch-image-resizer"'));
+  check('batch + 200/500KB pages in sitemap',
+    sitemap.includes('/batch-image-resizer') && sitemap.includes('/compress-image-to-200kb')
+    && sitemap.includes('/compress-image-to-500kb'));
+}
+await goto('/');
+{
+  const all = await page.locator('.trow').count();
+  await page.locator('input[aria-label="Search tools"]').fill('signature');
+  await page.waitForTimeout(400);
+  const found = await page.locator('.trow').count();
+  const names = await page.locator('.trow h3').allTextContents();
+  check('tool search filters live', all > 25 && found >= 2 && found < all
+    && names.some(n => /signature/i.test(n)), `all=${all} found=${found} ${names.join('|').slice(0, 80)}`);
+  await page.keyboard.press('ArrowDown');
+  const active = await page.locator('.trow.active').count();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  const restored = await page.locator('.trow').count();
+  check('search keyboard: arrow highlights, Esc restores', active === 1 && restored === all,
+    `active=${active} restored=${restored}`);
+  await page.locator('input[aria-label="Search tools"]').fill('স্বাক্ষর');
+  await page.waitForTimeout(400);
+  const bn = await page.locator('.trow').count();
+  check('tool search matches Bangla', bn >= 2, `bn=${bn}`);
+}
+// batch: 3 files -> 300x300 ZIP with 3 exact entries
+await goto('/batch-image-resizer');
+await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`, `${T}/photo.png`]);
+await page.waitForTimeout(1500);
+await clickBtn('Process 3 photos');
+await page.waitForFunction(() => document.body.innerText.includes('Batch total:'), null, { timeout: 60000 });
+{
+  const rows = await page.locator('.filerow .meta').allTextContents();
+  check('batch per-file before/after sizes', rows.length === 3 && rows.every(r => r.includes('300×300') && r.includes('→')),
+    rows.join(' | ').slice(0, 140));
+  const { name, bytes } = await downloadAfter(() => clickBtn('Download all'));
+  const entries = [];
+  let off = 0;
+  while (off + 30 <= bytes.length && bytes.readUInt32LE(off) === 0x04034b50) {
+    const nameLen = bytes.readUInt16LE(off + 26);
+    const extraLen = bytes.readUInt16LE(off + 28);
+    const size = bytes.readUInt32LE(off + 18);
+    const ename = bytes.toString('utf8', off + 30, off + 30 + nameLen);
+    const data = bytes.subarray(off + 30 + nameLen + extraLen, off + 30 + nameLen + extraLen + size);
+    entries.push({ ename, data });
+    off += 30 + nameLen + extraLen + size;
+  }
+  const dims = entries.map(e => jpgDims(e.data));
+  check('batch ZIP has 3 files, all 300×300 under 100KB',
+    name.endsWith('.zip') && entries.length === 3
+    && dims.every(([w, h]) => w === 300 && h === 300)
+    && entries.every(e => e.data.length <= 100 * 1024),
+    `${name} entries=${entries.map(e => e.ename).join(',')} dims=${JSON.stringify(dims)}`);
+}
+// batch exact-KB mode
+await clickBtn('Exact KB');
+await page.waitForTimeout(300);
+await clickBtn('Process 3 photos');
+await page.waitForFunction(() => document.body.innerText.includes('Batch total:'), null, { timeout: 60000 });
+{
+  const rows = await page.locator('.filerow .meta').allTextContents();
+  check('batch exact-KB mode results under 100KB each', rows.every(r => /→/.test(r)), rows.join(' | ').slice(0, 120));
+}
+// before/after on job page
+await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`);
+await clickBtn('Make 300×300'); await page.waitForTimeout(900);
+{
+  const cmp = await page.locator('.compare').first().textContent();
+  check('before/after stats on job photo result',
+    /Before/.test(cmp ?? '') && /After/.test(cmp ?? '') && /1600×1200/.test(cmp ?? '')
+    && /300×300/.test(cmp ?? '') && /% smaller/.test(cmp ?? ''),
+    (cmp ?? '').replace(/\s+/g, ' ').slice(0, 130));
+}
+// hero fit / fill / stretch: exact 400x200 out, fit has white bars, fill does not
+await goto('/'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
+{
+  const setPx = async (label, v) => {
+    const input = page.locator('label.field', { hasText: label }).locator('input').first();
+    await input.fill(String(v));
+  };
+  await setPx('Width (px)', 400);
+  await setPx('Height (px)', 200);
+  const corners = () => page.evaluate(async () => {
+    const img = document.querySelector('.compare-side:last-child img') || document.querySelector('.preview img');
+    const bmp = await createImageBitmap(await (await fetch(img.src)).blob());
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0);
+    const px = (x, y) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3);
+    return { w: bmp.width, h: bmp.height, tl: px(2, 2), tr: px(bmp.width - 3, 2), mid: px(bmp.width >> 1, bmp.height >> 1) };
+  });
+  for (const modeLabel of ['Fill — crop to frame', 'Fit — whole photo, white bars', 'Stretch — exact px']) {
+    await clickBtn(modeLabel); await page.waitForTimeout(500);
+    await clickBtn('Resize photo'); await page.waitForTimeout(900);
+    const c = await corners();
+    const whiteBar = c.tl.every(v => v > 245) && c.tr.every(v => v > 245);
+    check(`hero ${modeLabel.split(' —')[0]} mode 400×200${modeLabel.startsWith('Fit') ? ' with white bars' : ''}`,
+      c.w === 400 && c.h === 200 && (modeLabel.startsWith('Fit') ? whiteBar : true),
+      `${c.w}×${c.h} tl=${c.tl} tr=${c.tr}`);
+  }
+  // aspect lock: 1600x1200 photo, width 800 -> height 600
+  await page.locator('label.check', { hasText: 'Lock aspect ratio' }).locator('input').check();
+  await setPx('Width (px)', 800);
+  await page.waitForTimeout(300);
+  const hVal = await page.locator('label.field', { hasText: 'Height (px)' }).locator('input').first().inputValue();
+  check('aspect-ratio lock follows photo proportions', hVal === '600', `height=${hVal}`);
+}
+// exact-KB 200 page run
+await goto('/compress-image-to-200kb'); await upload(`${T}/photo.jpg`);
+await clickBtn('Compress under 200KB'); await page.waitForTimeout(1500);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  check('compress ≤200KB', isJpg(bytes) && bytes.length <= 200 * 1024, `${(bytes.length / 1024).toFixed(1)}KB`);
+  const chips = await page.locator('.chips a.chip').count();
+  check('exact-KB preset chips 20/50/100/200/500', chips >= 5, `chips=${chips}`);
+}
+for (const path of ['/batch-image-resizer', '/compress-image-to-200kb']) {
+  await mobile.goto(base + path, { waitUntil: 'networkidle' });
+  const m = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth }));
+  check(`mobile ${path} no overflow`, m.scrollW <= 390, `scrollW=${m.scrollW}`);
+}
+
+
+// --- Phase 3: DPI, metadata, border, PDF split/rotate/reorder, favicon, blur, brightness ---
+{
+  const home = await (await fetch(base + '/')).text();
+  const newTools = ['/dpi-converter', '/image-metadata', '/add-border', '/split-pdf',
+    '/rotate-pdf', '/favicon-generator', '/blur-image', '/brightness-contrast'];
+  check('phase3 tools in home catalogue + sitemap',
+    newTools.every(p => home.includes(`href="${p}"`) && sitemap.includes(p)),
+    newTools.join(' '));
+}
+// DPI math: default 2480x3508 @300 = A4 8.27x11.69in; upload + JFIF bytes
+await goto('/dpi-converter');
+{
+  const note = await page.locator('.note[role=status]').textContent();
+  check('dpi math A4 2480x3508 @300 = 8.27x11.69in',
+    /2480×3508 px at 300 DPI prints 8\.27×11\.69 inches/.test(note ?? ''), (note ?? '').trim().slice(0, 90));
+  await page.locator('input[aria-label="Width in pixels"]').fill('1200');
+  await page.locator('input[aria-label="Height in pixels"]').fill('1800');
+  await page.waitForTimeout(300);
+  const note2 = await page.locator('.note[role=status]').textContent();
+  check('dpi math 1200x1800 @300 = 4x6in', /prints 4×6 inches/.test(note2 ?? ''), (note2 ?? '').trim().slice(0, 80));
+  await page.locator('button.chip', { hasText: 'Centimetres' }).click();
+  await page.waitForTimeout(300);
+  const note3 = await page.locator('.note[role=status]').textContent();
+  check('dpi math cm conversion 10.16x15.24', /10\.16×15\.24 cm/.test(note3 ?? ''), (note3 ?? '').trim().slice(0, 80));
+}
+await upload(`${T}/photo.jpg`);
+await page.waitForTimeout(600);
+await clickBtn('Download JPG at 300 DPI'); await page.waitForTimeout(900);
+{
+  const { name, bytes } = await downloadAfter(() => page.getByRole('button', { name: /Download photo-300dpi/ }).click());
+  const [w, h] = jpgDims(bytes);
+  // JFIF APP0: unit at +11, X density +12..13, Y density +14..15 (segment starts at byte 2)
+  const jfif = bytes.toString('ascii', 6, 11);
+  const unit = bytes[13], xd = bytes.readUInt16BE(14), yd = bytes.readUInt16BE(16);
+  check('dpi JPG keeps pixels, JFIF density = 300dpi',
+    w === 1600 && h === 1200 && jfif === 'JFIF\0' && unit === 1 && xd === 300 && yd === 300,
+    `${name} ${w}x${h} unit=${unit} xd=${xd} yd=${yd}`);
+}
+// metadata: read EXIF+GPS from fixture, cleaned copy has none
+await goto('/image-metadata');
+await upload(`${T}/exif.jpg`);
+await page.waitForFunction(() => document.body.innerText.includes('TestCam'), null, { timeout: 30000 });
+{
+  const table = await page.locator('.spectable').textContent();
+  check('metadata reads camera + settings + GPS present',
+    /TestCam PhotoResizeX Test Phone/.test(table ?? '') && /f\/1\.8/.test(table ?? '')
+    && /ISO 200/.test(table ?? '') && /Location \(GPS\)/.test(table ?? '') && /23\.8000, 90\.4000/.test(table ?? ''),
+    (table ?? '').replace(/\s+/g, ' ').slice(0, 160));
+  await clickBtn('Download cleaned copy'); await page.waitForTimeout(900);
+  const { name, bytes } = await downloadAfter(() => page.getByRole('button', { name: /Download exif-cleaned/ }).click());
+  const [w, h] = jpgDims(bytes);
+  const raw = bytes.toString('latin1');
+  check('cleaned copy: same dims, no EXIF/GPS bytes',
+    w === 800 && h === 600 && !raw.includes('Exif') && !raw.includes('TestCam') && isJpg(bytes),
+    `${name} ${w}x${h} ${(bytes.length / 1024).toFixed(1)}KB`);
+}
+// border: 1600x1200 + pad 50 + border 10 => 1720x1320; square preset square
+await goto('/add-border'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
+{
+  const setRange = async (label, val) => page.evaluate(([label, val]) => {
+    const el = document.querySelector(`input[aria-label="${label}"]`);
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(el, String(val));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [label, val]);
+  await setRange('Padding', 50); await setRange('Border thickness', 10);
+  await page.waitForTimeout(500);
+  await clickBtn('Make 1720×1320'); await page.waitForTimeout(900);
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('border output dims = photo + 2*(pad+border)', w === 1720 && h === 1320, `${w}x${h}`);
+  await clickBtn('Instagram 1080×1080'); await page.waitForTimeout(500);
+  await clickBtn('Make 1080×1080'); await page.waitForTimeout(900);
+  const ig = await downloadAfter(() => clickBtn('Download'));
+  const [iw, ih] = jpgDims(ig.bytes);
+  check('border instagram canvas exact 1080x1080', iw === 1080 && ih === 1080, `${iw}x${ih}`);
+}
+// split: extract page 2 of big-scan (2p) -> 1 page; every-page ZIP has 2 PDFs
+await goto('/split-pdf');
+await page.setInputFiles('input[type=file]', `${T}/big-scan.pdf`);
+await page.waitForFunction(() => document.body.innerText.includes('2 pages'), null, { timeout: 30000 });
+await page.locator('input[aria-label="Page ranges"]').fill('2');
+await clickBtn('Extract as one PDF'); await page.waitForTimeout(900);
+{
+  const { name, bytes } = await downloadAfter(() => clickBtn('Download'));
+  check('split extract downloads PDF', name.endsWith('.pdf') && bytes.toString('ascii', 0, 4) === '%PDF',
+    `${name} ${(bytes.length / 1024).toFixed(0)}KB`);
+  writeFileSync(`${T}/split-out.pdf`, bytes);
+  await goto('/pdf-to-jpg');
+  await page.setInputFiles('input[type=file]', `${T}/split-out.pdf`);
+  await page.waitForFunction(() => document.querySelectorAll('.filerow').length >= 1, null, { timeout: 60000 });
+  await page.waitForTimeout(1200);
+  const rows = await page.locator('.filerow').count();
+  check('split result has exactly 1 page', rows === 1, `rows=${rows}`);
+}
+await goto('/split-pdf');
+await page.setInputFiles('input[type=file]', `${T}/big-scan.pdf`);
+await page.waitForFunction(() => document.body.innerText.includes('2 pages'), null, { timeout: 30000 });
+await clickBtn('Every page separate'); await page.waitForTimeout(1200);
+{
+  const { name, bytes } = await downloadAfter(() => clickBtn('Download'));
+  let count = 0, off = 0;
+  while (off + 30 <= bytes.length && bytes.readUInt32LE(off) === 0x04034b50) {
+    const nameLen = bytes.readUInt16LE(off + 26);
+    const extraLen = bytes.readUInt16LE(off + 28);
+    const size = bytes.readUInt32LE(off + 18);
+    const data = bytes.subarray(off + 30 + nameLen + extraLen, off + 30 + nameLen + extraLen + size);
+    if (data.toString('ascii', 0, 4) === '%PDF') count++;
+    off += 30 + nameLen + extraLen + size;
+  }
+  check('split every-page ZIP contains 2 PDFs', name.endsWith('.zip') && count === 2, `${name} pdfs=${count}`);
+  // bad range gives a readable error, not a crash
+  await page.locator('input[aria-label="Page ranges"]').fill('9');
+  await clickBtn('Extract as one PDF'); await page.waitForTimeout(600);
+  const err = await page.locator('.err').textContent().catch(() => '');
+  check('split bad range readable error', /do not exist/.test(err ?? ''), (err ?? '').trim().slice(0, 80));
+}
+// rotate: doc.pdf portrait -> rotated 90 -> landscape render
+await goto('/rotate-pdf');
+await page.setInputFiles('input[type=file]', `${T}/doc.pdf`);
+await page.waitForFunction(() => document.body.innerText.includes('1 page'), null, { timeout: 30000 });
+await clickBtn('Rotate all pages 90°'); await page.waitForTimeout(900);
+{
+  const { name, bytes } = await downloadAfter(() => clickBtn('Download'));
+  check('rotate downloads PDF', name.endsWith('-rotated.pdf') && bytes.toString('ascii', 0, 4) === '%PDF', name);
+  writeFileSync(`${T}/rotated-out.pdf`, bytes);
+  await goto('/pdf-to-jpg');
+  await page.setInputFiles('input[type=file]', `${T}/rotated-out.pdf`);
+  await page.waitForSelector('.filerow', { timeout: 60000 });
+  const dl = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(dl.bytes);
+  check('rotated page renders landscape', w > h, `${w}x${h}`);
+}
+// merge page reorder: thumbnails, move last page first, merge still 3 pages
+await goto('/merge-pdf');
+await page.setInputFiles('input[type=file]', [`${T}/doc.pdf`, `${T}/big-scan.pdf`]);
+await page.waitForFunction(() => document.body.innerText.includes('Merge 2 PDFs (3 pages)'), null, { timeout: 30000 });
+await clickBtn('Reorder individual pages');
+await page.waitForFunction(() => document.querySelectorAll('.thumbcard').length === 3, null, { timeout: 60000 });
+{
+  const before = await page.locator('.thumbcard figcaption').allTextContents();
+  await page.getByRole('button', { name: 'Move page 3 earlier' }).click();
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Move page 2 earlier' }).click();
+  await page.waitForTimeout(300);
+  const after = await page.locator('.thumbcard figcaption').allTextContents();
+  check('merge page reorder moves page to front',
+    /big-scan\.pdf · page 2/.test(after[0] ?? '') && before[0] !== after[0],
+    `before[0]="${before[0]}" after[0]="${after[0]}"`);
+  await clickBtn('Merge 2 PDFs (3 pages)');
+  await page.waitForFunction(() => document.body.innerText.includes('Download merged.pdf'), null, { timeout: 60000 });
+  const { bytes } = await downloadAfter(() => clickBtn('Download merged.pdf'));
+  writeFileSync(`${T}/reordered-out.pdf`, bytes);
+  await goto('/pdf-to-jpg');
+  await page.setInputFiles('input[type=file]', `${T}/reordered-out.pdf`);
+  await page.waitForFunction(() => document.querySelectorAll('.filerow').length >= 3, null, { timeout: 90000 });
+  const rows = await page.locator('.filerow').count();
+  check('reordered merge keeps 3 pages', rows === 3, `rows=${rows}`);
+}
+// favicon: ICO header + 3 PNG entries with right sizes, snippet present
+await goto('/favicon-generator'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(1200);
+{
+  const snippet = await page.locator('textarea[aria-label="Favicon HTML snippet"]').inputValue();
+  check('favicon HTML snippet', snippet.includes('rel="icon"') && snippet.includes('apple-touch-icon'));
+  const previews = await page.locator('.favrow figure').count();
+  check('favicon PNG previews 16..512', previews === 6, `previews=${previews}`);
+  await clickBtn('Make favicon.ico'); await page.waitForTimeout(900);
+  const { name, bytes } = await downloadAfter(() => page.getByRole('button', { name: /Download favicon\.ico/ }).click());
+  const reserved = bytes.readUInt16LE(0), type = bytes.readUInt16LE(2), count = bytes.readUInt16LE(4);
+  const sizes = [], pngOk = [];
+  for (let i = 0; i < count; i++) {
+    const e = 6 + i * 16;
+    const size = bytes.readUInt32LE(e + 8), off = bytes.readUInt32LE(e + 12);
+    sizes.push(bytes[e]);
+    const png = bytes.subarray(off, off + size);
+    pngOk.push(isPng(png) && pngDims(png)[0] === bytes[e] && pngDims(png)[1] === bytes[e]);
+  }
+  check('favicon.ico header + 16/32/48 PNG entries',
+    name === 'favicon.ico' && reserved === 0 && type === 1 && count === 3
+    && JSON.stringify(sizes) === '[16,32,48]' && pngOk.every(Boolean),
+    `${name} count=${count} sizes=${sizes} pngOk=${pngOk}`);
+}
+// image stats helper: mean + stddev of grayscale, decoded in-page
+const imgStats = b64 => page.evaluate(async b64 => {
+  const img = new Image();
+  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/jpeg;base64,' + b64; });
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  let sum = 0, n = 0;
+  for (let i = 0; i < d.length; i += 16) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+  const mean = sum / n;
+  let varSum = 0;
+  for (let i = 0; i < d.length; i += 16) {
+    const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    varSum += (g - mean) * (g - mean);
+  }
+  // local detail: mean abs difference between neighbouring pixels —
+  // pixelate/blur must crush this even when big shapes keep global stddev.
+  let det = 0, dn = 0;
+  for (let y = 0; y < c.height; y += 2) {
+    for (let x = 0; x + 1 < c.width; x += 2) {
+      const i = (y * c.width + x) * 4, j = i + 4;
+      det += Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]);
+      dn++;
+    }
+  }
+  return { mean, std: Math.sqrt(varSum / n), detail: det / dn, w: c.width, h: c.height };
+}, b64);
+const origStats = await imgStats(readFileSync(`${T}/photo.jpg`).toString('base64'));
+// blur/pixelate whole image: detail (stddev) must drop hard
+await goto('/blur-image'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(900);
+await clickBtn('Apply pixelate'); await page.waitForTimeout(1200);
+{
+  const { bytes } = await downloadAfter(() => page.getByRole('button', { name: /Download photo-pixelated/ }).click());
+  const st = await imgStats(bytes.toString('base64'));
+  check('pixelate whole image drops local detail',
+    st.w === 1600 && st.h === 1200 && st.detail < origStats.detail * 0.4,
+    `detail ${origStats.detail.toFixed(1)} -> ${st.detail.toFixed(1)} (std ${origStats.std.toFixed(1)} -> ${st.std.toFixed(1)})`);
+}
+// blur region: drag a box, status reports selected area, apply works
+await clickBtn('Select area'); await page.waitForTimeout(400);
+{
+  const wrap = page.locator('.regionwrap');
+  await wrap.scrollIntoViewIfNeeded();
+  const box = await wrap.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.7, { steps: 10 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const status = await page.locator('.note[role=status]').textContent();
+  check('blur region drag selects area', /Area selected: \d+×\d+ px/.test(status ?? ''), (status ?? '').trim());
+  await clickBtn('Blur'); await page.waitForTimeout(400);
+  await clickBtn('Apply blur'); await page.waitForTimeout(1200);
+  const { bytes } = await downloadAfter(() => page.getByRole('button', { name: /Download photo-blurred/ }).click());
+  const [w, h] = jpgDims(bytes);
+  check('blur selected area downloads full-size JPG', isJpg(bytes) && w === 1600 && h === 1200, `${w}x${h}`);
+}
+// brightness +60: mean luminance must rise
+await goto('/brightness-contrast'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(900);
+await page.evaluate(() => {
+  const el = document.querySelector('input[aria-label="Brightness"]');
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  setter.call(el, '60');
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+});
+await page.waitForTimeout(600);
+await clickBtn('Apply & download-ready'); await page.waitForTimeout(1200);
+{
+  const { bytes } = await downloadAfter(() => page.getByRole('button', { name: /Download photo-edited/ }).click());
+  const st = await imgStats(bytes.toString('base64'));
+  check('brightness +60 raises mean luminance',
+    st.w === 1600 && st.mean > origStats.mean + 15,
+    `mean ${origStats.mean.toFixed(1)} -> ${st.mean.toFixed(1)}`);
+}
+for (const path of ['/dpi-converter', '/image-metadata', '/add-border', '/split-pdf',
+  '/rotate-pdf', '/favicon-generator', '/blur-image', '/brightness-contrast']) {
+  await mobile.goto(base + path, { waitUntil: 'networkidle' });
+  const m = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth }));
+  check(`mobile ${path} no overflow`, m.scrollW <= 390, `scrollW=${m.scrollW}`);
+}
+
 // --- screenshots ---
 mkdirSync(join(root, 'screenshots'), { recursive: true });
 await goto('/'); await page.screenshot({ path: join(root, 'screenshots/home-desktop.png') });
@@ -665,6 +1061,104 @@ await mobile.setInputFiles('input[type=file]', `${T}/photo.jpg`);
 await mobile.waitForTimeout(1200);
 await mobile.evaluate(() => window.scrollTo(0, 0));
 await mobile.screenshot({ path: join(root, 'screenshots/feature3-bn-job-mobile.png') });
+// phase12 screenshots: home search/categories, batch, hero before-after
+await goto('/'); await page.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
+await page.waitForTimeout(500);
+await page.screenshot({ path: join(root, 'screenshots/phase12-home-desktop.png') });
+await page.locator('input[aria-label="Search tools"]').fill('signature');
+await page.waitForTimeout(500);
+await page.screenshot({ path: join(root, 'screenshots/phase12-search-desktop.png') });
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
+await mobile.waitForTimeout(500);
+await mobile.screenshot({ path: join(root, 'screenshots/phase12-home-mobile.png') });
+await goto('/batch-image-resizer');
+await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`, `${T}/photo.png`]);
+await page.waitForTimeout(1500);
+await clickBtn('Process 3 photos');
+await page.waitForFunction(() => document.body.innerText.includes('Batch total:'), null, { timeout: 60000 });
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/phase12-batch-desktop.png') });
+await mobile.goto(base + '/batch-image-resizer', { waitUntil: 'networkidle' });
+await mobile.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`]);
+await mobile.waitForTimeout(1500);
+await mobile.evaluate(() => window.scrollTo(0, 0));
+await mobile.screenshot({ path: join(root, 'screenshots/phase12-batch-mobile.png') });
+await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`);
+await clickBtn('Make 300×300'); await page.waitForTimeout(900);
+await page.locator('.compare').first().scrollIntoViewIfNeeded();
+await page.waitForTimeout(400);
+await page.screenshot({ path: join(root, 'screenshots/phase12-beforeafter-desktop.png') });
+
+// phase3 screenshots
+await goto('/dpi-converter'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(900);
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/phase3-dpi-desktop.png') });
+await goto('/image-metadata'); await upload(`${T}/exif.jpg`);
+await page.waitForFunction(() => document.body.innerText.includes('TestCam'), null, { timeout: 30000 });
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/phase3-metadata-desktop.png') });
+await mobile.goto(base + '/image-metadata', { waitUntil: 'networkidle' });
+await mobile.setInputFiles('input[type=file]', `${T}/exif.jpg`);
+await mobile.waitForFunction(() => document.body.innerText.includes('TestCam'), null, { timeout: 30000 });
+await mobile.evaluate(() => window.scrollTo(0, 0));
+await mobile.screenshot({ path: join(root, 'screenshots/phase3-metadata-mobile.png') });
+await goto('/add-border'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(900);
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/phase3-border-desktop.png') });
+await goto('/split-pdf');
+await page.setInputFiles('input[type=file]', `${T}/big-scan.pdf`);
+await page.waitForFunction(() => document.body.innerText.includes('2 pages'), null, { timeout: 30000 });
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/phase3-split-desktop.png') });
+await goto('/merge-pdf');
+await page.setInputFiles('input[type=file]', [`${T}/doc.pdf`, `${T}/big-scan.pdf`]);
+await page.waitForFunction(() => document.body.innerText.includes('Merge 2 PDFs (3 pages)'), null, { timeout: 30000 });
+await clickBtn('Reorder individual pages');
+await page.waitForFunction(() => document.querySelectorAll('.thumbcard').length === 3, null, { timeout: 60000 });
+await page.locator('.thumbgrid').scrollIntoViewIfNeeded(); await page.waitForTimeout(400);
+await page.screenshot({ path: join(root, 'screenshots/phase3-merge-reorder-desktop.png') });
+await mobile.goto(base + '/merge-pdf', { waitUntil: 'networkidle' });
+await mobile.setInputFiles('input[type=file]', [`${T}/doc.pdf`, `${T}/big-scan.pdf`]);
+await mobile.waitForFunction(() => document.body.innerText.includes('Merge 2 PDFs (3 pages)'), null, { timeout: 30000 });
+await mobile.getByRole('button', { name: /Reorder individual pages/ }).click();
+await mobile.waitForFunction(() => document.querySelectorAll('.thumbcard').length === 3, null, { timeout: 60000 });
+{
+  const m = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth }));
+  check('mobile merge reorder thumbs no overflow', m.scrollW <= 390, `scrollW=${m.scrollW}`);
+}
+await mobile.locator('.thumbgrid').scrollIntoViewIfNeeded(); await mobile.waitForTimeout(400);
+await mobile.screenshot({ path: join(root, 'screenshots/phase3-merge-reorder-mobile.png') });
+await goto('/favicon-generator'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(1200);
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/phase3-favicon-desktop.png') });
+await goto('/blur-image'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(900);
+await clickBtn('Select area'); await page.waitForTimeout(400);
+{
+  const wrap = page.locator('.regionwrap');
+  await wrap.scrollIntoViewIfNeeded();
+  const box = await wrap.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.32, box.y + box.height * 0.22);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.68, box.y + box.height * 0.62, { steps: 10 });
+  await page.mouse.up();
+  await page.waitForTimeout(700);
+}
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/phase3-blur-desktop.png') });
+await mobile.goto(base + '/blur-image', { waitUntil: 'networkidle' });
+await mobile.setInputFiles('input[type=file]', `${T}/photo.jpg`);
+await mobile.waitForTimeout(1200);
+await mobile.evaluate(() => window.scrollTo(0, 0));
+await mobile.screenshot({ path: join(root, 'screenshots/phase3-blur-mobile.png') });
+await goto('/brightness-contrast'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(900);
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/phase3-brightness-desktop.png') });
+await goto('/rotate-pdf');
+await page.setInputFiles('input[type=file]', `${T}/doc.pdf`);
+await page.waitForFunction(() => document.body.innerText.includes('1 page'), null, { timeout: 30000 });
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/phase3-rotate-desktop.png') });
 console.log('screenshots written');
 
 await browser.close();

@@ -64,3 +64,24 @@ for pno in range(2):
     scan_pages.append(pg)
 scan_pages[0].save('/tmp/pt-test/big-scan.pdf', save_all=True, append_images=scan_pages[1:], quality=96)
 print('fixtures done')
+# Phase 3: photo carrying real EXIF + GPS the metadata tool must read,
+# and the cleaned copy must provably drop.
+from PIL.ExifTags import IFD
+from PIL.TiffImagePlugin import IFDRational
+eximg = Image.new('RGB', (800, 600), (120, 160, 200))
+ed = ImageDraw.Draw(eximg)
+ed.rectangle([100, 100, 700, 500], fill=(200, 120, 60))
+ex = eximg.getexif()
+ex[271] = 'TestCam'
+ex[272] = 'PhotoResizeX Test Phone'
+ex[306] = '2026:12:20 02:30:00'
+exif_ifd = ex.get_ifd(IFD.Exif)
+exif_ifd[36867] = '2026:12:20 02:30:00'
+exif_ifd[33434] = IFDRational(1, 125)
+exif_ifd[33437] = IFDRational(18, 10)
+exif_ifd[34855] = 200
+gps = ex.get_ifd(IFD.GPSInfo)
+gps[1] = 'N'; gps[2] = (IFDRational(23, 1), IFDRational(48, 1), IFDRational(0, 1))
+gps[3] = 'E'; gps[4] = (IFDRational(90, 1), IFDRational(24, 1), IFDRational(0, 1))
+eximg.save('/tmp/pt-test/exif.jpg', quality=92, exif=ex.tobytes())
+print('exif fixture done')

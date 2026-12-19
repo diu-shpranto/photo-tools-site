@@ -236,13 +236,13 @@ export function drawContain(ctx: CanvasRenderingContext2D, img: ImageBitmap, w: 
  * already-exact canvas; if even q0.35 overflows, dimensions shrink only
  * as a last resort so the KB ceiling always holds.
  */
-export async function encodeUnderKB(canvas: HTMLCanvasElement, targetKB: number): Promise<{ blob: Blob; width: number; height: number }> {
+export async function encodeUnderKB(canvas: HTMLCanvasElement, targetKB: number, maxQuality = 0.97): Promise<{ blob: Blob; width: number; height: number }> {
   const target = targetKB * 1024;
   let current = canvas;
   for (let attempt = 0; attempt < 8; attempt++) {
-    const top = await canvasToBlob(current, 'image/jpeg', 0.97);
+    const top = await canvasToBlob(current, 'image/jpeg', maxQuality);
     if (top.size <= target) return { blob: top, width: current.width, height: current.height };
-    let lo = 0.35, hi = 0.97, best: Blob | null = null;
+    let lo = 0.35, hi = maxQuality, best: Blob | null = null;
     for (let i = 0; i < 12; i++) {
       const q = (lo + hi) / 2;
       const blob = await canvasToBlob(current, 'image/jpeg', q);
@@ -376,3 +376,73 @@ export const PASSPORT_SIZES = [
   { id: '2x2', label: '2 × 2 inch', mm: [50.8, 50.8] as const, note: 'US passport & visa' },
 ];
 export const mmToPx = (mm: number, dpi = 300) => Math.round((mm / 25.4) * dpi);
+
+/**
+ * Set the JFIF density (DPI) bytes of a JPEG without re-encoding the
+ * pixels. Canvas JPEGs carry a JFIF APP0 segment with density unit 0
+ * (aspect ratio only, usually 1×1); we rewrite unit=1 (dots per inch)
+ * and X/Y density = dpi, so print software reads the intended size.
+ * If the JPEG has no JFIF segment, one is inserted after the SOI marker.
+ */
+export async function setJpegDpi(blob: Blob, dpi: number): Promise<Blob> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const d = Math.max(1, Math.min(65535, Math.round(dpi)));
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return blob; // not a JPEG
+  // Walk segments looking for APP0 "JFIF\0".
+  let i = 2;
+  while (i + 4 <= bytes.length && bytes[i] === 0xff) {
+    const marker = bytes[i + 1];
+    if (marker === 0xda || marker === 0xd9) break; // start of scan / EOI
+    const len = (bytes[i + 2] << 8) | bytes[i + 3];
+    if (marker === 0xe0 && len >= 16 &&
+      String.fromCharCode(...bytes.subarray(i + 4, i + 9)) === 'JFIF\0') {
+      const out = new Uint8Array(bytes);
+      out[i + 11] = 1; // density unit: dots per inch
+      out[i + 12] = d >> 8; out[i + 13] = d & 0xff; // X density
+      out[i + 14] = d >> 8; out[i + 15] = d & 0xff; // Y density
+      return new Blob([out as BlobPart], { type: 'image/jpeg' });
+    }
+    i += 2 + len;
+  }
+  // No JFIF segment — insert a minimal APP0 right after SOI.
+  const app0 = new Uint8Array([
+    0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, // APP0, len 16, "JFIF\0"
+    0x01, 0x01, 0x01, d >> 8, d & 0xff, d >> 8, d & 0xff, 0x00, 0x00,
+  ]);
+  const out = new Uint8Array(bytes.length + app0.length);
+  out.set(bytes.subarray(0, 2), 0);
+  out.set(app0, 2);
+  out.set(bytes.subarray(2), 2 + app0.length);
+  return new Blob([out as BlobPart], { type: 'image/jpeg' });
+}
+
+/**
+ * Dependency-free .ico writer: PNG-compressed entries (16/32/48…),
+ * the format every modern browser and Windows accept.
+ */
+export async function makeIco(pngs: { size: number; blob: Blob }[]): Promise<Blob> {
+  const entries = await Promise.all(pngs.map(async p => ({
+    size: p.size, data: new Uint8Array(await p.blob.arrayBuffer()),
+  })));
+  const header = new DataView(new ArrayBuffer(6));
+  header.setUint16(0, 0, true); // reserved
+  header.setUint16(2, 1, true); // type: icon
+  header.setUint16(4, entries.length, true);
+  const parts: BlobPart[] = [header.buffer];
+  let offset = 6 + entries.length * 16;
+  for (const e of entries) {
+    const dir = new DataView(new ArrayBuffer(16));
+    dir.setUint8(0, e.size >= 256 ? 0 : e.size); // width (0 = 256)
+    dir.setUint8(1, e.size >= 256 ? 0 : e.size); // height
+    dir.setUint8(2, 0); // palette colours
+    dir.setUint8(3, 0); // reserved
+    dir.setUint16(4, 1, true); // colour planes
+    dir.setUint16(6, 32, true); // bits per pixel
+    dir.setUint32(8, e.data.length, true);
+    dir.setUint32(12, offset, true);
+    parts.push(dir.buffer);
+    offset += e.data.length;
+  }
+  for (const e of entries) parts.push(e.data as BlobPart);
+  return new Blob(parts, { type: 'image/x-icon' });
+}

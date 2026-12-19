@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Dropzone, usePhotos, makeResult, plural, useAutoScroll, type Result } from '../components';
+import { Dropzone, usePhotos, makeResult, plural, sizeChange, useAutoScroll, type Result } from '../components';
 import { makeCanvas, canvasToBlob, drawStretch, baseName, fmtKB, downloadBlob } from '../core/image';
 import { imagesToPdf } from '../core/pdf';
+import { makeZip } from '../core/zip';
 
 type Fmt = 'image/jpeg' | 'image/png' | 'image/webp';
 const EXT: Record<Fmt, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -56,6 +57,14 @@ export function FormatConvert({ fixed, title, hint }: { fixed?: Fmt; title: stri
             </button>
             <button className="minibtn plain" onClick={() => { clear(); setResults(new Map()); }}>Clear</button>
           </div>
+          {results.size > 1 && (
+            <div className="row">
+              <button className="btn ghost" style={{ flex: 1, marginTop: 0 }} onClick={async () => {
+                const entries = [...results.values()].map(r => ({ name: r.filename, blob: r.blob }));
+                downloadBlob(await makeZip(entries), `converted-${EXT[out]}.zip`);
+              }}>Download all {plural(results.size, 'file')} (ZIP)</button>
+            </div>
+          )}
         </div>
         <div className="filelist">
           {items.map(item => (
@@ -64,7 +73,9 @@ export function FormatConvert({ fixed, title, hint }: { fixed?: Fmt; title: stri
               <div className="grow">
                 <div className="name">{item.file.name}</div>
                 <div className="meta">{item.error ?? (item.photo
-                  ? `${item.photo.width}×${item.photo.height} · ${fmtKB(item.photo.size)}${results.get(item.id) ? ` → ${fmtKB(results.get(item.id)!.blob.size)}` : ''}`
+                  ? <>{item.photo.width}×{item.photo.height} · {fmtKB(item.photo.size)}{results.get(item.id)
+                    ? <> → <b>{fmtKB(results.get(item.id)!.blob.size)}</b> · <span className="ok">{sizeChange(item.photo.size, results.get(item.id)!.blob.size)}</span></>
+                    : ''}</>
                   : '')}</div>
               </div>
               {results.get(item.id) && (

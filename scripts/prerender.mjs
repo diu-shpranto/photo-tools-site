@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // TODO: replace with the real domain once Pranto buys it (keep in sync with src/config.ts SITE_ORIGIN).
-const ORIGIN = 'https://photolab.example';
+const ORIGIN = 'https://photoresizex.example';
 const template = readFileSync(join(root, 'dist/index.html'), 'utf8');
 const { render, ROUTES } = await import(join(root, 'dist-ssr/entry-server.js'));
 

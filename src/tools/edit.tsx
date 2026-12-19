@@ -19,7 +19,8 @@ export function Passport() {
       const pw = pw0, ph = ph0;
       const c = renderCropCanvas(photo, pw, ph, crop);
       const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
-      setSingle(makeResult(blob, `passport-${sizeId}.jpg`, `${size.label} · ${pw}×${ph} px at 300 DPI`));
+      setSingle(makeResult(blob, `passport-${sizeId}.jpg`, `${size.label} · ${pw}×${ph} px at 300 DPI`, undefined,
+        { origW: photo.width, origH: photo.height, origSize: photo.size, outW: pw, outH: ph, beforeUrl: previewUrl || undefined }));
       // 4×6 inch print sheet at 300 DPI with as many copies as fit.
       const SW = 1200, SH = 1800, gap = 24;
       const cols = Math.floor((SW + gap) / (pw + gap)), rows = Math.floor((SH + gap) / (ph + gap));

@@ -1,23 +1,28 @@
 import React, { useState } from 'react';
-import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, CropStage, useCropState, kbNote, plural, useAutoScroll, type Result } from '../components';
+import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, CropStage, useCropState, kbNote, plural, sizeChange, useAutoScroll, type Result } from '../components';
 import { makeCanvas, canvasToBlob, encodeUnderKB, drawStretch, renderCropCanvas, baseName, fmtKB, downloadBlob, type CropState } from '../core/image';
 import { FORM_PRESETS, FormPresetPicker, type FormPreset } from './jobform';
+import { makeZip } from '../core/zip';
 
-async function renderResized(photo: Parameters<typeof renderCropCanvas>[0], w: number, h: number, cover: boolean, crop: CropState) {
-  if (cover) return renderCropCanvas(photo, w, h, crop);
+type FitMode = 'fill' | 'fit' | 'stretch';
+
+async function renderResized(photo: Parameters<typeof renderCropCanvas>[0], w: number, h: number, mode: FitMode, crop: CropState) {
+  if (mode === 'fill') return renderCropCanvas(photo, w, h, crop);
+  if (mode === 'fit') return renderCropCanvas(photo, w, h, crop, { contain: true });
   const [c, ctx] = makeCanvas(w, h);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
   drawStretch(ctx, photo.bitmap, w, h);
   return c;
 }
 
-/** Hero photo resizer: presets + custom px + optional exact-KB ceiling. */
+/** Hero photo resizer: presets + custom px + fit/fill/stretch + exact-KB ceiling. */
 export function HeroResizer({ bn }: { bn?: boolean }) {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [w, setW] = useState(300); const [h, setH] = useState(300);
   const [kb, setKb] = useState(100); const [useKb, setUseKb] = useState(true);
-  const [cover, setCover] = useState(true);
-  const { crop, setCrop, resetCrop } = useCropState(photo, Math.max(1, w), Math.max(1, h));
+  const [mode, setMode] = useState<FitMode>('fill');
+  const [lockRatio, setLockRatio] = useState(false);
+  const { crop, setCrop, resetCrop } = useCropState(photo, Math.max(1, w), Math.max(1, h), 0.5, mode === 'fit');
   const [activePreset, setActivePreset] = useState('300×300 job photo');
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
@@ -28,19 +33,29 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
     setW(pw); setH(ph);
     if (pkb) { setKb(pkb); setUseKb(true); } else setUseKb(false);
   };
+  // Aspect lock keeps the photo's own proportions while typing px.
+  const ratio = photo ? photo.width / photo.height : w / Math.max(1, h);
+  const setWidth = (v: number) => { setW(v); setActivePreset(''); if (lockRatio && v > 0) setH(Math.max(1, Math.round(v / ratio))); };
+  const setHeight = (v: number) => { setH(v); setActivePreset(''); if (lockRatio && v > 0) setW(Math.max(1, Math.round(v * ratio))); };
 
   const run = async () => {
     if (!photo) return;
     setWorking(true);
     try {
-      const canvas = await renderResized(photo, Math.max(1, w), Math.max(1, h), cover, crop);
+      const canvas = await renderResized(photo, Math.max(1, w), Math.max(1, h), mode, crop);
+      const compare = (outW: number, outH: number) => ({
+        origW: photo.width, origH: photo.height, origSize: photo.size, outW, outH,
+        beforeUrl: previewUrl || undefined,
+      });
       if (useKb) {
         const out = await encodeUnderKB(canvas, Math.max(1, kb));
         setResult(makeResult(out.blob, `${baseName(photo.name)}-${out.width}x${out.height}.jpg`,
-          `${out.width}×${out.height} px JPG, under ${kb}KB`, kbNote(out.blob.size, kb, photo.size)));
+          `${out.width}×${out.height} px JPG, under ${kb}KB`, kbNote(out.blob.size, kb, photo.size),
+          compare(out.width, out.height)));
       } else {
         const blob = await canvasToBlob(canvas, 'image/jpeg', 0.95);
-        setResult(makeResult(blob, `${baseName(photo.name)}-${w}x${h}.jpg`, `${w}×${h} px JPG`));
+        setResult(makeResult(blob, `${baseName(photo.name)}-${w}x${h}.jpg`, `${w}×${h} px JPG`,
+          undefined, compare(Math.max(1, w), Math.max(1, h))));
       }
     } finally { setWorking(false); }
   };
@@ -51,11 +66,13 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
       buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
     <div className="chips">
       {([['300×300 job photo', 300, 300, 100], ['300×80 signature', 300, 80, 60],
-        ['Under 100KB', 600, 600, 100], ['Under 50KB', 600, 600, 50]] as [string, number, number, number][]).map(([label, pw, ph, pkb]) => (
+        ['Under 100KB', 600, 600, 100], ['Under 50KB', 600, 600, 50],
+        ['Under 200KB', 800, 800, 200], ['Under 500KB', 1200, 1200, 500]] as [string, number, number, number][]).map(([label, pw, ph, pkb]) => (
         <button key={label} className={'chip' + (activePreset === label ? ' on' : '')}
           onClick={() => preset(label, pw, ph, pkb)}>{label}</button>
       ))}
       <a className="chip" href="/passport-size-photo-maker">Passport size</a>
+      <a className="chip" href="/batch-image-resizer">Many photos? Batch →</a>
     </div>
     {busy && <p className="note">{busy}</p>}
     <ErrorBox error={error} />
@@ -63,18 +80,26 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
       <div className="panel" style={{ marginTop: 22 }} ref={panelRef}>
         <h2>Resize it</h2>
         <PhotoMeta photo={photo} />
-        {cover
+        {mode !== 'stretch'
           ? <CropStage photo={photo} w={Math.max(1, w)} h={Math.max(1, h)} crop={crop} setCrop={setCrop}
-              resetCrop={resetCrop} kbLimit={useKb ? kb : null} previewUrl={previewUrl} />
-          : previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
+              resetCrop={resetCrop} contain={mode === 'fit'} kbLimit={useKb ? kb : null} previewUrl={previewUrl} />
+          : previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" />
+              <div className="meta">Stretch mode: the whole photo is squeezed to exactly {w}×{h} px — shapes may distort.</div></div>}
         <div className="controls">
+          <div className="chips" style={{ marginTop: 0 }} role="group" aria-label="Framing mode">
+            {([['fill', 'Fill — crop to frame'], ['fit', 'Fit — whole photo, white bars'],
+              ['stretch', 'Stretch — exact px']] as [FitMode, string][]).map(([m, label]) => (
+              <button key={m} className={'chip' + (mode === m ? ' on' : '')} onClick={() => setMode(m)}>{label}</button>
+            ))}
+          </div>
           <div className="row">
-            <label className="field">Width (px)<input type="number" min={1} value={w} onChange={e => setW(+e.target.value)} /></label>
-            <label className="field">Height (px)<input type="number" min={1} value={h} onChange={e => setH(+e.target.value)} /></label>
+            <label className="field">Width (px)<input type="number" min={1} value={w} onChange={e => setWidth(+e.target.value)} /></label>
+            <label className="field">Height (px)<input type="number" min={1} value={h} onChange={e => setHeight(+e.target.value)} /></label>
             <label className="field">Max size (KB)<input type="number" min={1} value={kb} disabled={!useKb} onChange={e => setKb(+e.target.value)} /></label>
           </div>
+          <label className="check"><input type="checkbox" checked={lockRatio} onChange={e => setLockRatio(e.target.checked)} />
+            Lock aspect ratio (keep the photo's proportions)</label>
           <label className="check"><input type="checkbox" checked={useKb} onChange={e => setUseKb(e.target.checked)} /> Keep the file under the KB limit</label>
-          <label className="check"><input type="checkbox" checked={cover} onChange={e => setCover(e.target.checked)} /> Crop to fill (no stretching)</label>
           <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Resize photo'}</button>
         </div>
         {result && <ResultPreview result={result} />}
@@ -96,9 +121,10 @@ export function ExactKb({ targetKB, bn }: { targetKB: number; bn?: boolean }) {
       const [c, ctx] = makeCanvas(photo.width, photo.height);
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(photo.bitmap, 0, 0);
-      const out = await encodeUnderKB(c, targetKB);
+      const out = await encodeUnderKB(c, targetKB, 0.92);
       setResult(makeResult(out.blob, `${baseName(photo.name)}-under-${targetKB}kb.jpg`,
-        `${out.width}×${out.height} px JPG, under ${targetKB}KB`, kbNote(out.blob.size, targetKB, photo.size)));
+        `${out.width}×${out.height} px JPG, under ${targetKB}KB`, kbNote(out.blob.size, targetKB, photo.size),
+        { origW: photo.width, origH: photo.height, origSize: photo.size, outW: out.width, outH: out.height, beforeUrl: previewUrl || undefined }));
     } finally { setWorking(false); }
   };
   return (
@@ -112,6 +138,14 @@ export function ExactKb({ targetKB, bn }: { targetKB: number; bn?: boolean }) {
           hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC — সবই চলবে।' : 'JPG, PNG, WebP or HEIC — converted on your device.'}
           buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
       </div>
+      {!bn && (
+        <div className="chips">
+          {[20, 50, 100, 200, 500].map(v => (
+            <a key={v} className={'chip' + (v === targetKB ? ' on' : '')} href={`/compress-image-to-${v}kb`}>Under {v}KB</a>
+          ))}
+          <a className="chip" href="/batch-image-resizer">Many photos? Batch →</a>
+        </div>
+      )}
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
       {photo && (
@@ -143,7 +177,8 @@ export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb
       const c = renderCropCanvas(photo, w, h, crop, { contain: cleanWhite, cleanWhite });
       const out = await encodeUnderKB(c, kb);
       setResult(makeResult(out.blob, `${noun.replace(/\s+/g, '-')}-${w}x${h}.jpg`,
-        `${out.width}×${out.height} px JPG, under ${kb}KB`, kbNote(out.blob.size, kb, photo.size)));
+        `${out.width}×${out.height} px JPG, under ${kb}KB`, kbNote(out.blob.size, kb, photo.size),
+        { origW: photo.width, origH: photo.height, origSize: photo.size, outW: out.width, outH: out.height, beforeUrl: previewUrl || undefined }));
     } finally { setWorking(false); }
   };
   return (
@@ -216,6 +251,14 @@ export function Compressor() {
             <button className="btn" style={{ flex: 1 }} disabled={working} onClick={run}>{working ? 'Compressing…' : `Compress ${plural(items.filter(i => i.photo).length, 'photo')}`}</button>
             <button className="minibtn plain" onClick={() => { clear(); setResults(new Map()); }}>Clear</button>
           </div>
+          {results.size > 0 && (
+            <div className="row">
+              <button className="btn ghost" style={{ flex: 1, marginTop: 0 }} onClick={async () => {
+                const entries = [...results.values()].map(r => ({ name: r.filename, blob: r.blob }));
+                downloadBlob(await makeZip(entries), 'compressed-photos.zip');
+              }}>Download all {plural(results.size, 'file')} (ZIP)</button>
+            </div>
+          )}
         </div>
         <div className="filelist">
           {items.map(item => (
@@ -224,7 +267,9 @@ export function Compressor() {
               <div className="grow">
                 <div className="name">{item.file.name}</div>
                 <div className="meta">{item.error ?? (item.photo
-                  ? `${item.photo.width}×${item.photo.height} · ${fmtKB(item.photo.size)}${results.get(item.id) ? ` → ${fmtKB(results.get(item.id)!.blob.size)}` : ''}`
+                  ? <>{item.photo.width}×{item.photo.height} · {fmtKB(item.photo.size)}{results.get(item.id)
+                    ? <> → <b>{fmtKB(results.get(item.id)!.blob.size)}</b> · <span className="ok">{sizeChange(item.photo.size, results.get(item.id)!.blob.size)}</span></>
+                    : ''}</>
                   : '')}</div>
               </div>
               {results.get(item.id) && (

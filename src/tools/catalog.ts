@@ -40,6 +40,8 @@ export const CATEGORIES: ToolCategory[] = [
       { name: 'JPG to PNG', desc: 'Bulk format conversion, no queue, no account.', href: '/jpg-to-png', keywords: 'jpg png convert format' },
       { name: 'PNG to JPG', desc: 'Heavy PNGs turned into light JPGs, in batch.', href: '/png-to-jpg', keywords: 'png jpg convert smaller' },
       { name: 'WebP converter', desc: 'To and from WebP for lighter web pages.', href: '/webp-converter', keywords: 'webp jpg png convert website' },
+      { name: 'DPI converter', desc: 'Pixels to print inches/cm at 72–600 DPI, DPI written into JPG.', href: '/dpi-converter', keywords: 'dpi print size inch cm 300dpi ছাপা মাপ' },
+      { name: 'Favicon generator', desc: 'Logo to favicon.ico plus every PNG size, with HTML snippet.', href: '/favicon-generator', keywords: 'favicon ico website icon logo' },
     ],
   },
   {
@@ -51,6 +53,10 @@ export const CATEGORIES: ToolCategory[] = [
       { name: 'Add text to photo', desc: 'Name, date or caption written on the photo.', href: '/add-text-to-photo', keywords: 'text caption নাম তারিখ লেখা' },
       { name: 'Collage maker', desc: 'Side-by-side and grid collages in seconds.', href: '/collage-maker', keywords: 'collage জোড়া grid before after' },
       { name: 'Social media sizes', desc: 'Facebook cover, profile pic, YouTube thumbnail.', href: '/social-media-image-size', keywords: 'facebook cover youtube thumbnail instagram size' },
+      { name: 'Add border & padding', desc: 'White padding, thin border, exact canvas sizes.', href: '/add-border', keywords: 'border padding frame instagram সাদা কিনারা' },
+      { name: 'Blur & pixelate', desc: 'Hide a face, plate or NID number before sharing.', href: '/blur-image', keywords: 'blur pixelate hide face plate nid ঝাপসা লুকানো' },
+      { name: 'Brightness & contrast', desc: 'Fix dark photos and washed-out scans with sliders.', href: '/brightness-contrast', keywords: 'brightness contrast saturation dark light edit আলো' },
+      { name: 'Image metadata (EXIF)', desc: 'See camera, date and GPS in your photo — download a cleaned copy.', href: '/image-metadata', keywords: 'exif metadata gps location remove privacy তথ্য' },
     ],
   },
   {
@@ -59,7 +65,9 @@ export const CATEGORIES: ToolCategory[] = [
       { name: 'Image to PDF', desc: 'Arrange your photos, get one tidy PDF.', href: '/image-to-pdf', keywords: 'pdf বানানো photo document certificate' },
       { name: 'PDF to JPG', desc: 'Every page out as a clean, sharp image.', href: '/pdf-to-jpg', keywords: 'pdf jpg page image convert' },
       { name: 'Compress PDF', desc: 'Shrink scanned PDFs for email and form uploads.', href: '/compress-pdf', keywords: 'pdf ছোট করা compress size mb' },
-      { name: 'Merge PDF', desc: 'Many PDFs into one file, in your order.', href: '/merge-pdf', keywords: 'pdf merge জোড়া combine' },
+      { name: 'Merge PDF', desc: 'Many PDFs into one file, in your order — page reorder too.', href: '/merge-pdf', keywords: 'pdf merge জোড়া combine reorder pages' },
+      { name: 'Split PDF', desc: 'Extract page ranges, or every page as its own PDF.', href: '/split-pdf', keywords: 'pdf split extract pages আলাদা' },
+      { name: 'Rotate PDF', desc: 'Turn sideways scanned pages upright, all or selected.', href: '/rotate-pdf', keywords: 'pdf rotate sideways ঘোরানো scan' },
     ],
   },
   {
@@ -84,7 +92,9 @@ export const ALL_TOOLS: ToolEntry[] = CATEGORIES.flatMap(c => c.tools);
 
 const KANJI = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十',
   '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十',
-  '二十一', '二十二', '二十三', '二十四', '二十五', '二十六', '二十七', '二十八', '二十九', '三十', '三十一'];
+  '二十一', '二十二', '二十三', '二十四', '二十五', '二十六', '二十七', '二十八', '二十九', '三十',
+  '三十一', '三十二', '三十三', '三十四', '三十五', '三十六', '三十七', '三十八', '三十九', '四十',
+  '四十一', '四十二', '四十三', '四十四', '四十五'];
 export const kanji = (i: number) => KANJI[i] ?? String(i + 1);
 
 /** Live search: every word of the query must appear somewhere. */

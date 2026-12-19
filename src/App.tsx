@@ -1,13 +1,16 @@
-import React from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { BRAND } from './config';
-import { Layout, ToolPage, Ticks } from './components';
+import { Layout, ToolPage, Ticks, Faq } from './components';
 import { HeroResizer, ExactKb, FixedSpec, Compressor } from './tools/resize';
 import { FormatConvert, ImageToPdf, PdfToJpg } from './tools/convert';
 import { Passport, Crop, Rotate, TextTool, Collage, SocialSize } from './tools/edit';
 import { JobPhotoAndSignature } from './tools/jobform';
 import { ImageToText, QrCodeGenerator } from './tools/text';
-import { CompressPdf, MergePdf } from './tools/pdftools';
+import { CompressPdf, MergePdf, SplitPdf, RotatePdf } from './tools/pdftools';
+import { DpiConverter, ImageMetadata, AddBorder, FaviconGenerator, BlurImage, BrightnessContrast } from './tools/phase3';
+import { BatchResizer } from './tools/batch';
 import { BnHome } from './tools/bangla';
+import { CATEGORIES, ALL_TOOLS, searchTools, kanji, type ToolEntry } from './tools/catalog';
 
 export interface Route { path: string; title: string; description: string; lang?: string; alt?: [string, string][] }
 
@@ -18,29 +21,84 @@ const FREE_FAQ: [string, string] = ['Is it really free, with no limit?',
 const HEIC_FAQ: [string, string] = ['My photo is HEIC from an iPhone. Will it work?',
   'Yes. HEIC photos are converted to JPG on your device first, then the tool runs as normal. It takes a few seconds longer the first time.'];
 
-const CARDS: [string, string, string, string][] = [
-  ['KB', 'Compress to 100KB', 'Exact-KB compression that lands under the limit every time.', '/compress-image-to-100kb'],
-  ['300+✎', 'Job photo + signature', 'Both form uploads together — photo and signature, one ZIP.', '/job-photo-and-signature'],
-  ['300', 'Job photo resizer', '300×300 px under 100KB for Teletalk, BPSC and friends.', '/job-photo-resizer'],
-  ['✎', 'Signature resizer', '300×80 px under 60KB, background cleaned to white.', '/signature-resizer'],
-  ['ID', 'Passport size photo', '45×55 or 35×45 mm with a ready-to-print sheet.', '/passport-size-photo-maker'],
-  ['⇩', 'Image compressor', 'Batch compress with a quality slider and size readout.', '/image-compressor'],
-  ['HE', 'HEIC to JPG', 'iPhone photos converted on your device, not a server.', '/heic-to-jpg'],
-  ['⇄', 'JPG to PNG', 'Bulk format conversion, no queue, no account.', '/jpg-to-png'],
-  ['PDF', 'Image to PDF', 'Arrange your photos, get one tidy PDF.', '/image-to-pdf'],
-  ['▦', 'PDF to JPG', 'Every page out as a clean, sharp image.', '/pdf-to-jpg'],
-  ['✂', 'Crop image', 'Square, circle and ratio crops, framed your way.', '/crop-image'],
-  ['⟳', 'Rotate image', 'Turn sideways photos upright, flip them too.', '/rotate-image'],
-  ['Aa', 'Watermark & text', 'Your name or the date on the photo.', '/add-watermark'],
-  ['▥', 'Collage maker', 'Side-by-side and grid collages in seconds.', '/collage-maker'],
-  ['▶', 'Social media sizes', 'Facebook cover, profile pic, YouTube thumbnail.', '/social-media-image-size'],
-  ['W', 'WebP converter', 'To and from WebP for lighter web pages.', '/webp-converter'],
-  ['文', 'Image to text (OCR)', 'Screenshot or photo to copyable text — English and Bangla.', '/image-to-text'],
-  ['▞', 'QR code generator', 'Link or text to a print-ready QR PNG. Reader included.', '/qr-code-generator'],
-  ['⇩PDF', 'Compress PDF', 'Shrink scanned PDFs for email and form uploads.', '/compress-pdf'],
-  ['⊞', 'Merge PDF', 'Many PDFs into one file, in your order.', '/merge-pdf'],
-  ['বাং', 'বাংলা version', 'ছবি রিসাইজ, স্বাক্ষর রিসাইজ — সব tool বাংলায়।', '/bn'],
+function ToolRows({ tools, active }: { tools: ToolEntry[]; active?: number }) {
+  return (
+    <div className="rows">
+      {tools.map((t, i) => (
+        <a className={'trow' + (active === i ? ' active' : '')} key={t.href} href={t.href}>
+          <span className="kanji">{kanji(i)}</span>
+          <h3>{t.name}</h3>
+          <p>{t.desc}</p>
+          <i>→</i>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+const POPULAR: [string, string][] = [
+  ['Job photo 300×300', '/job-photo-resizer'],
+  ['Photo + signature', '/job-photo-and-signature'],
+  ['Under 100KB', '/compress-image-to-100kb'],
+  ['Passport size', '/passport-size-photo-maker'],
+  ['Batch resize', '/batch-image-resizer'],
+  ['HEIC to JPG', '/heic-to-jpg'],
 ];
+
+function ToolFinder() {
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const results = useMemo(() => searchTools(query), [query]);
+  const searching = query.trim().length > 0;
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(results.length - 1, a + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(0, a - 1)); }
+    else if (e.key === 'Enter' && results[active]) { window.location.href = results[active].href; }
+    else if (e.key === 'Escape') { setQuery(''); setActive(0); }
+  };
+
+  return (
+    <section className="tools" id="tools">
+      <div className="tools-head"><h2>Tools</h2><span>{ALL_TOOLS.length} tools · সব free · No upload</span></div>
+      <div className="searchbox">
+        <span className="search-ico" aria-hidden="true">⌕</span>
+        <input ref={inputRef} type="search" value={query} aria-label="Search tools"
+          placeholder="Search tools — try “signature”, “100kb”, “pdf”, “স্বাক্ষর”…"
+          onChange={e => { setQuery(e.target.value); setActive(0); }} onKeyDown={onKey} />
+        {searching && (
+          <button className="search-clear" aria-label="Clear search"
+            onClick={() => { setQuery(''); setActive(0); inputRef.current?.focus(); }}>✕</button>
+        )}
+      </div>
+      {!searching && (
+        <div className="chips popular">
+          <span className="popular-label">Popular</span>
+          {POPULAR.map(([label, href]) => <a key={href} className="chip" href={href}>{label}</a>)}
+        </div>
+      )}
+      {searching ? (
+        results.length ? (<>
+          <p className="note" role="status">{results.length} {results.length === 1 ? 'tool' : 'tools'} found — ↑↓ to move, Enter to open.</p>
+          <ToolRows tools={results} active={active} />
+        </>) : (
+          <p className="note" role="status">No tool matches “{query}”. Try “photo”, “kb”, “pdf” — or clear the search to see everything.</p>
+        )
+      ) : (
+        CATEGORIES.map(cat => (
+          <div className="catblock" key={cat.id}>
+            <div className="cat-head">
+              <h3>{cat.label}</h3>
+              <span className="cat-jp" aria-hidden="true">{cat.jp}</span>
+            </div>
+            <ToolRows tools={cat.tools} />
+          </div>
+        ))
+      )}
+    </section>
+  );
+}
 
 function Home() {
   return (<>
@@ -61,30 +119,43 @@ function Home() {
           <div><span>Job photo (Teletalk / BPSC)</span><b>300×300 px · &lt;100 KB</b></div>
           <div><span>Signature</span><b>300×80 px · &lt;60 KB</b></div>
           <div><span>Passport photo</span><b>45×55 mm · print sheet</b></div>
-          <div><span>Exact-KB compress</span><b>100 / 50 / 20 KB</b></div>
+          <div><span>Exact-KB compress</span><b>20 – 500 KB</b></div>
         </div>
       </div>
     </section>
-    <section className="tools">
-      <div className="tools-head"><h2>Tools</h2><span>সব free · No upload</span></div>
-      <div className="rows">
-        {CARDS.map(([, name, desc, href], i) => (
-          <a className="trow" key={href} href={href}>
-            <span className="kanji">{['一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十','二十一'][i]}</span>
-            <h3>{name}</h3>
-            <p>{desc}</p>
-            <i>→</i>
-          </a>
-        ))}
-      </div>
-    </section>
+    <ToolFinder />
     <section className="section">
-      <h2>Why people <span>stay</span></h2>
-      <div className="howto">
-        <p>Most photo sites make you upload your picture to their server, wait in a queue, then hit a daily limit. Here the work happens in your own browser — the same maths, none of the waiting, and your photo never leaves your device.</p>
-        <p>Every tool is deterministic: ask for 300×300 under 100KB and you get exactly 300×300 under 100KB, every single time. No AI guessing, no blurry surprises.</p>
+      <h2>Why <span>{BRAND}</span></h2>
+      <div className="whyrows">
+        <div><span className="kanji">一</span><div>
+          <h3>Exact, every time</h3>
+          <p>Ask for 300×300 under 100KB and you get exactly 300×300 under 100KB. The tools are plain maths, not AI guessing — no blurry surprises, no rejected uploads.</p>
+        </div></div>
+        <div><span className="kanji">二</span><div>
+          <h3>Built for real forms</h3>
+          <p>Teletalk, BPSC, NTRCA, admission and passport specs are presets, not homework. Photo and signature together, one ZIP, done before the deadline panic.</p>
+        </div></div>
+        <div><span className="kanji">三</span><div>
+          <h3>Free without the catch</h3>
+          <p>No sign-up, no daily limit, no watermark, no “pro” tier holding your download hostage. Processing costs us nothing because your device does it.</p>
+        </div></div>
       </div>
     </section>
+    <section className="privacyband">
+      <span className="stamp">No upload</span>
+      <h2>Your images never <span>leave your device</span>.</h2>
+      <p>Every tool runs inside your browser, on your own phone or computer. Your photo is never sent to a server,
+        so there is nothing for anyone to see, store or leak. No account, no tracking cookies.
+        One honest exception: the image-to-text (OCR) tool downloads its reading engine from a public CDN on first
+        use — your image still never leaves the device. <a href="/privacy">Read the privacy page →</a></p>
+    </section>
+    <Faq items={[
+      ['Is my photo uploaded anywhere?', PRIVACY_FAQ[1]],
+      ['Is it really free, with no limit?', FREE_FAQ[1]],
+      ['What size do BD job forms want?', 'Most ask for a colour photo 300×300 px JPG under 100KB, and a signature 300×80 px JPG under 60KB. The job photo + signature tool makes both together, exactly to spec.'],
+      ['My photo is HEIC from an iPhone. Will it work?', HEIC_FAQ[1]],
+      ['Can I process many photos at once?', 'Yes — the batch image resizer takes a whole set of photos, applies one target (exact pixels, exact KB, or a new format) and gives you a ZIP. Still all on your device.'],
+    ]} />
   </>);
 }
 
@@ -141,11 +212,11 @@ function NotFound() {
       <h1>This page <span className="hl">does not exist</span>.</h1>
       <p className="lede">The link may be mistyped or the page may have moved. The tools are all here:</p>
       <div className="index" style={{ marginTop: 24 }}>
-        {CARDS.map(([, name, desc, href], i) => (
-          <a className="irow" key={href} href={href}>
-            <span className="no">{String(i + 1).padStart(2, '0')}</span>
-            <span className="name">{name}</span>
-            <span className="desc">{desc}</span>
+        {ALL_TOOLS.map((t, i) => (
+          <a className="irow" key={t.href} href={t.href}>
+            <span className="no">{kanji(i)}</span>
+            <span className="name">{t.name}</span>
+            <span className="desc">{t.desc}</span>
             <span className="go">→</span>
           </a>
         ))}
@@ -167,8 +238,10 @@ const exactKbPage = (kb: number, blurb: string, faqExtra: [string, string][]): P
       lede={blurb}
       faq={[...faqExtra, PRIVACY_FAQ, FREE_FAQ, HEIC_FAQ]}
       related={[['Compress to 100KB', '/compress-image-to-100kb'], ['Compress to 50KB', '/compress-image-to-50kb'],
-        ['Compress to 20KB', '/compress-image-to-20kb'], ['Job photo resizer', '/job-photo-resizer'],
-        ['Image compressor', '/image-compressor'], ['Photo resizer', '/']].filter(([, h]) => h !== `/compress-image-to-${kb}kb`) as [string, string][]}>
+        ['Compress to 20KB', '/compress-image-to-20kb'], ['Compress to 200KB', '/compress-image-to-200kb'],
+        ['Compress to 500KB', '/compress-image-to-500kb'], ['Job photo resizer', '/job-photo-resizer'],
+        ['Batch image resizer', '/batch-image-resizer'], ['Image compressor', '/image-compressor']]
+        .filter(([, h]) => h !== `/compress-image-to-${kb}kb`) as [string, string][]}>
       <ExactKb targetKB={kb} />
     </ToolPage>
   ),
@@ -194,6 +267,32 @@ export const PAGES: PageDef[] = [
     'The extreme limit — tiny files for the oldest portals. Twenty kilobytes means real squeezing, and this tool does it as gently as the maths allows.',
     [['Who still asks for 20KB?', 'A few legacy admission and job portals, mostly for signatures and small ID photos. If the form insists, this is the page.'],
      ['How bad will it look?', 'Honestly: soft. 20KB is very little room. A tight crop and a plain background give the best result — busy backgrounds waste the budget.']]),
+  exactKbPage(200,
+    'Room to breathe. Two hundred kilobytes keeps a photo looking genuinely good — the limit email attachments, university portals and document uploads tend to set when they are being reasonable.',
+    [['Where is 200KB asked for?', 'University admission and scholarship portals, some job circulars for scanned documents, and email systems that cap attachments. It is the “good quality, still polite” size.'],
+     ['How good will it look?', 'Very good. At 200KB a normal portrait keeps clean edges and natural skin tones; most people cannot tell it from the original on a phone screen.']]),
+  exactKbPage(500,
+    'Near-original quality, half a megabyte. For portals that allow it, 500KB is where a photo stops looking compressed at all — good for certificates, detailed scans and portfolio pieces.',
+    [['When should I choose 500KB over 100KB?', 'When the form allows it and detail matters: scanned certificates with small text, artwork, product photos. If the limit is 100KB, use the 100KB page instead — oversized uploads get rejected, not resized for you.'],
+     ['Will dimensions change?', 'Only if quality alone cannot get under 500KB, which is rare. A typical phone photo fits at full dimensions with high quality to spare.']]),
+  {
+    path: '/batch-image-resizer',
+    title: `Batch Image Resizer — Resize, Compress & Convert Many Photos | ${BRAND}`,
+    description: 'Batch resize many photos to exact pixels, compress each under an exact KB limit, or convert JPG/PNG/WebP — then download one ZIP. Free, in your browser, no upload.',
+    render: () => (
+      <ToolPage badge="Batch · Exact px / KB · ZIP download"
+        title={<>Batch image <span className="hl">resizer</span></>}
+        lede="Thirty student photos for the school portal, a folder of product shots for the shop — one target for all of them, exact pixels or exact KB, downloaded as a single ZIP. অনেক ছবি একসাথে।"
+        faq={[['How many photos can I process at once?', 'As many as your device can hold in memory — dozens of phone photos is fine. Everything runs locally, so there is no queue and no per-file limit from us.'],
+          ['Fill, fit or stretch — which framing?', 'Fill crops each photo to the frame (best for uniform job or product photos). Fit keeps the whole photo with white bars. Stretch forces exact pixels and may distort shapes — use it only when a form demands exact dimensions and cropping is not allowed.'],
+          ['Can every file land under a KB limit too?', 'Yes. In resize mode, tick the KB ceiling and each result is JPG under that limit; in exact-KB mode the whole batch is squeezed under 20–500KB, or your own number.'],
+          PRIVACY_FAQ, FREE_FAQ, HEIC_FAQ]}
+        related={[['Job photo + signature', '/job-photo-and-signature'], ['Compress to 100KB', '/compress-image-to-100kb'],
+          ['Image compressor', '/image-compressor'], ['JPG to PNG', '/jpg-to-png'], ['Photo resizer', '/']]}>
+        <BatchResizer />
+      </ToolPage>
+    ),
+  },
   {
     path: '/job-photo-resizer',
     alt: [['en', '/job-photo-resizer'], ['bn', '/bn/job-photo-resizer'], ['x-default', '/job-photo-resizer']],
@@ -259,8 +358,8 @@ export const PAGES: PageDef[] = [
         faq={[['What quality should I pick?', 'Around 75 keeps photos looking clean at a fraction of the size. For web thumbnails 60 is fine; for print, stay at 90 or above.'],
           ['Does compression change the dimensions?', 'No — pixels stay the same, only the file weight drops. If you also need smaller dimensions, use the photo resizer.'],
           PRIVACY_FAQ, FREE_FAQ]}
-        related={[['Compress to 100KB', '/compress-image-to-100kb'], ['Photo resizer', '/'],
-          ['WebP converter', '/webp-converter'], ['HEIC to JPG', '/heic-to-jpg']]}>
+        related={[['Batch image resizer', '/batch-image-resizer'], ['Compress to 100KB', '/compress-image-to-100kb'],
+          ['Photo resizer', '/'], ['WebP converter', '/webp-converter'], ['HEIC to JPG', '/heic-to-jpg']]}>
         <Compressor />
       </ToolPage>
     ),
@@ -531,8 +630,8 @@ export const PAGES: PageDef[] = [
           ['Can I still copy text from the result?', 'No — and that is the honest trade-off. Pages become images, so text cannot be selected. This tool is for scanned documents, certificates and photo PDFs. If you need copyable text, keep your original file.'],
           ['Which strength should I pick?', 'Balanced (150 DPI) suits most scanned documents. Smallest (100 DPI) when a form has a tight MB limit. Sharper (200 DPI) if you may print it later.'],
           PRIVACY_FAQ, FREE_FAQ]}
-        related={[['Merge PDF', '/merge-pdf'], ['Image to PDF', '/image-to-pdf'], ['PDF to JPG', '/pdf-to-jpg'],
-          ['Image compressor', '/image-compressor']]}>
+        related={[['Merge PDF', '/merge-pdf'], ['Split PDF', '/split-pdf'], ['Rotate PDF', '/rotate-pdf'],
+          ['Image to PDF', '/image-to-pdf'], ['PDF to JPG', '/pdf-to-jpg']]}>
         <CompressPdf />
       </ToolPage>
     ),
@@ -544,14 +643,158 @@ export const PAGES: PageDef[] = [
     render: () => (
       <ToolPage badge="Combine PDFs · Your order · No upload"
         title={<>Merge <span className="hl">PDF</span></>}
-        lede="Certificate, transcript, NID copy — three PDFs, one upload slot. Merge them into a single file in exactly your order, on your device."
+        lede="Certificate, transcript, NID copy — three PDFs, one upload slot. Merge them into a single file in exactly your order, on your device. Need page-level control? Reorder individual pages with thumbnails before merging."
         faq={[['Is quality lost when merging?', 'No. Pages are copied across exactly as they are — text stays selectable, images keep their quality. Only the container changes.'],
           ['How many PDFs can I merge?', 'As many as your device can hold in memory. Reorder them with the arrows before merging; the page count of each file is shown so you can sanity-check the result.'],
           ['Password-protected PDFs?', 'Those cannot be opened here — remove the password first with the app that created it. The page will flag any file it cannot read instead of failing silently.'],
           PRIVACY_FAQ, FREE_FAQ]}
-        related={[['Compress PDF', '/compress-pdf'], ['Image to PDF', '/image-to-pdf'], ['PDF to JPG', '/pdf-to-jpg'],
-          ['Image to text (OCR)', '/image-to-text']]}>
+        related={[['Split PDF', '/split-pdf'], ['Rotate PDF', '/rotate-pdf'], ['Compress PDF', '/compress-pdf'],
+          ['Image to PDF', '/image-to-pdf'], ['PDF to JPG', '/pdf-to-jpg']]}>
         <MergePdf />
+      </ToolPage>
+    ),
+  },
+
+  {
+    path: '/split-pdf',
+    title: `Split PDF Online Free — Extract Pages, No Upload | ${BRAND}`,
+    description: 'Split a PDF by page ranges: extract pages into one PDF, separate PDFs in a ZIP, or every page on its own. Free, in your browser — your PDF never uploads.',
+    render: () => (
+      <ToolPage badge="Page ranges · ZIP option · No upload"
+        title={<>Split <span className="hl">PDF</span></>}
+        lede="The form wants page 2 only, or the certificate pages without the rest? Type the pages, take them out — text and quality kept exactly, on your device."
+        faq={[['How do I write page ranges?', 'Commas and dashes: 1-3, 5 means pages 1, 2, 3 and 5. Extract them together as one PDF, or each range as its own file in a ZIP.'],
+          ['Is quality lost when splitting?', 'No. Pages are copied across exactly as they are — selectable text stays selectable, images keep their quality.'],
+          ['Password-protected PDFs?', 'Those cannot be opened here — remove the password first with the app that created it.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Merge PDF', '/merge-pdf'], ['Rotate PDF', '/rotate-pdf'], ['Compress PDF', '/compress-pdf'],
+          ['PDF to JPG', '/pdf-to-jpg'], ['Image to PDF', '/image-to-pdf']]}>
+        <SplitPdf />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/rotate-pdf',
+    title: `Rotate PDF Online Free — Fix Sideways Pages, No Upload | ${BRAND}`,
+    description: 'Rotate PDF pages 90, 180 or 270 degrees — all pages or only the ones you pick. Free, in your browser, your PDF never uploads and text stays text.',
+    render: () => (
+      <ToolPage badge="90° / 180° / 270° · All or selected"
+        title={<>Rotate <span className="hl">PDF</span></>}
+        lede="Scanned sideways, photographed upside down — turn the pages upright before you send them. All pages at once, or just the crooked ones."
+        faq={[['Does rotating change quality or text?', 'No. Rotation is a page setting, not a re-render — text stays selectable and images keep every pixel.'],
+          ['Only some pages are sideways. Can I fix just those?', 'Yes — pick “Selected pages” and type the page numbers, like 2, 4-6. The rest stay untouched.'],
+          ['Password-protected PDFs?', 'Those cannot be opened here — remove the password first with the app that created it.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Split PDF', '/split-pdf'], ['Merge PDF', '/merge-pdf'], ['Compress PDF', '/compress-pdf'],
+          ['Rotate image', '/rotate-image'], ['PDF to JPG', '/pdf-to-jpg']]}>
+        <RotatePdf />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/dpi-converter',
+    title: `DPI Converter — Pixels to Inches & Print Size, Free | ${BRAND}`,
+    description: 'Convert pixels to inches or centimetres at 72, 150, 300 or 600 DPI, calculate print size, and download a JPG with DPI written into the file. Free, no upload.',
+    render: () => (
+      <ToolPage badge="72–600 DPI · Inch & cm · Print size"
+        title={<>DPI <span className="hl">converter</span></>}
+        lede="“Send it at 300 DPI.” “How big will this print?” Pixels divided by DPI is the whole secret — this page does that maths both ways, and can stamp the DPI into your JPG."
+        faq={[['What DPI do I need?', 'Screens: 72 DPI is the old convention and mostly irrelevant now. Home printing: 150 DPI looks decent, 300 DPI is the print standard. Passport and studio prints ask 300 DPI. 600 DPI is for fine art and line work.'],
+          ['Does setting 300 DPI make my photo sharper?', 'No — and beware tools that imply it does. DPI is a label saying how densely pixels should be packed when printed. A 600×600 photo at 300 DPI prints 2×2 inches; the label adds no pixels. Sharpness comes from having enough pixels for the print size.'],
+          ['What size is A4 at 300 DPI?', '2480×3508 pixels. A 4×6 inch photo print at 300 DPI is 1200×1800 pixels; passport size 45×55mm at 300 DPI is 531×650.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Passport size photo', '/passport-size-photo-maker'], ['Photo resizer', '/'],
+          ['Add border & padding', '/add-border'], ['Image compressor', '/image-compressor']]}>
+        <DpiConverter />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/image-metadata',
+    title: `Image Metadata Viewer & EXIF Remover — No Upload | ${BRAND}`,
+    description: 'See the EXIF data hidden in your photo — camera, date, GPS location — and download a cleaned copy with metadata removed. Read on your device, never uploaded.',
+    render: () => (
+      <ToolPage badge="EXIF · GPS check · Cleaned copy"
+        title={<>Image <span className="hl">metadata</span></>}
+        lede="Your photo remembers more than you think: which phone took it, when, and often exactly where. Check what yours carries, then download a copy with all of it removed."
+        faq={[['What is EXIF metadata?', 'Hidden data cameras and phones write into photo files: camera model, date and time, exposure settings, and — if location was on — GPS coordinates of where the photo was taken.'],
+          ['Does Facebook or WhatsApp keep it?', 'Most social apps strip EXIF when you post. But sending the original file — email, Google Drive, a form upload — usually keeps everything, including location. That is when a cleaned copy matters.'],
+          ['How does the cleaned copy work?', 'The photo is rebuilt from its pixels alone, at the same dimensions. EXIF and GPS simply are not written into the new file. A JPG re-save may change file size slightly; the picture stays the same.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Blur & pixelate', '/blur-image'], ['Compress to 100KB', '/compress-image-to-100kb'],
+          ['Job photo resizer', '/job-photo-resizer'], ['Image compressor', '/image-compressor']]}>
+        <ImageMetadata />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/add-border',
+    title: `Add Border to Photo Online — Padding & Frame, Free | ${BRAND}`,
+    description: 'Add white padding or a border frame around your photo, or fit it into a square, Instagram, story or 4×6 print canvas. Free, in your browser, no upload.',
+    render: () => (
+      <ToolPage badge="Padding · Border · Exact canvas"
+        title={<>Add <span className="hl">border</span></>}
+        lede="The white-frame Instagram look, a thin line for print, or a landscape photo fitted into a square without cropping anyone out — padding does it."
+        faq={[['Padding or cropping — which for Instagram?', 'If the photo is wider than square and you do not want the sides cut off, padding keeps the whole photo and fills the rest with your background colour. Cropping fills the frame but loses edges.'],
+          ['What sizes can I make?', 'Photo plus padding at natural size, a square canvas, Instagram 1080×1080, story 1080×1920, or a 4×6 inch print canvas at 300 DPI (1200×1800).'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Crop image', '/crop-image'], ['Social media sizes', '/social-media-image-size'],
+          ['Collage maker', '/collage-maker'], ['DPI converter', '/dpi-converter']]}>
+        <AddBorder />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/favicon-generator',
+    title: `Favicon Generator — ICO + PNG Sizes, Free, No Upload | ${BRAND}`,
+    description: 'Turn a logo or photo into favicon.ico (16, 32, 48) plus PNG favicons and an Apple touch icon, with the HTML snippet to paste. Free, in your browser.',
+    render: () => (
+      <ToolPage badge="favicon.ico · PNG sizes · HTML snippet"
+        title={<>Favicon <span className="hl">generator</span></>}
+        lede="The little icon in the browser tab. Drop your logo, download a proper favicon.ico and every PNG size, paste one snippet into your site — done."
+        faq={[['Which files do I actually need?', 'favicon.ico in your site root covers browsers that ask for it directly. The 32×32 PNG and 180×180 Apple touch icon cover modern browsers and iPhone home screens. The ZIP has everything; the snippet links the essentials.'],
+          ['Why does my favicon look muddy at 16×16?', 'Sixteen pixels is tiny — fine detail and small text simply vanish. A bold letter, a simple shape, high contrast: that is what survives. Check the 16×16 preview before downloading.'],
+          ['Square or transparent?', 'Square source works best. Transparency is kept unless you switch on a solid background — a solid background usually reads better in dark browser themes.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Crop image', '/crop-image'], ['JPG to PNG', '/jpg-to-png'],
+          ['QR code generator', '/qr-code-generator'], ['Social media sizes', '/social-media-image-size']]}>
+        <FaviconGenerator />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/blur-image',
+    title: `Blur Image Online — Pixelate Faces & Plates, No Upload | ${BRAND}`,
+    description: 'Blur or pixelate part of a photo — a face, number plate, NID number or address — by dragging a box over it. Free, in your browser, the photo never uploads.',
+    render: () => (
+      <ToolPage badge="Drag a box · Blur or pixelate"
+        title={<>Blur <span className="hl">image</span></>}
+        lede="Sharing a screenshot with your number in it? Posting a photo with a stranger's face or a number plate? Cover the sensitive part first — right here, before it leaves your phone."
+        faq={[['Blur or pixelate — which is safer?', 'Strong pixelate. Blurred detail can sometimes be partially sharpened back by software, especially light blur. Pixelated blocks have thrown the detail away — there is nothing to recover. For NID numbers and faces, pixelate hard.'],
+          ['Can I cover only part of the photo?', 'Yes — switch to “Select area” and drag a box over the face, plate or number. Only that rectangle is covered; the rest stays sharp.'],
+          ['Does the original get uploaded?', 'No. The covering happens in your browser and only the covered result downloads. The original never leaves your device.'],
+          FREE_FAQ]}
+        related={[['Image metadata (EXIF)', '/image-metadata'], ['Add watermark', '/add-watermark'],
+          ['Crop image', '/crop-image'], ['Image compressor', '/image-compressor']]}>
+        <BlurImage />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/brightness-contrast',
+    title: `Brightness & Contrast Editor Online — Free, No Upload | ${BRAND}`,
+    description: 'Adjust photo brightness, contrast and saturation with a live preview and full-resolution download. Fix dark photos and washed-out scans, free, in your browser.',
+    render: () => (
+      <ToolPage badge="Live preview · Full resolution"
+        title={<>Brightness &amp; <span className="hl">contrast</span></>}
+        lede="Dark room, grey scan, dull colours — three sliders and a live preview. The download keeps every pixel your photo started with."
+        faq={[['How do I fix a dark photo?', 'Brightness +10 to +25 first, then contrast +10 to make it less flat. If faces start looking washed out, you have gone too far — small steps win.'],
+          ['How do I clean up a scanned document?', 'Brightness around +20 and contrast around +30 turns grey paper white and faint text black. For signatures, the signature resizer also cleans the background to pure white automatically.'],
+          ['Is resolution kept?', 'Yes — adjustments apply at full resolution and download as high-quality JPG at the original dimensions.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Signature resizer', '/signature-resizer'], ['Image compressor', '/image-compressor'],
+          ['Crop image', '/crop-image'], ['Add text to photo', '/add-text-to-photo']]}>
+        <BrightnessContrast />
       </ToolPage>
     ),
   },

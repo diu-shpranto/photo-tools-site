@@ -5,6 +5,7 @@ import {
   cropGeometry, clampCrop, defaultCrop, renderCropCanvas, encodeUnderKB, canvasToBlob,
   type LoadedImage, type CropState,
 } from './core/image';
+import { CATEGORIES } from './tools/catalog';
 
 export function Logo() {
   // Minimal Japanese Atelier: vermillion hanko stamp + wordmark, final X in vermillion.
@@ -13,8 +14,8 @@ export function Logo() {
 }
 
 const NAV = [
-  ['Resize', '/'], ['Compress', '/image-compressor'], ['Job photo', '/job-photo-resizer'],
-  ['Passport', '/passport-size-photo-maker'], ['Convert', '/jpg-to-png'], ['PDF', '/image-to-pdf'],
+  ['Resize', '/'], ['Job photo', '/job-photo-resizer'], ['Compress', '/compress-image-to-100kb'],
+  ['Batch', '/batch-image-resizer'], ['PDF', '/image-to-pdf'], ['বাংলা', '/bn'],
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -25,11 +26,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <span className="file-no">Exact size · Exact KB</span>
     </div></header>
     <main className="wrap">{children}</main>
-    <footer><div className="wrap foot">
-      <Logo />
-      <span>Free photo tools that run in your browser. Your photos stay on your device.</span>
-      <nav>{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}
-        <a href="/privacy">Privacy</a><a href="/about">About</a><a href="/bn">বাংলা</a></nav>
+    <footer><div className="wrap">
+      <div className="foot-grid">
+        <div className="foot-brand">
+          <Logo />
+          <p>Free photo tools that run in your browser. Your photos never leave your device — no upload, no sign-up, no limit.</p>
+          <nav className="foot-legal">
+            <a href="/privacy">Privacy</a><a href="/about">About &amp; contact</a><a href="/bn">বাংলা version</a>
+          </nav>
+        </div>
+        {CATEGORIES.filter(c => c.id !== 'bn').map(cat => (
+          <nav className="foot-col" key={cat.id} aria-label={cat.label}>
+            <h3>{cat.label}</h3>
+            {cat.tools.slice(0, 6).map(t => <a key={t.href} href={t.href}>{t.name}</a>)}
+          </nav>
+        ))}
+      </div>
+      <div className="foot-base">
+        <span>{BRAND} — exact size, exact KB.</span>
+        <span>ছবি আপনার ফোনেই থাকে — কোথাও upload হয় না।</span>
+      </div>
     </div></footer>
   </>);
 }
@@ -134,10 +150,47 @@ export function usePhotos() {
   return { items, busy, add, remove, move, clear };
 }
 
-export interface Result { blob: Blob; url: string; filename: string; meta: string; note?: string }
+export interface Compare {
+  origW: number; origH: number; origSize: number;
+  outW: number; outH: number;
+  /** Small preview of the original (data URL) for side-by-side. */
+  beforeUrl?: string;
+}
 
-export function makeResult(blob: Blob, filename: string, meta: string, note?: string): Result {
-  return { blob, url: URL.createObjectURL(blob), filename, meta, note };
+export interface Result { blob: Blob; url: string; filename: string; meta: string; note?: string; compare?: Compare }
+
+export function makeResult(blob: Blob, filename: string, meta: string, note?: string, compare?: Compare): Result {
+  return { blob, url: URL.createObjectURL(blob), filename, meta, note, compare };
+}
+
+/** "92% smaller" / "3.2× larger" — honest in both directions. */
+export function sizeChange(origSize: number, outSize: number): string {
+  if (!origSize || origSize === outSize) return 'same size';
+  if (outSize < origSize) return `${Math.round((1 - outSize / origSize) * 100)}% smaller`;
+  return `${(outSize / origSize).toFixed(1)}× larger`;
+}
+
+/** Before/after: original vs output dimensions, sizes and % change. */
+export function BeforeAfter({ compare, outSize, afterUrl, afterLabel }: {
+  compare: Compare; outSize: number; afterUrl?: string; afterLabel?: string;
+}) {
+  return (
+    <div className="compare">
+      <div className="compare-side">
+        {compare.beforeUrl && <img src={compare.beforeUrl} alt="Original" />}
+        <span className="compare-tag">Before</span>
+        <b>{compare.origW}×{compare.origH} px</b>
+        <span>{fmtKB(compare.origSize)}</span>
+      </div>
+      <div className="compare-arrow" aria-hidden="true">→</div>
+      <div className="compare-side">
+        {afterUrl && <img src={afterUrl} alt={afterLabel ?? 'Result'} />}
+        <span className="compare-tag verm">After</span>
+        <b>{compare.outW}×{compare.outH} px</b>
+        <span>{fmtKB(outSize)} · <strong className="ok">{sizeChange(compare.origSize, outSize)}</strong></span>
+      </div>
+    </div>
+  );
 }
 
 /** "Done ✓ safely under 100 KB · 72.8 KB · 92% smaller" confirmation line. */
@@ -509,10 +562,15 @@ export function ResultPreview({ result, label }: { result: Result; label?: strin
   return (
     <div className="preview" ref={boxRef}>
       {result.note && <div className="done" role="status">{result.note}</div>}
-      <img src={result.url} alt={label ?? 'Result preview'}
-        onLoad={e => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-        style={natural ? { width: `min(100%, ${natural.w}px)`, height: 'auto' } : undefined} />
-      {natural && natural.w <= 600 && (
+      {result.compare?.beforeUrl
+        ? <BeforeAfter compare={result.compare} outSize={result.blob.size} afterUrl={result.url} afterLabel={label} />
+        : <img src={result.url} alt={label ?? 'Result preview'}
+            onLoad={e => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+            style={natural ? { width: `min(100%, ${natural.w}px)`, height: 'auto' } : undefined} />}
+      {result.compare && !result.compare.beforeUrl && (
+        <BeforeAfter compare={result.compare} outSize={result.blob.size} />
+      )}
+      {natural && natural.w <= 600 && !result.compare?.beforeUrl && (
         <div className="meta">Shown at actual size ({natural.w}×{natural.h} px) — the downloaded file is exactly this sharp.</div>
       )}
       <div className="meta">{result.meta} · <span className="ok">{fmtKB(result.blob.size)}</span></div>
