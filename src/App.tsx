@@ -5,6 +5,7 @@ import { HeroResizer, ExactKb, FixedSpec, Compressor } from './tools/resize';
 import { FormatConvert, ImageToPdf, PdfToJpg } from './tools/convert';
 import { Passport, Crop, Rotate, TextTool, Collage, SocialSize } from './tools/edit';
 import { JobPhotoAndSignature } from './tools/jobform';
+import { ImageToText, QrCodeGenerator } from './tools/text';
 
 export interface Route { path: string; title: string; description: string }
 
@@ -32,6 +33,8 @@ const CARDS: [string, string, string, string][] = [
   ['▥', 'Collage maker', 'Side-by-side and grid collages in seconds.', '/collage-maker'],
   ['▶', 'Social media sizes', 'Facebook cover, profile pic, YouTube thumbnail.', '/social-media-image-size'],
   ['W', 'WebP converter', 'To and from WebP for lighter web pages.', '/webp-converter'],
+  ['文', 'Image to text (OCR)', 'Screenshot or photo to copyable text — English and Bangla.', '/image-to-text'],
+  ['▞', 'QR code generator', 'Link or text to a print-ready QR PNG. Reader included.', '/qr-code-generator'],
 ];
 
 function Home() {
@@ -62,7 +65,7 @@ function Home() {
       <div className="rows">
         {CARDS.map(([, name, desc, href], i) => (
           <a className="trow" key={href} href={href}>
-            <span className="kanji">{['一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六'][i]}</span>
+            <span className="kanji">{['一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六','十七','十八'][i]}</span>
             <h3>{name}</h3>
             <p>{desc}</p>
             <i>→</i>
@@ -94,8 +97,9 @@ function Privacy() {
         <p><strong>No tracking cookies.</strong> This site currently sets no cookies and runs no analytics.
           If that ever changes, this page will say so plainly before it happens.</p>
         <p><strong>What does load:</strong> the page itself and its fonts from Google Fonts, like most websites.
-          Your photos are never part of that traffic — you can even turn on airplane mode after the page
-          loads and the tools keep working.</p>
+          Your photos are never part of that traffic. One honest exception: the image-to-text (OCR) tool
+          downloads its reading engine and language data from a public CDN the first time you use it
+          (cached after that) — your image still never leaves the device.</p>
         <p>Questions or something looks wrong? The project is open source — reach us through
           {' '}<a href="https://github.com/diu-shpranto/photo-tools-site" style={{ textDecoration: 'underline' }}>github.com/diu-shpranto/photo-tools-site</a>.</p>
       </div>
@@ -366,8 +370,8 @@ export const PAGES: PageDef[] = [
         faq={[['How sharp are the images?', 'Pages render at twice the PDF\'s nominal size, so text stays crisp when zoomed or printed small.'],
           ['Password-protected PDFs?', 'Those cannot be opened here — remove the password first with the app that created it.'],
           PRIVACY_FAQ, FREE_FAQ]}
-        related={[['Image to PDF', '/image-to-pdf'], ['Compress to 100KB', '/compress-image-to-100kb'],
-          ['Crop image', '/crop-image'], ['PNG to JPG', '/png-to-jpg']]}>
+        related={[['Image to PDF', '/image-to-pdf'], ['Image to text (OCR)', '/image-to-text'],
+          ['Compress to 100KB', '/compress-image-to-100kb'], ['PNG to JPG', '/png-to-jpg']]}>
         <PdfToJpg />
       </ToolPage>
     ),
@@ -415,8 +419,8 @@ export const PAGES: PageDef[] = [
         lede="Selling through Facebook or posting your work? Put your name on the photo so reposts still point back to you."
         faq={[['Corner or tiled — which is safer?', 'A corner mark is polite but easy to crop out. A faint diagonal tile across the whole photo is much harder to remove.'],
           PRIVACY_FAQ, FREE_FAQ]}
-        related={[['Add text to photo', '/add-text-to-photo'], ['Social media sizes', '/social-media-image-size'],
-          ['Collage maker', '/collage-maker'], ['Image compressor', '/image-compressor']]}>
+        related={[['Add text to photo', '/add-text-to-photo'], ['QR code generator', '/qr-code-generator'],
+          ['Social media sizes', '/social-media-image-size'], ['Image compressor', '/image-compressor']]}>
         <TextTool mode="watermark" />
       </ToolPage>
     ),
@@ -431,8 +435,8 @@ export const PAGES: PageDef[] = [
         lede="A name and date for a form photo, a caption for a listing, a label for a screenshot — typed once, placed exactly."
         faq={[['Can I write in Bangla?', 'Yes — type or paste Bangla text and it renders with the site\'s Bangla font.'],
           PRIVACY_FAQ, FREE_FAQ]}
-        related={[['Add watermark', '/add-watermark'], ['Collage maker', '/collage-maker'],
-          ['Social media sizes', '/social-media-image-size'], ['Crop image', '/crop-image']]}>
+        related={[['Add watermark', '/add-watermark'], ['Image to text (OCR)', '/image-to-text'],
+          ['Collage maker', '/collage-maker'], ['Crop image', '/crop-image']]}>
         <TextTool mode="text" />
       </ToolPage>
     ),
@@ -466,6 +470,43 @@ export const PAGES: PageDef[] = [
         related={[['Crop image', '/crop-image'], ['Add watermark', '/add-watermark'],
           ['Collage maker', '/collage-maker'], ['Image compressor', '/image-compressor']]}>
         <SocialSize />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/image-to-text',
+    title: `Image to Text Converter (OCR) — English & Bangla, No Upload | ${BRAND}`,
+    description: 'Extract text from a screenshot or photo with OCR, in English or Bangla (বাংলা). Runs in your browser on your device — the image never uploads. Free, no sign-up.',
+    render: () => (
+      <ToolPage badge="OCR · English + বাংলা · No upload"
+        title={<>Image to <span className="hl">text</span></>}
+        lede="A notice photographed, a screenshot you cannot copy from, a page you need typed — drop the image and get the words out, in English or Bangla. ছবি থেকে লেখা বের করুন।"
+        faq={[['How accurate is it?', 'Honestly: it depends on the image. Clear, straight, high-contrast printed text reads very well. Blurry, tilted, low-light photos and handwriting read badly or not at all. Always check the result — the confidence score is shown so you know how much to trust it.'],
+          ['Does my image upload to a server?', 'No. The OCR engine (Tesseract) runs inside your browser. First use downloads the engine and language data — a few MB — from a public CDN, and your browser caches it after that. Your image itself is never sent anywhere.'],
+          ['Why is the first read slow?', 'That first download, plus the engine starting up. Later reads on the same device are much faster. Bangla and English+Bangla download extra language data the first time you pick them.'],
+          ['English or Bangla — which do I pick?', 'Whichever language is in the image. Mixed notices read best with English + বাংলা. Picking the wrong language gives garbage, however clear the image.'],
+          FREE_FAQ]}
+        related={[['QR code generator', '/qr-code-generator'], ['Add text to photo', '/add-text-to-photo'],
+          ['PDF to JPG', '/pdf-to-jpg'], ['Crop image', '/crop-image']]}>
+        <ImageToText />
+      </ToolPage>
+    ),
+  },
+  {
+    path: '/qr-code-generator',
+    title: `QR Code Generator — Free PNG, No Expiry, No Upload | ${BRAND}`,
+    description: 'Make a QR code for a link, phone number or any text and download a print-ready PNG up to 1024×1024. No sign-up, no expiry, no tracking — made in your browser.',
+    render: () => (
+      <ToolPage badge="PNG up to 1024px · No expiry"
+        title={<>QR code <span className="hl">generator</span></>}
+        lede="Shop page, menu, Wi-Fi, payment number — type it, download the QR, print it. The code holds exactly your text: no redirect, no expiry date, nobody counting your scans."
+        faq={[['Does the QR code expire?', 'No. It is a static code — your text is printed into the pattern itself, not stored on a server that can switch it off. It works as long as the link or number inside it works.'],
+          ['What size and error correction for print?', '512px is plenty for a shop counter card; 1024px for a poster. Error correction Q or H survives scratches and a logo placed in the middle. Always test with your own phone camera before printing a batch.'],
+          ['Can I read a QR code here too?', 'Yes, if your browser supports it — drop a QR screenshot or photo in the reader section and it shows what is inside, on your device. Some browsers cannot, and the page will say so plainly.'],
+          PRIVACY_FAQ, FREE_FAQ]}
+        related={[['Image to text (OCR)', '/image-to-text'], ['Add watermark', '/add-watermark'],
+          ['Social media sizes', '/social-media-image-size'], ['Collage maker', '/collage-maker']]}>
+        <QrCodeGenerator />
       </ToolPage>
     ),
   },

@@ -29,4 +29,23 @@ d.rectangle([100, 100, 1140, 260], fill=(14, 124, 123))
 for i in range(12):
     d.rectangle([100, 340 + i * 100, 100 + random.randint(600, 1000), 380 + i * 100], fill=(60, 60, 60))
 pdf.save('/tmp/pt-test/doc.pdf')
+# OCR fixture: clean printed text the engine must read back (feature batch 2).
+from PIL import ImageFont
+ocr = Image.new('RGB', (1200, 420), 'white')
+d = ImageDraw.Draw(ocr)
+bold = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 72)
+regular = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 48)
+d.text((60, 60), 'PHOTO RESIZE X', fill=(17, 17, 17), font=bold)
+d.text((60, 190), 'Job photo 300 by 300', fill=(17, 17, 17), font=regular)
+d.text((60, 290), 'Exact size exact KB', fill=(17, 17, 17), font=regular)
+ocr.save('/tmp/pt-test/ocr.png')
+# OCR language data for verify.mjs CDN interception (sandbox browser cannot
+# reach jsDelivr; real users' browsers download these from the CDN).
+import urllib.request
+os.makedirs('/tmp/pt-test/lang', exist_ok=True)
+for lang in ('eng', 'ben'):
+    dest = f'/tmp/pt-test/lang/{lang}.traineddata.gz'
+    if not os.path.exists(dest):
+        urllib.request.urlretrieve(
+            f'https://cdn.jsdelivr.net/npm/@tesseract.js-data/{lang}/4.0.0_best_int/{lang}.traineddata.gz', dest)
 print('fixtures:', sorted(os.listdir('/tmp/pt-test')))

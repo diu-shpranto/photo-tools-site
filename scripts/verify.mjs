@@ -393,6 +393,97 @@ await goto('/job-photo-and-signature');
     && combined.includes('href="/job-photo-resizer"') && combined.includes('href="/signature-resizer"'));
 }
 
+// --- feature batch 2: OCR (image-to-text) + QR generator/reader ---
+{
+  const home = await (await fetch(base + '/')).text();
+  check('home + sitemap list OCR and QR tools',
+    home.includes('href="/image-to-text"') && home.includes('href="/qr-code-generator"')
+    && sitemap.includes('/image-to-text') && sitemap.includes('/qr-code-generator'));
+}
+// OCR engine/language normally download from jsDelivr CDN in the user's
+// browser; the sandbox browser cannot reach it, so serve the exact same
+// files locally (worker+core from node_modules, language data fixture).
+await page.route('https://cdn.jsdelivr.net/**', async route => {
+  const url = route.request().url();
+  let file = null, type = 'application/javascript';
+  if (url.includes('/tesseract.js@')) file = join(root, 'node_modules/tesseract.js/dist/worker.min.js');
+  else if (url.includes('/tesseract.js-core@')) file = join(root, 'node_modules/tesseract.js-core', url.split('/').pop());
+  else if (url.includes('@tesseract.js-data/')) { file = join(T, 'lang', url.split('/').pop()); type = 'application/gzip'; }
+  if (file && existsSync(file)) {
+    return route.fulfill({ status: 200, contentType: type, body: readFileSync(file),
+      headers: { 'access-control-allow-origin': '*' } });
+  }
+  return route.abort();
+});
+await goto('/image-to-text');
+{
+  check('OCR language chips English/Bangla/both',
+    (await page.locator('button.chip', { hasText: 'English' }).count()) >= 1
+    && (await page.locator('button.chip', { hasText: 'বাংলা (Bangla)' }).count()) === 1
+    && (await page.locator('button.chip', { hasText: 'English + বাংলা' }).count()) === 1);
+  check('OCR honest first-download note', (await page.locator('text=First use downloads the OCR engine').count()) > 0);
+}
+await upload(`${T}/ocr.png`);
+await page.waitForTimeout(700);
+await clickBtn('Read text');
+await page.waitForFunction(() => {
+  const t = document.querySelector('textarea[aria-label="Extracted text"]');
+  return t && t.value.trim().length > 5;
+}, null, { timeout: 120000 });
+{
+  const val = await page.locator('textarea[aria-label="Extracted text"]').inputValue();
+  const done = await page.locator('.done').first().textContent();
+  check('OCR reads known text from test image',
+    /PHOTO RESIZE/i.test(val) && /300/.test(val) && /Exact size/i.test(val),
+    JSON.stringify(val.replace(/\n/g, ' / ')));
+  check('OCR done note with confidence', /words read · confidence \d+%/.test(done ?? ''), (done ?? '').trim().slice(0, 90));
+  const { name, bytes } = await downloadAfter(() => clickBtn('Download .txt'));
+  check('OCR download .txt contains text', name.endsWith('-text.txt') && /PHOTO RESIZE/i.test(bytes.toString('utf8')), name);
+}
+await page.unroute('https://cdn.jsdelivr.net/**');
+
+await goto('/qr-code-generator');
+await page.locator('textarea[aria-label="QR text or link"]').fill('https://example.com/pranto-test-123');
+await page.waitForTimeout(1000);
+check('QR preview generated', (await page.locator('.qrpreview img').count()) === 1);
+let qrBytes;
+{
+  const dl = await downloadAfter(() => page.getByRole('button', { name: /Download qr-code/ }).click());
+  qrBytes = dl.bytes;
+  const [w, h] = pngDims(qrBytes);
+  check('QR download PNG 512×512', isPng(qrBytes) && w === 512 && h === 512, `${dl.name} ${w}×${h} ${(qrBytes.length / 1024).toFixed(1)}KB`);
+  // Decode the downloaded QR back with jsQR (dev-only) to prove content.
+  const pixels = await page.evaluate(async b64 => {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = 'data:image/png;base64,' + b64; });
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height);
+    return { data: Array.from(d.data), w: c.width, h: c.height };
+  }, qrBytes.toString('base64'));
+  const { default: jsQR } = await import('jsqr');
+  const decoded = jsQR(new Uint8ClampedArray(pixels.data), pixels.w, pixels.h);
+  check('QR decodes back to exact text', decoded?.data === 'https://example.com/pranto-test-123',
+    JSON.stringify(decoded?.data ?? null));
+}
+{
+  // Reader UI: BarcodeDetector where available, honest fallback otherwise.
+  await page.setInputFiles('input[type=file]', { name: 'qr.png', mimeType: 'image/png', buffer: qrBytes });
+  await page.waitForTimeout(1500);
+  const result = await page.locator('textarea[aria-label="QR result"]').inputValue().catch(() => '');
+  const err = (await page.locator('.err').allTextContents()).join(' ');
+  const supported = await page.evaluate(() => 'BarcodeDetector' in window);
+  check('QR reader reads back or honest fallback',
+    supported ? result === 'https://example.com/pranto-test-123'
+      : /not available in this browser/.test(err),
+    supported ? JSON.stringify(result) : 'BarcodeDetector absent here — fallback shown');
+}
+for (const path of ['/image-to-text', '/qr-code-generator']) {
+  await mobile.goto(base + path, { waitUntil: 'networkidle' });
+  const m = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth }));
+  check(`mobile ${path} no overflow`, m.scrollW <= 390, `scrollW=${m.scrollW}`);
+}
+
 // --- screenshots ---
 mkdirSync(join(root, 'screenshots'), { recursive: true });
 await goto('/'); await page.screenshot({ path: join(root, 'screenshots/home-desktop.png') });
@@ -456,6 +547,43 @@ await mobile.waitForTimeout(900);
 }
 await mobile.evaluate(() => window.scrollTo(0, 0));
 await mobile.screenshot({ path: join(root, 'screenshots/feature1-combined-mobile.png') });
+// feature2 screenshots: OCR result + QR generator, desktop + mobile
+await page.route('https://cdn.jsdelivr.net/**', async route => {
+  const url = route.request().url();
+  let file = null, type = 'application/javascript';
+  if (url.includes('/tesseract.js@')) file = join(root, 'node_modules/tesseract.js/dist/worker.min.js');
+  else if (url.includes('/tesseract.js-core@')) file = join(root, 'node_modules/tesseract.js-core', url.split('/').pop());
+  else if (url.includes('@tesseract.js-data/')) { file = join(T, 'lang', url.split('/').pop()); type = 'application/gzip'; }
+  if (file && existsSync(file)) {
+    return route.fulfill({ status: 200, contentType: type, body: readFileSync(file),
+      headers: { 'access-control-allow-origin': '*' } });
+  }
+  return route.abort();
+});
+await goto('/image-to-text');
+await upload(`${T}/ocr.png`);
+await page.waitForTimeout(700);
+await clickBtn('Read text');
+await page.waitForFunction(() => {
+  const t = document.querySelector('textarea[aria-label="Extracted text"]');
+  return t && t.value.trim().length > 5;
+}, null, { timeout: 120000 });
+await page.locator('.textout').scrollIntoViewIfNeeded();
+await page.waitForTimeout(400);
+await page.screenshot({ path: join(root, 'screenshots/feature2-ocr-desktop.png') });
+await page.unroute('https://cdn.jsdelivr.net/**');
+await mobile.goto(base + '/image-to-text', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => window.scrollTo(0, 0));
+await mobile.screenshot({ path: join(root, 'screenshots/feature2-ocr-mobile.png') });
+await goto('/qr-code-generator');
+await page.locator('textarea[aria-label="QR text or link"]').fill('https://example.com/your-link');
+await page.waitForTimeout(1000);
+await page.evaluate(() => window.scrollTo(0, 0));
+await page.screenshot({ path: join(root, 'screenshots/feature2-qr-desktop.png') });
+await mobile.goto(base + '/qr-code-generator', { waitUntil: 'networkidle' });
+await mobile.waitForTimeout(1000);
+await mobile.evaluate(() => window.scrollTo(0, 0));
+await mobile.screenshot({ path: join(root, 'screenshots/feature2-qr-mobile.png') });
 console.log('screenshots written');
 
 await browser.close();
