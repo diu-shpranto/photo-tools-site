@@ -637,12 +637,12 @@ for (const path of ['/compress-pdf', '/merge-pdf', '/bn', '/bn/job-photo-resizer
 // --- Phase 1+2 upgrade: search/categories, batch, before-after, fit/fill/stretch ---
 {
   const home = await (await fetch(base + '/')).text();
-  check('home category sections + search + why/privacy/faq',
-    home.includes('For Job Forms') && home.includes('Make Small &amp; Change Type')
-    && home.includes('PDF Tools') && home.includes('Text &amp; QR')
-    && home.includes('Search a tool') && home.includes('stays on your phone')
-    && home.includes('Make big photos')
-    && home.includes('Why') && home.includes('Questions'));
+  check('home category sections + search + privacy/faq',
+    home.includes('Job forms') && home.includes('Compress and convert')
+    && home.includes('Fix a photo') && home.includes('Text and QR')
+    && home.includes('Search tools') && home.includes('stays on your phone')
+    && home.includes('Resize a photo to the exact size and KB')
+    && home.includes('Common questions') && home.includes('Common sizes:'));
   check('footer tool categories', home.includes('foot-col') && home.includes('href="/batch-image-resizer"'));
   check('batch + 200/500KB pages in sitemap',
     sitemap.includes('/batch-image-resizer') && sitemap.includes('/compress-image-to-200kb')
@@ -654,7 +654,7 @@ await goto('/');
   await page.locator('input[aria-label="Search tools"]').fill('signature');
   await page.waitForTimeout(400);
   const found = await page.locator('.trow').count();
-  const names = await page.locator('.trow h3').allTextContents();
+  const names = await page.locator('.trow .name').allTextContents();
   check('tool search filters live', all > 25 && found >= 2 && found < all
     && names.some(n => /signature/i.test(n)), `all=${all} found=${found} ${names.join('|').slice(0, 80)}`);
   await page.keyboard.press('ArrowDown');
@@ -1272,9 +1272,19 @@ await mobile.screenshot({ path: join(root, 'screenshots/phase4-breadcrumb-bn-mob
 await goto('/');
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.screenshot({ path: join(root, 'screenshots/phase4-home-desktop.png') });
-// Y5 Space Rocket screenshots + mobile upload-above-fold check
+// Real-developer design: no emoji in chrome, upload above fold, screenshots
+{
+  const home = await (await fetch(base + '/')).text();
+  const job = await (await fetch(base + '/job-photo-resizer')).text();
+  const emoji = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{26FF}\u{FE0F}]/u;
+  check('no emoji in home/tool chrome', !emoji.test(home) && !emoji.test(job));
+  check('realdev home: tool first, rows, plain privacy',
+    home.includes('Drop a photo here') && home.includes('class="trow"')
+    && home.includes('Your photo stays on your phone')
+    && !home.includes('orbit') && !home.includes('badge'));
+}
 await goto('/'); await page.evaluate(() => window.scrollTo(0, 0));
-await page.screenshot({ path: join(root, 'screenshots/y5-live-home-desktop.png') });
+await page.screenshot({ path: join(root, 'screenshots/realdev-live-home-desktop.png') });
 await mobile.goto(base + '/', { waitUntil: 'networkidle' });
 await mobile.evaluate(() => window.scrollTo(0, 0));
 {
@@ -1283,16 +1293,25 @@ await mobile.evaluate(() => window.scrollTo(0, 0));
     const r = d?.getBoundingClientRect();
     return { scrollW: document.documentElement.scrollWidth, dropTop: r?.top ?? 9999, dropBottom: r?.bottom ?? 9999 };
   });
-  check('y5 mobile home: no overflow, upload above fold', m.scrollW <= 390 && m.dropTop < 844,
+  check('realdev mobile home: no overflow, upload above fold', m.scrollW <= 390 && m.dropBottom <= 844,
     `scrollW=${m.scrollW} dropTop=${Math.round(m.dropTop)} dropBottom=${Math.round(m.dropBottom)}`);
 }
-await mobile.screenshot({ path: join(root, 'screenshots/y5-live-home-mobile.png') });
+await mobile.screenshot({ path: join(root, 'screenshots/realdev-live-home-mobile.png') });
 await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(900);
 await page.evaluate(() => window.scrollTo(0, 0));
-await page.screenshot({ path: join(root, 'screenshots/y5-live-job-desktop.png') });
-await mobile.goto(base + '/compress-image-to-100kb', { waitUntil: 'networkidle' });
+await page.screenshot({ path: join(root, 'screenshots/realdev-live-job-desktop.png') });
+await mobile.goto(base + '/job-photo-resizer', { waitUntil: 'networkidle' });
 await mobile.evaluate(() => window.scrollTo(0, 0));
-await mobile.screenshot({ path: join(root, 'screenshots/y5-live-100kb-mobile.png') });
+{
+  const m = await mobile.evaluate(() => {
+    const d = document.querySelector('.drop');
+    const r = d?.getBoundingClientRect();
+    return { scrollW: document.documentElement.scrollWidth, dropBottom: r?.bottom ?? 9999 };
+  });
+  check('realdev mobile job page: no overflow, upload above fold', m.scrollW <= 390 && m.dropBottom <= 844,
+    `scrollW=${m.scrollW} dropBottom=${Math.round(m.dropBottom)}`);
+}
+await mobile.screenshot({ path: join(root, 'screenshots/realdev-live-job-mobile.png') });
 console.log('screenshots written');
 
 await browser.close();

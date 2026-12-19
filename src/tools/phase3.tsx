@@ -105,7 +105,7 @@ export function DpiConverter() {
             ))}
           </tbody>
         </table>
-        <p className="note">⚠ Honest limit: writing a DPI number into a file does not add pixels or sharpness.
+        <p className="note">Honest limit: writing a DPI number into a file does not add pixels or sharpness.
           It only tells print software what physical size you intend. A small photo at 300 DPI still prints small.</p>
       </div>
       <div style={{ marginTop: 20 }}>
@@ -185,7 +185,7 @@ export function ImageMetadata() {
       if (lat !== null && lon !== null) {
         setHasGps(true);
         out.push({
-          label: '📍 Location (GPS)', warn: true,
+          label: 'Location (GPS)', warn: true,
           value: `Present — ${lat.toFixed(4)}, ${lon.toFixed(4)}. Anyone you send the original file to can see where this was taken.`,
         });
       } else {
@@ -222,7 +222,7 @@ export function ImageMetadata() {
       <p className="sub">See what your photo quietly carries — camera, date, and whether it reveals where you were.
         Read on your phone; the file stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — metadata is read locally." onFiles={load} />
+        <Dropzone title="Drop a photo here" hint="JPG, PNG, WebP or HEIC — metadata is read locally." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -334,7 +334,7 @@ export function AddBorder() {
       <p className="sub">A clean frame around your photo — white padding for Instagram, a thin border for print,
         or an exact canvas size the photo sits inside.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — framed on your phone." onFiles={load} />
+        <Dropzone title="Drop a photo here" hint="JPG, PNG, WebP or HEIC — framed on your phone." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -450,7 +450,7 @@ export function FaviconGenerator() {
       <p className="sub">Your logo or photo turned into a proper favicon.ico plus every PNG size browsers and
         phones ask for — made on your phone, photo stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Put your logo or photo here" hint="Square works best. JPG, PNG, WebP or HEIC." onFiles={load} />
+        <Dropzone title="Drop your logo or photo here" hint="Square works best. JPG, PNG, WebP or HEIC." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -619,7 +619,7 @@ export function BlurImage() {
       <p className="sub">Hide a face, number plate, NID number or address before you share the photo.
         Drag a box over the sensitive part, or cover the whole image.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — hidden on your phone, never uploaded." onFiles={load} />
+        <Dropzone title="Drop a photo here" hint="JPG, PNG, WebP or HEIC — hidden on your phone, never uploaded." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -653,7 +653,7 @@ export function BlurImage() {
           <label className="field">Strength — {strength}px
             <input type="range" min={4} max={80} value={strength} aria-label="Strength"
               onChange={e => setStrength(+e.target.value)} /></label>
-          <p className="note">⚠ For anything truly sensitive use strong pixelate. A light blur can sometimes be
+          <p className="note">For anything truly sensitive use strong pixelate. A light blur can sometimes be
             partially sharpened back by software — pixels that are gone cannot.</p>
           <button className="btn" disabled={working || (areaMode && (!region || region.w < 0.01))} onClick={run}>
             {working ? 'Working…' : areaMode && (!region || region.w < 0.01) ? 'Draw a box first' : `Apply ${mode} & download-ready`}
@@ -719,7 +719,7 @@ export function BrightnessContrast() {
       <p className="sub">A dark room photo, a washed-out scan, dull colours — three sliders, live preview,
         full-resolution download. Photo stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Put your photo here" hint="JPG, PNG, WebP or HEIC — adjusted on your phone." onFiles={load} />
+        <Dropzone title="Drop a photo here" hint="JPG, PNG, WebP or HEIC — adjusted on your phone." onFiles={load} />
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />

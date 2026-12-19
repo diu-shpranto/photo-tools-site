@@ -128,7 +128,7 @@ export function ImageToText() {
           Clear, straight, high-contrast text works best; handwriting and blurry photos usually do not.</p>
       </div>
       <div style={{ marginTop: 14 }}>
-        <Dropzone title="Put your photo here"
+        <Dropzone title="Drop a photo here"
           hint="Screenshot, JPG, PNG, WebP or HEIC — paste works too. Photo stays on your phone."
           onFiles={files => { setText(''); setConfidence(null); setOcrError(''); load(files); }} />
       </div>
@@ -272,7 +272,7 @@ export function QrCodeGenerator() {
           <label className="field">Background
             <input type="color" value={bg} aria-label="Background colour" onChange={e => setBg(e.target.value)} /></label>
         </div>
-        {lowContrast && <p className="note">⚠ Code and background are the same colour — scanners will not see it. Keep the code dark on a light background.</p>}
+        {lowContrast && <p className="note">Code and background are the same colour — scanners will not see it. Keep the code dark on a light background.</p>}
       </div>
       <ErrorBox error={qrError} />
       {dataUrl && (

@@ -115,7 +115,7 @@ export function BatchResizer() {
       <p className="sub">Add many photos, pick one target for all of them — right size, right KB, or a new format.
         Every result is previewed with its size, and the whole batch downloads as one ZIP. Photo stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone multiple title="Put your photos here"
+        <Dropzone multiple title="Drop photos here"
           hint="JPG, PNG, WebP or iPhone HEIC — as many as your device can hold." onFiles={add} />
       </div>
       {busy && <p className="note">{busy}</p>}
@@ -179,7 +179,7 @@ export function BatchResizer() {
             </div>
           )}
           {fmt === 'image/png' && mode !== 'exactkb' && (
-            <p className="note">⚠ PNG files are usually much larger than JPG — often 5–10× the size. That is normal; PNG keeps every pixel exactly.</p>
+            <p className="note">PNG files are usually much larger than JPG — often 5–10× the size. That is normal; PNG keeps every pixel exactly.</p>
           )}
 
           <div className="row">

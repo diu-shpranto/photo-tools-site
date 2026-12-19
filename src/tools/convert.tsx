@@ -36,11 +36,11 @@ export function FormatConvert({ fixed, title, hint }: { fixed?: Fmt; title: stri
       <h2>{title}</h2>
       <p className="sub">{hint}</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone multiple title="Put your photos here" hint="Many photos at once on your phone — no queue, no account." onFiles={add} />
+        <Dropzone multiple title="Drop photos here" hint="Many photos at once on your phone — no queue, no account." onFiles={add} />
       </div>
       {busy && <p className="note">{busy}</p>}
       {out === 'image/png' && (
-        <p className="note">⚠ Heads up: PNG files are usually much larger than JPG — often 5–10× the size.
+        <p className="note">Heads up: PNG files are usually much larger than JPG — often 5–10× the size.
           That is normal; PNG keeps every pixel exactly.</p>
       )}
       {items.length > 0 && (<>
@@ -123,7 +123,7 @@ export function ImageToPdf() {
       <h2>Photos to PDF</h2>
       <p className="sub">Add photos, put them in order, download one tidy PDF. Built on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone multiple title="Put your photos here" hint="JPG, PNG, WebP or HEIC — one photo per page." onFiles={add} />
+        <Dropzone multiple title="Drop photos here" hint="JPG, PNG, WebP or HEIC — one photo per page." onFiles={add} />
       </div>
       {busy && <p className="note">{busy}</p>}
       {error && <div className="err" role="alert">{error}</div>}
@@ -198,7 +198,7 @@ export function PdfToJpg() {
         <button className={'chip' + (fmt === 'image/png' ? ' on' : '')} onClick={() => setFmt('image/png')}>PNG</button>
       </div>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Put your PDF here" hint="One PDF at a time. Pages render at 2× for sharp text."
+        <Dropzone title="Drop your PDF here" hint="One PDF at a time. Pages render at 2× for sharp text."
           accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={run} small="or drag & drop" />
       </div>
       {busy && <p className="note">{busy}</p>}

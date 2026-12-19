@@ -92,7 +92,7 @@ export function CompressPdf() {
       </div>
       <p className="note">{preset.blurb}</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Put your PDF here" hint="Scanned or photo PDFs shrink the most. One PDF at a time."
+        <Dropzone title="Drop your PDF here" hint="Scanned or photo PDFs shrink the most. One PDF at a time."
           accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={run} small="or drag & drop" />
       </div>
       {file && !busy && (
@@ -103,7 +103,7 @@ export function CompressPdf() {
       )}
       {busy && <p className="note">{busy}</p>}
       {error && <div className="err" role="alert">{error}</div>}
-      <p className="note">⚠ Honest limit: pages are rebuilt as images, so text in the result cannot be selected or copied.
+      <p className="note">Honest limit: pages are rebuilt as images, so text in the result cannot be selected or copied.
         Best for scanned documents, certificates and photo PDFs. For a text PDF you need to copy from, keep the original.</p>
       {result && <PdfDownload result={result} />}
     </div>
@@ -244,7 +244,7 @@ export function MergePdf() {
       <h2>Merge PDF</h2>
       <p className="sub">Add two or more PDFs, put them in order, download one file. Merged on your phone — photo stays on your phone, text stays text.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone multiple title="Put your PDFs here" hint="Add as many as you like — reorder files with the arrows, or reorder individual pages below."
+        <Dropzone multiple title="Drop your PDFs here" hint="Add as many as you like — reorder files with the arrows, or reorder individual pages below."
           accept="application/pdf,.pdf" buttonLabel="Pick a PDFs" onFiles={add} small="or drag & drop" />
       </div>
       {busy && <p className="note">{busy}</p>}
@@ -383,7 +383,7 @@ export function SplitPdf() {
       <p className="sub">Take the pages you need out of a PDF — one range into a new PDF, several ranges as
         separate files, or every page on its own. Split on your phone, photo stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Put your PDF here" hint="One PDF at a time."
+        <Dropzone title="Drop your PDF here" hint="One PDF at a time."
           accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={load} small="or drag & drop" />
       </div>
       {busy && <p className="note">{busy}</p>}
@@ -466,7 +466,7 @@ export function RotatePdf() {
       <p className="sub">Scanned sideways or upside down? Turn every page — or only the ones you pick —
         upright again. Rotated on your phone, photo stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Put your PDF here" hint="One PDF at a time."
+        <Dropzone title="Drop your PDF here" hint="One PDF at a time."
           accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={load} small="or drag & drop" />
       </div>
       {busy && <p className="note">{busy}</p>}

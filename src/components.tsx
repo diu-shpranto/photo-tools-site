@@ -8,14 +8,13 @@ import {
 import { CATEGORIES, breadcrumbFor } from './tools/catalog';
 
 export function Logo() {
-  // Space Rocket (Y5): rocket badge + wordmark, final X in orange.
   const x = BRAND.endsWith('X');
-  return <a className="logo" href="/"><span className="hanko" aria-hidden="true">🚀</span><span>{x ? BRAND.slice(0, -1) : BRAND}{x && <b>X</b>}</span></a>;
+  return <a className="logo" href="/">{x ? BRAND.slice(0, -1) : BRAND}{x && <b>X</b>}</a>;
 }
 
 const NAV = [
-  ['Job Photo', '/job-photo-resizer'], ['Make Small', '/compress-image-to-100kb'],
-  ['Many Photos', '/batch-image-resizer'], ['PDF', '/image-to-pdf'], ['All Tools', '/#tools'], ['বাংলা', '/bn'],
+  ['Job photo', '/job-photo-resizer'], ['Compress', '/compress-image-to-100kb'],
+  ['PDF tools', '/image-to-pdf'], ['All tools', '/#tools'], ['বাংলা', '/bn'],
 ];
 
 export function Breadcrumb({ path }: { path: string }) {
@@ -42,14 +41,14 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
     <header><div className="wrap head-in">
       <Logo />
       <nav>{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}</nav>
-      <span className="file-no">🚀 Free · No sign up</span>
+      <span className="file-no">Free · No sign up</span>
     </div></header>
     <main className="wrap"><Breadcrumb path={path} />{children}</main>
     <footer><div className="wrap">
       <div className="foot-grid">
         <div className="foot-brand">
           <Logo />
-          <p>Free photo tools. Your photo stays on your phone. We do not take it. No sign up.</p>
+          <p>Exact-size photo tools for job forms and everyday use. Runs in your browser, made in Bangladesh.</p>
           <nav className="foot-legal">
             <a href="/privacy">Privacy</a><a href="/about">About &amp; contact</a><a href="/bn">বাংলা version</a>
           </nav>
@@ -62,15 +61,11 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
         ))}
       </div>
       <div className="foot-base">
-        <span>{BRAND} — make big photos small and ready.</span>
+        <span>© 2026 {BRAND}</span>
         <span>ছবি আপনার ফোনেই থাকে — কোথাও upload হয় না।</span>
       </div>
     </div></footer>
   </>);
-}
-
-export function Ticks() {
-  return <div className="ticks"><span>Photo stays on your phone</span><span>No sign up</span><span>Free</span><span>No mark on photo</span><span>iPhone photo works</span></div>;
 }
 
 const ACCEPT = 'image/*,.heic,.heif';
@@ -96,13 +91,12 @@ export function Dropzone({ title, hint, multiple, accept, buttonLabel, onFiles, 
       onDragOver={e => { e.preventDefault(); setDrag(true); }}
       onDragLeave={() => setDrag(false)}
       onDrop={e => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files); }}>
-      <span className="stamp">🔒 On your phone</span>
       <h2>{title}</h2>
       <p>{hint}</p>
-      <button className="btn" onClick={() => input.current?.click()}>{buttonLabel ?? (multiple ? 'Pick photos' : 'Pick a photo')}</button>
+      <button className="btn" onClick={() => input.current?.click()}>{buttonLabel ?? (multiple ? 'Choose photos' : 'Choose photo')}</button>
       <input ref={input} type="file" accept={accept ?? ACCEPT} multiple={multiple} hidden
         onChange={e => { pick(e.target.files); e.target.value = ''; }} />
-      <small>{small ?? (noPaste ? 'or drag your photo here' : 'or drag your photo here — paste works too')}</small>
+      <small>{small ?? (noPaste ? 'JPG, PNG, WebP or HEIC' : 'or press Ctrl+V to paste a screenshot')}</small>
     </div>
   );
 }
@@ -582,7 +576,7 @@ export function CropStage({ photo, w, h, crop, setCrop, resetCrop, contain, clea
         </div>
       </div>
       {blur
-        ? <div className="cropwarn" role="alert">⚠ Too much zoom. The new photo may look blurry. Zoom out a little.</div>
+        ? <div className="cropwarn" role="alert">Too much zoom. The new photo may look blurry. Zoom out a little.</div>
         : !contain && <div className="cropok">✓ Good — this will look clear.</div>}
       {before && previewUrl && (
         <div className="cropbefore">
@@ -634,7 +628,7 @@ export function ErrorBox({ error }: { error: string }) {
 export function Faq({ items }: { items: [string, string][] }) {
   return (
     <section className="section">
-      <h2>Questions</h2>
+      <h2>Common questions</h2>
       <div className="faq">
         {items.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
       </div>
@@ -645,28 +639,23 @@ export function Faq({ items }: { items: [string, string][] }) {
 export function Related({ links }: { links: [string, string][] }) {
   return (
     <section className="section">
-      <h2>More <span>tools</span></h2>
+      <h2>Related tools</h2>
       <div className="related">{links.map(([label, href]) => <a key={href} href={href}>{label}</a>)}</div>
     </section>
   );
 }
 
-/** Tool page shell: headline left, tool panel right, FAQ + related below. */
-export function ToolPage({ badge, title, lede, children, faq, related }: {
-  badge: string; title: React.ReactNode; lede: string; children: React.ReactNode;
+/** Tool page shell: spec line, H1, lede, then the tool itself. */
+export function ToolPage({ spec, title, lede, children, faq, related }: {
+  spec: string; title: React.ReactNode; lede: string; children: React.ReactNode;
   faq: [string, string][]; related: [string, string][];
 }) {
   return (<>
     <section className="toolpage">
-      <div className="toolgrid">
-        <div>
-          <span className="badge">{badge}</span>
-          <h1>{title}</h1>
-          <p className="lede">{lede}</p>
-          <Ticks />
-        </div>
-        <div>{children}</div>
-      </div>
+      <span className="spec-line">{spec}</span>
+      <h1>{title}</h1>
+      <p className="lede">{lede}</p>
+      {children}
     </section>
     <Faq items={faq} />
     <Related links={related} />
