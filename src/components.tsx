@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BRAND } from './config';
-import { loadImageFile, downloadBlob, fmtKB, type LoadedImage } from './core/image';
+import { loadImageFile, downloadBlob, drawStretch, fmtKB, type LoadedImage } from './core/image';
 
 export function Logo() {
   const dot = BRAND.endsWith('.');
@@ -81,7 +81,7 @@ export function usePhoto() {
       const c = document.createElement('canvas');
       const scale = Math.min(1, 640 / Math.max(img.width, img.height));
       c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-      c.getContext('2d')!.drawImage(img.bitmap, 0, 0, c.width, c.height);
+      drawStretch(c.getContext('2d')!, img.bitmap, c.width, c.height);
       setPreviewUrl(c.toDataURL('image/jpeg', 0.85));
     } catch (err) {
       setPhoto(null); setPreviewUrl('');
@@ -107,7 +107,7 @@ export function usePhotos() {
         const c = document.createElement('canvas');
         const scale = Math.min(1, 160 / Math.max(photo.width, photo.height));
         c.width = Math.max(1, Math.round(photo.width * scale)); c.height = Math.max(1, Math.round(photo.height * scale));
-        c.getContext('2d')!.drawImage(photo.bitmap, 0, 0, c.width, c.height);
+        drawStretch(c.getContext('2d')!, photo.bitmap, c.width, c.height);
         fresh.push({ id, file, photo, thumb: c.toDataURL('image/jpeg', 0.8) });
       } catch (err) {
         fresh.push({ id, file, error: err instanceof Error ? err.message : 'Could not open this photo.' });
@@ -135,9 +135,18 @@ export function makeResult(blob: Blob, filename: string, meta: string): Result {
 }
 
 export function ResultPreview({ result, label }: { result: Result; label?: string }) {
+  // Never display a small result stretched beyond its real pixels — that
+  // upscale is what made 300×300 outputs look blurry in the preview even
+  // when the file itself was sharp. Cap at natural size and say so.
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   return (
     <div className="preview">
-      <img src={result.url} alt={label ?? 'Result preview'} />
+      <img src={result.url} alt={label ?? 'Result preview'}
+        onLoad={e => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+        style={natural ? { width: `min(100%, ${natural.w}px)`, height: 'auto' } : undefined} />
+      {natural && natural.w <= 600 && (
+        <div className="meta">Shown at actual size ({natural.w}×{natural.h} px) — the downloaded file is exactly this sharp.</div>
+      )}
       <div className="meta">{result.meta} · <span className="ok">{fmtKB(result.blob.size)}</span></div>
       <button className="btn teal" onClick={() => downloadBlob(result.blob, result.filename)}>Download {result.filename}</button>
     </div>

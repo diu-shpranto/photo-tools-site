@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Dropzone, usePhotos, makeResult, type Result } from '../components';
-import { makeCanvas, canvasToBlob, baseName, fmtKB, downloadBlob } from '../core/image';
+import { makeCanvas, canvasToBlob, drawStretch, baseName, fmtKB, downloadBlob } from '../core/image';
 import { imagesToPdf } from '../core/pdf';
 
 type Fmt = 'image/jpeg' | 'image/png' | 'image/webp';
@@ -91,8 +91,8 @@ export function ImageToPdf() {
         const scale = Math.min(1, 2000 / Math.max(p.width, p.height));
         const [c, ctx] = makeCanvas(p.width * scale, p.height * scale);
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-        ctx.drawImage(p.bitmap, 0, 0, c.width, c.height);
-        const blob = await canvasToBlob(c, 'image/jpeg', 0.9);
+        drawStretch(ctx, p.bitmap, c.width, c.height);
+        const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
         jpegs.push({ bytes: new Uint8Array(await blob.arrayBuffer()), width: c.width, height: c.height });
       }
       const pdf = await imagesToPdf(jpegs);

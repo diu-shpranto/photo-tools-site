@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, type Result } from '../components';
-import { makeCanvas, canvasToBlob, encodeUnderKB, drawCover, baseName, fmtKB, downloadBlob } from '../core/image';
+import { makeCanvas, canvasToBlob, encodeUnderKB, drawCover, drawStretch, drawContain, baseName, fmtKB, downloadBlob } from '../core/image';
 
 async function renderResized(photo: { bitmap: ImageBitmap }, w: number, h: number, cover: boolean) {
   const [c, ctx] = makeCanvas(w, h);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
   if (cover) drawCover(ctx, photo.bitmap, w, h);
-  else ctx.drawImage(photo.bitmap, 0, 0, w, h);
+  else drawStretch(ctx, photo.bitmap, w, h);
   return c;
 }
 
@@ -36,7 +36,7 @@ export function HeroResizer() {
         setResult(makeResult(out.blob, `${baseName(photo.name)}-${out.width}x${out.height}.jpg`,
           `${out.width}×${out.height} px JPG, under ${kb}KB`));
       } else {
-        const blob = await canvasToBlob(canvas, 'image/jpeg', 0.92);
+        const blob = await canvasToBlob(canvas, 'image/jpeg', 0.95);
         setResult(makeResult(blob, `${baseName(photo.name)}-${w}x${h}.jpg`, `${w}×${h} px JPG`));
       }
     } finally { setWorking(false); }
@@ -124,9 +124,7 @@ export function FixedSpec({ w, h, kb, cleanWhite, noun }: { w: number; h: number
       if (cleanWhite) {
         // Fit the whole signature inside, then threshold: paper -> pure
         // white, ink -> darker. Deterministic, no AI involved.
-        const scale = Math.min(w / photo.width, h / photo.height);
-        const dw = photo.width * scale, dh = photo.height * scale;
-        ctx.drawImage(photo.bitmap, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        drawContain(ctx, photo.bitmap, w, h);
         const img = ctx.getImageData(0, 0, w, h);
         const d = img.data;
         for (let i = 0; i < d.length; i += 4) {

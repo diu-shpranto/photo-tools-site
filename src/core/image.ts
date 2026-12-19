@@ -132,22 +132,117 @@ export function downloadBlob(blob: Blob, filename: string) {
 export const baseName = (n: string) => n.replace(/\.[^.]+$/, '') || 'photo';
 export const fmtKB = (bytes: number) => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 
-/** Draw bitmap into w×h, cover-crop around a focal point (0..1). */
+type Drawable = ImageBitmap | HTMLCanvasElement;
+const srcW = (s: Drawable) => s.width;
+const srcH = (s: Drawable) => s.height;
+
+/**
+ * Stepped downscale: halve repeatedly until within 2× of the target, then
+ * one final draw. A single drawImage from a 2448×3264 phone photo straight
+ * to 300×300 samples too few source pixels and looks soft/blurry — this is
+ * the classic fix and keeps edges crisp at small sizes.
+ */
+function steppedDraw(ctx: CanvasRenderingContext2D, src: Drawable,
+  sx: number, sy: number, sw: number, sh: number,
+  dx: number, dy: number, dw: number, dh: number) {
+  let cur: Drawable = src;
+  let cx = sx, cy = sy, cw = sw, ch = sh;
+  while (cw > dw * 2 || ch > dh * 2) {
+    const nw = Math.max(Math.round(dw), Math.ceil(cw / 2));
+    const nh = Math.max(Math.round(dh), Math.ceil(ch / 2));
+    const [step, sctx] = makeCanvas(nw, nh);
+    sctx.drawImage(cur, cx, cy, cw, ch, 0, 0, nw, nh);
+    cur = step; cx = 0; cy = 0; cw = nw; ch = nh;
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(cur, cx, cy, cw, ch, dx, dy, dw, dh);
+}
+
+/**
+ * Mild unsharp mask (3×3) for small outputs — restores the edge contrast
+ * downscaling removes. Amount is deliberately subtle to avoid halos.
+ */
+export function sharpenCanvas(canvas: HTMLCanvasElement, amount = 0.22) {
+  const { width: w, height: h } = canvas;
+  if (w < 3 || h < 3) return;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const out = new Uint8ClampedArray(d);
+  const a = amount, center = 1 + 4 * a;
+  for (let y = 0; y < h; y++) {
+    const yu = Math.max(0, y - 1) * w, yd = Math.min(h - 1, y + 1) * w, yc = y * w;
+    for (let x = 0; x < w; x++) {
+      const xl = Math.max(0, x - 1), xr = Math.min(w - 1, x + 1);
+      const i = (yc + x) * 4;
+      if (d[i + 3] === 0) continue;
+      for (let ch = 0; ch < 3; ch++) {
+        out[i + ch] = center * d[i + ch]
+          - a * (d[(yu + x) * 4 + ch] + d[(yd + x) * 4 + ch] + d[(yc + xl) * 4 + ch] + d[(yc + xr) * 4 + ch]);
+      }
+    }
+  }
+  img.data.set(out);
+  ctx.putImageData(img, 0, 0);
+}
+
+/** Sharpen only small outputs (≤600px edge) that were actually downscaled. */
+function maybeSharpen(canvas: HTMLCanvasElement, downscaled: boolean) {
+  if (downscaled && Math.max(canvas.width, canvas.height) <= 600) sharpenCanvas(canvas);
+}
+
+/** Draw bitmap into w×h, cover-crop around a focal point (0..1). Stepped + sharpened when small. */
 export function drawCover(ctx: CanvasRenderingContext2D, img: ImageBitmap, w: number, h: number, fx = 0.5, fy = 0.5, zoom = 1) {
   const scale = Math.max(w / img.width, h / img.height) * zoom;
   const dw = img.width * scale, dh = img.height * scale;
   const dx = Math.min(0, Math.max(w - dw, w / 2 - dw * fx));
   const dy = Math.min(0, Math.max(h - dh, h / 2 - dh * fy));
-  ctx.drawImage(img, dx, dy, dw, dh);
+  // Render to a temp canvas so sharpening never touches neighbouring
+  // content (collage cells, clipped crops), then blit respecting the
+  // caller's transform/clip.
+  const [tmp, tctx] = makeCanvas(w, h);
+  steppedDraw(tctx, img, 0, 0, img.width, img.height, dx, dy, dw, dh);
+  maybeSharpen(tmp, scale < 1);
+  ctx.drawImage(tmp, 0, 0);
 }
 
-/** Encode canvas as JPEG at/under targetKB by binary-searching quality, then shrinking. */
+/** Draw the whole bitmap stretched to w×h (stepped + sharpened when small). */
+export function drawStretch(ctx: CanvasRenderingContext2D, img: Drawable, w: number, h: number) {
+  const [tmp, tctx] = makeCanvas(w, h);
+  steppedDraw(tctx, img, 0, 0, srcW(img), srcH(img), 0, 0, w, h);
+  maybeSharpen(tmp, w < srcW(img) || h < srcH(img));
+  ctx.drawImage(tmp, 0, 0);
+}
+
+/** Draw the whole bitmap fitted inside w×h, centred (stepped + sharpened when small). */
+export function drawContain(ctx: CanvasRenderingContext2D, img: ImageBitmap, w: number, h: number) {
+  const scale = Math.min(w / img.width, h / img.height);
+  const dw = img.width * scale, dh = img.height * scale;
+  const [tmp, tctx] = makeCanvas(w, h);
+  steppedDraw(tctx, img, 0, 0, img.width, img.height, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  maybeSharpen(tmp, scale < 1);
+  ctx.drawImage(tmp, 0, 0);
+}
+
+/**
+ * Encode canvas as JPEG at/under targetKB at the HIGHEST quality that fits.
+ * Fine binary search (12 steps, up to q0.97) so a 300×300 job photo under
+ * 100KB keeps near-max quality instead of landing needlessly low. Quality
+ * is never pushed below 0.35 at a given size — past that, shrinking the
+ * dimensions a step (stepped + sharpened) looks sharper than a smeared
+ * full-size JPEG. Fixed-size callers (job photo/signature) pass an
+ * already-exact canvas; if even q0.35 overflows, dimensions shrink only
+ * as a last resort so the KB ceiling always holds.
+ */
 export async function encodeUnderKB(canvas: HTMLCanvasElement, targetKB: number): Promise<{ blob: Blob; width: number; height: number }> {
   const target = targetKB * 1024;
   let current = canvas;
-  for (let attempt = 0; attempt < 6; attempt++) {
-    let lo = 0.05, hi = 0.95, best: Blob | null = null;
-    for (let i = 0; i < 8; i++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const top = await canvasToBlob(current, 'image/jpeg', 0.97);
+    if (top.size <= target) return { blob: top, width: current.width, height: current.height };
+    let lo = 0.35, hi = 0.97, best: Blob | null = null;
+    for (let i = 0; i < 12; i++) {
       const q = (lo + hi) / 2;
       const blob = await canvasToBlob(current, 'image/jpeg', q);
       if (blob.size <= target) { best = blob; lo = q; } else hi = q;
@@ -155,10 +250,17 @@ export async function encodeUnderKB(canvas: HTMLCanvasElement, targetKB: number)
     if (best) return { blob: best, width: current.width, height: current.height };
     const [next, nctx] = makeCanvas(current.width * 0.8, current.height * 0.8);
     nctx.fillStyle = '#fff'; nctx.fillRect(0, 0, next.width, next.height);
-    nctx.drawImage(current, 0, 0, next.width, next.height);
+    drawStretch(nctx, current, next.width, next.height);
     current = next;
   }
-  const blob = await canvasToBlob(current, 'image/jpeg', 0.05);
+  // Last resort: lowest quality at the smallest size reached.
+  let lo = 0.05, hi = 0.35, best: Blob | null = null;
+  for (let i = 0; i < 10; i++) {
+    const q = (lo + hi) / 2;
+    const blob = await canvasToBlob(current, 'image/jpeg', q);
+    if (blob.size <= target) { best = blob; lo = q; } else hi = q;
+  }
+  const blob = best ?? await canvasToBlob(current, 'image/jpeg', 0.05);
   return { blob, width: current.width, height: current.height };
 }
 

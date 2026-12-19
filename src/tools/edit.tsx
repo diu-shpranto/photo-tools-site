@@ -305,7 +305,7 @@ export function Collage() {
         drawCover(ctx, item.photo!.bitmap, cell, cell);
         ctx.restore();
       });
-      const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
       setResult(makeResult(blob, 'collage.jpg', `${w}×${h} px · ${usable.length} photos`));
     } finally { setWorking(false); }
   };
