@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BRAND } from './config';
+import { XOLVEKART_LOGO } from './xolvekart-logo';
 import {
   loadImageFile, downloadBlob, drawStretch, drawCover, drawContain, fmtKB,
   cropGeometry, clampCrop, defaultCrop, renderCropCanvas, encodeUnderKB, canvasToBlob,
@@ -270,7 +271,7 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
             <div className="dots-group dots-group-external" role="group" aria-label="XolveKart">
               <a role="menuitem" href="https://xolvekart.netlify.app"
                 target="_blank" rel="noreferrer" onClick={() => setDotsOpen(false)}>
-                <span className="dots-icon dots-icon-brand" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m5 5 14 14M19 5 5 19"/></svg></span>
+                <span className="dots-icon dots-icon-brand" aria-hidden="true"><img src={XOLVEKART_LOGO} alt="" width="30" height="30" /></span>
                 <span className="dots-label">XolveKart</span>
                 <span className="dots-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
               </a>
@@ -320,7 +321,7 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
           <p>Free online photo and image tools. Your one-stop solution for
             resizing, editing and converting images — your photo stays on your phone.</p>
           <div className="foot-social" aria-label="XolveKart on social media">
-            <span>XolveKart</span>
+            <span className="foot-social-brand"><img src={XOLVEKART_LOGO} alt="" width="26" height="26" />XolveKart</span>
             <a href="https://www.facebook.com/xolvekart.official" target="_blank" rel="noreferrer" aria-label="XolveKart on Facebook">
               <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5Z"/></svg>
             </a>
@@ -391,11 +392,11 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
           <h2>Stay Connected</h2>
           <p>Get latest updates &amp; tools from the maker of {BRAND}.</p>
           <a className="foot-connect-link" href="https://xolvekart.netlify.app"
-            target="_blank" rel="noreferrer">XolveKart →</a>
+            target="_blank" rel="noreferrer"><img src={XOLVEKART_LOGO} alt="" width="22" height="22" />XolveKart →</a>
         </div>
       </div>
       <div className="foot-bottom">
-        <p className="foot-copy">© 2026 {BRAND} by <a href="https://xolvekart.netlify.app"><b>XolveKart</b></a>. All Rights Reserved.</p>
+        <p className="foot-copy"><span>© 2026 {BRAND} by <a href="https://xolvekart.netlify.app"><b>XolveKart</b></a>.</span><span>All Rights Reserved.</span></p>
         <div className="foot-meta">
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>

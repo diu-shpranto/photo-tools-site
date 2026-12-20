@@ -1634,6 +1634,7 @@ await mobile.waitForTimeout(300);
       items: [...(menu?.querySelectorAll('.dots-label') ?? [])].map(a => a.textContent.trim()),
       groups: [...(menu?.querySelectorAll('.dots-group-label') ?? [])].map(a => a.textContent.trim()),
       icons: menu?.querySelectorAll('.dots-icon svg').length ?? 0,
+      logoImg: (() => { const i = menu?.querySelector('.dots-icon-brand img'); return !!i && i.src.startsWith('data:image/webp') && i.naturalWidth > 0; })(),
       externalArrow: !!menu?.querySelector('.dots-arrow svg'),
       menuLeft: r?.left ?? -1, menuRight: r?.right ?? -1,
       linkColor: menu ? getComputedStyle(menu.querySelector('a')).color : '',
@@ -1643,7 +1644,7 @@ await mobile.waitForTimeout(300);
   });
   check('premium 3-dot menu: grouped Site/Company, icons, external arrow, fits mobile',
     d.open && d.expanded === 'true' && d.scrollW <= 390
-    && d.menuLeft >= 0 && d.menuRight <= 390 && d.icons === 6 && d.externalArrow
+    && d.menuLeft >= 0 && d.menuRight <= 390 && d.icons === 5 && d.logoImg && d.externalArrow
     && d.groups.join(',') === 'Site,Company'
     && ['All Tools', 'Android Application', 'About', 'Privacy', 'Terms', 'XolveKart']
       .every(t => d.items.includes(t)),
@@ -2068,6 +2069,8 @@ await mobile.waitForTimeout(400);
         && f.querySelectorAll('.foot-col').length === 5 : false,
       links,
       copy: f?.querySelector('.foot-copy')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+      copyLines: [...(f?.querySelectorAll('.foot-copy > span') ?? [])].map(e => e.textContent.replace(/\s+/g,' ').trim()),
+      logoImgs: [...(f?.querySelectorAll('img') ?? [])].filter(i => i.src.startsWith('data:image/webp') && i.naturalWidth > 0).length,
       bigword: f?.querySelector('.foot-bigword')?.textContent.trim() ?? '',
       bottomCentered: (() => {
         const bottom = f?.querySelector('.foot-bottom');
@@ -2089,7 +2092,8 @@ await mobile.waitForTimeout(400);
     foot.present && foot.centered && foot.bottomCentered && !foot.overflow
     && foot.bigword === ''
     && foot.links.includes('/job-photo-resizer') && foot.links.includes('/privacy')
-    && foot.links.includes('/about') && foot.copy.includes('PhotoResizeX by XolveKart'),
+    && foot.links.includes('/about') && foot.copy.includes('PhotoResizeX by XolveKart')
+    && foot.copyLines.join('|') === '© 2026 PhotoResizeX by XolveKart.|All Rights Reserved.' && foot.logoImgs >= 2,
     JSON.stringify(foot));
 }
 await mobile.evaluate(() => document.querySelector('.foot-bottom')?.scrollIntoView({ block: 'center' }));
