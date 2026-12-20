@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BRAND } from './config';
 import { XOLVEKART_LOGO } from './xolvekart-logo';
+import { LOGO } from './logo';
 import {
   loadImageFile, downloadBlob, drawStretch, drawCover, drawContain, fmtKB,
   cropGeometry, clampCrop, defaultCrop, renderCropCanvas, encodeUnderKB, canvasToBlob,
@@ -67,7 +68,10 @@ export function CustomSizeFields({ w, h, onW, onH, kb, onKb, kbDisabled,
 
 export function Logo() {
   const x = BRAND.endsWith('X');
-  return <a className="logo" href="/">{x ? BRAND.slice(0, -1) : BRAND}{x && <b>X</b>}</a>;
+  return <a className="logo" href="/" aria-label={BRAND}>
+    <img className="logo-img" src={LOGO} alt="" width="34" height="34" />
+    <span>{x ? BRAND.slice(0, -1) : BRAND}{x && <b>X</b>}</span>
+  </a>;
 }
 
 const NAV = [

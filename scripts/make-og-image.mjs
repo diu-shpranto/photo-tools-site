@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 const W = 1200, H = 630;
 const STONE = [255, 255, 255], INK = [27, 27, 24], VERM = [15, 92, 70];
 const MUTED = [102, 102, 95], LINE = [227, 227, 220];
+const DARK = [6, 75, 56], LIME = [183, 243, 43], WHITE = [255, 255, 255];
 
 // 5×7 pixel glyphs, rows as bit strings. Only the letters we print.
 const FONT = {
@@ -39,6 +40,7 @@ const FONT = {
   Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'],
   '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
   '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
   '3': ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
   '.': ['00000', '00000', '00000', '00000', '00000', '01100', '01100'],
   '-': ['00000', '00000', '00000', '01110', '00000', '00000', '00000'],
@@ -124,15 +126,26 @@ export function ogImagePng() {
   const { px, rect, text } = makeCanvas();
   rect(0, 0, W, H, STONE);
   rect(0, 0, W, 6, VERM);
+  // Logo C (KB badge) drawn to match logo5-c.png: dark-green tile, white
+  // photo frame with mountain + sun, lime KB pill at the corner.
+  rect(96, 96, 120, 120, DARK);
+  rect(116, 116, 80, 80, WHITE);
+  rect(122, 122, 68, 68, [220, 240, 230]);
+  for (let i = 0; i < 34; i++) rect(122 + i, 190 - i, 2, i, VERM); // mountain slope
+  for (let i = 0; i < 24; i++) rect(156 + i, 190 - (24 - i), 2, 24 - i, DARK);
+  rect(168, 132, 12, 12, LIME); // sun
+  rect(150, 188, 62, 34, LIME); // KB pill
+  text('KB', 162, 196, 3, DARK);
   // Wordmark — final X in green, like the site logo.
-  text('PHOTORESIZEX', 96, 120, 9, INK, VERM);
-  text('RESIZE A PHOTO TO THE', 96, 240, 6, INK);
-  text('EXACT SIZE AND KB', 96, 310, 6, INK);
-  text('FREE - NO SIGN UP - NO UPLOAD', 96, 410, 4, MUTED);
+  text('PHOTORESIZEX', 244, 142, 7, INK, VERM);
+  text('RESIZE A PHOTO TO THE', 96, 250, 5, INK);
+  text('EXACT SIZE AND KB', 96, 310, 5, INK);
+  text('FREE - NO SIGN UP', 96, 410, 4, MUTED);
+  text('NO UPLOAD', 96, 452, 4, MUTED);
   // Spec table, right side — same numbers as the homepage rows.
   const rows = [['JOB PHOTO', '300X300'], ['SIGNATURE', '300X80'], ['UNDER', '100 KB']];
   rows.forEach(([a, b], i) => {
-    const y = 150 + i * 110;
+    const y = 250 + i * 95;
     rect(760, y + 62, 344, 2, LINE);
     text(a, 760, y, 4, MUTED);
     text(b, 760, y + 40, 4, INK);
