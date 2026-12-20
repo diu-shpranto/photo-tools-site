@@ -542,25 +542,33 @@ header nav.head-nav{display:flex;align-items:center;gap:2px;flex-wrap:nowrap}
 .nav-link.on{background:var(--mint);color:var(--brand);font-weight:700}
 .nav-caret{font-size:11px;color:#7d968a;transition:transform .18s}
 .nav-item:hover .nav-caret{transform:rotate(180deg)}
-.nav-drop{position:absolute;top:calc(100% + 14px);left:50%;transform:translateX(-50%);
-  background:#fff;border:1px solid #e2ebe5;border-radius:14px;padding:10px;z-index:50;
-  box-shadow:0 18px 44px rgba(6,75,56,.16);display:grid;min-width:230px;max-height:70vh;overflow:auto}
-.nav-drop a{display:block;padding:8px 11px;border-radius:8px;font-size:14px;color:#2c3a33;white-space:nowrap}
-.nav-drop a:hover{background:var(--mint);color:var(--brand);text-decoration:none}
-.nav-drop-wide{grid-template-columns:repeat(5,minmax(150px,1fr));gap:6px 18px;min-width:min(880px,92vw);padding:16px}
-.nav-drop-col h3{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7d968a;margin:2px 11px 7px}
+.nav-drop{position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);
+  background:#fff;border:1px solid #e2ebe5;border-radius:14px;padding:8px;z-index:50;
+  box-shadow:0 18px 44px rgba(6,75,56,.16);display:grid;min-width:230px;
+  max-height:calc(100dvh - 112px);overflow:auto;overscroll-behavior:contain}
+.nav-drop-img{grid-template-columns:1fr 1fr;gap:0 6px;min-width:min(430px,92vw)}
+/* specificity must beat the old green-bar rule `header nav.head-nav a{color:#e6f2ec}` */
+header nav.head-nav .nav-drop a{display:block;padding:6px 10px;border-radius:8px;font-size:13.5px;
+  line-height:1.35;font-weight:550;color:#14201b;white-space:nowrap}
+header nav.head-nav .nav-drop a:hover,header nav.head-nav .nav-drop a:focus-visible{
+  background:var(--mint);color:var(--brand-deep);text-decoration:none}
+header nav.head-nav .nav-drop a.on{background:var(--mint);color:var(--brand-deep);font-weight:700}
+.nav-drop-wide{grid-template-columns:repeat(5,minmax(150px,1fr));gap:4px 16px;min-width:min(880px,92vw);padding:14px}
+.nav-drop-col h3{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#476355;margin:2px 10px 5px}
 .menu-btn,.dots-btn{background:#fff;border:1px solid #dbe6de;border-radius:10px;transition:border-color .18s,background .18s}
 .menu-btn:hover,.dots-btn:hover{border-color:var(--brand);background:var(--mint)}
 .menu-btn span,.dots-btn span{background:var(--brand)}
 .head-in a:focus-visible,.menu-btn:focus-visible,.dots-btn:focus-visible,.nav-link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .dots-menu{border-color:#e2ebe5;border-radius:14px;box-shadow:0 18px 44px rgba(6,75,56,.16)}
-.dots-menu a:hover{background:var(--mint);color:var(--brand)}
+.dots-menu a{color:#14201b;font-weight:550}
+.dots-menu a:hover,.dots-menu a:focus-visible{background:var(--mint);color:var(--brand-deep)}
 .mobile-menu{inset:88px 0 0;background:#fbfdfc}
 .mm-big a{font-size:25px;color:var(--brand-deep);padding:16px 2px}
 .mm-big a:hover{color:var(--brand)}
-.mm-cats h3{color:#7d968a}
-.mm-cats a{color:#2c3a33}
-.mm-cats a:hover{color:var(--brand)}
+.mm-cats h3{color:#476355}
+.mm-cats a{color:#14201b;font-weight:550}
+.mm-cats a:hover,.mm-cats a:focus-visible{color:var(--brand-deep);text-decoration:underline}
+.mm-cats a.on{color:var(--brand-deep);font-weight:700;text-decoration:underline}
 .mm-foot-links{display:inline-flex;gap:16px}
 .mm-foot-links a{color:var(--brand);font-weight:600}
 @media(min-width:861px){

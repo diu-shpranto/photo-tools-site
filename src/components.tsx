@@ -186,15 +186,19 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
         <div key={cat.id} className="nav-drop-col">
           <h3>{cat.label}</h3>
           {cat.tools.map(t => (
-            <a key={t.href} role="menuitem" href={t.href} onClick={() => setDrop(null)}>{t.name}</a>
+            <a key={t.href} role="menuitem" href={t.href} onClick={() => setDrop(null)}
+              className={t.href === path ? 'on' : undefined}
+              aria-current={t.href === path ? 'page' : undefined}>{t.name}</a>
           ))}
         </div>
       ))}
     </div>
   ) : (
-    <div className="nav-drop" role="menu" aria-label="Image tools">
+    <div className="nav-drop nav-drop-img" role="menu" aria-label="Image tools">
       {[...catTools('resize'), ...catTools('edit')].map(t => (
-        <a key={t.href} role="menuitem" href={t.href} onClick={() => setDrop(null)}>{t.name}</a>
+        <a key={t.href} role="menuitem" href={t.href} onClick={() => setDrop(null)}
+          className={t.href === path ? 'on' : undefined}
+          aria-current={t.href === path ? 'page' : undefined}>{t.name}</a>
       ))}
     </div>
   );
@@ -262,7 +266,9 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
               <div key={cat.id}>
                 <h3>{cat.label}</h3>
                 {cat.tools.map(t => (
-                  <a key={t.href} href={t.href} onClick={() => setMenuOpen(false)}>{t.name}</a>
+                  <a key={t.href} href={t.href} onClick={() => setMenuOpen(false)}
+                    className={t.href === path ? 'on' : undefined}
+                    aria-current={t.href === path ? 'page' : undefined}>{t.name}</a>
                 ))}
               </div>
             ))}

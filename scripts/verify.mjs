@@ -2253,7 +2253,77 @@ await page.screenshot({ path: join(root, 'screenshots/audit-fixes-kit.png') });
   check('All Tools dropdown opens with categories',
     await desk2.evaluate(() => !!document.querySelector('.nav-drop-wide')
       && document.querySelector('.nav-drop-wide').textContent.includes('Job Application')));
+  const dropColors = await desk2.evaluate(() => {
+    const link = document.querySelector('.nav-drop-wide a');
+    const head = document.querySelector('.nav-drop-col h3');
+    return { link: getComputedStyle(link).color, head: getComputedStyle(head).color,
+      bg: getComputedStyle(document.querySelector('.nav-drop-wide')).backgroundColor };
+  });
+  check('dropdown link + heading dark readable (not pale mint)',
+    dropColors.link === 'rgb(20, 32, 27)' && dropColors.head === 'rgb(71, 99, 85)'
+    && dropColors.bg === 'rgb(255, 255, 255)', JSON.stringify(dropColors));
+  await desk2.hover('.nav-drop-wide a');
+  await desk2.waitForTimeout(250);
+  const hoverColors = await desk2.evaluate(() => {
+    const s = getComputedStyle(document.querySelector('.nav-drop-wide a'));
+    return { color: s.color, bg: s.backgroundColor };
+  });
+  check('dropdown hover mint bg + dark text',
+    hoverColors.color === 'rgb(6, 75, 56)' && hoverColors.bg === 'rgb(231, 244, 236)',
+    JSON.stringify(hoverColors));
+  check('All Tools dropdown fits viewport, no own scrollbar',
+    await desk2.evaluate(() => {
+      const d = document.querySelector('.nav-drop-wide');
+      const r = d.getBoundingClientRect();
+      return d.scrollHeight <= d.clientHeight + 1 && r.bottom <= innerHeight;
+    }));
+  await desk2.evaluate(() => window.scrollTo(0, 0));
+  await desk2.screenshot({ path: join(root, 'screenshots/dropdown-desktop.png') });
+  await desk2.getByRole('button', { name: /Image Tools/ }).click();
+  await desk2.waitForTimeout(300);
+  check('Image Tools dropdown link dark readable',
+    await desk2.evaluate(() => {
+      const a = document.querySelector('.nav-drop:not(.nav-drop-wide) a');
+      return !!a && getComputedStyle(a).color === 'rgb(20, 32, 27)';
+    }));
+  check('Image Tools dropdown fits viewport, no own scrollbar',
+    await desk2.evaluate(() => {
+      const d = document.querySelector('.nav-drop-img');
+      const r = d.getBoundingClientRect();
+      return d.scrollHeight <= d.clientHeight + 1 && r.bottom <= innerHeight;
+    }));
   await desk2.keyboard.press('Escape');
+  // header stays stuck to top while page scrolls
+  await desk2.evaluate(() => window.scrollTo(0, 1600));
+  await desk2.waitForTimeout(350);
+  const sticky = await desk2.evaluate(() => {
+    const h = document.querySelector('header.site-header');
+    const r = h.getBoundingClientRect();
+    return { pos: getComputedStyle(h).position, top: r.top, bottom: r.bottom,
+      scrollY: window.scrollY };
+  });
+  check('header sticky at top after scroll',
+    sticky.pos === 'sticky' && sticky.scrollY > 1000
+    && sticky.top >= -1 && sticky.top <= 1 && sticky.bottom > 50,
+    JSON.stringify(sticky));
+  await desk2.screenshot({ path: join(root, 'screenshots/header-scrolled-desktop.png') });
+  await desk2.evaluate(() => window.scrollTo(0, 0));
+  // active tool marked + readable inside dropdown
+  await desk2.goto(base + '/job-photo-resizer', { waitUntil: 'networkidle' });
+  await desk2.getByRole('button', { name: /All Tools/ }).click();
+  await desk2.waitForTimeout(300);
+  check('dropdown active tool marked mint + dark bold',
+    await desk2.evaluate(() => {
+      const a = document.querySelector('.nav-drop-wide a.on');
+      if (!a) return false;
+      const s = getComputedStyle(a);
+      return a.getAttribute('href') === '/job-photo-resizer'
+        && a.getAttribute('aria-current') === 'page'
+        && s.color === 'rgb(6, 75, 56)' && s.backgroundColor === 'rgb(231, 244, 236)'
+        && Number(s.fontWeight) >= 700;
+    }));
+  await desk2.keyboard.press('Escape');
+  await desk2.goto(base + '/', { waitUntil: 'networkidle' });
   await desk2.evaluate(() => window.scrollTo(0, 0));
   await desk2.screenshot({ path: join(root, 'screenshots/premium-header-desktop.png'), clip: { x: 0, y: 0, width: 1280, height: 240 } });
   await desk2.evaluate(() => document.querySelector('footer').scrollIntoView());
@@ -2263,6 +2333,19 @@ await page.screenshot({ path: join(root, 'screenshots/audit-fixes-kit.png') });
   await mobile.goto(base + '/', { waitUntil: 'networkidle' });
   await mobile.evaluate(() => window.scrollTo(0, 0));
   await mobile.screenshot({ path: join(root, 'screenshots/premium-header-mobile.png'), clip: { x: 0, y: 0, width: 390, height: 220 } });
+  await mobile.getByRole('button', { name: /Open menu/ }).click();
+  await mobile.waitForTimeout(300);
+  const mmColors = await mobile.evaluate(() => ({
+    link: getComputedStyle(document.querySelector('.mm-cats a')).color,
+    head: getComputedStyle(document.querySelector('.mm-cats h3')).color,
+    big: getComputedStyle(document.querySelector('.mm-big a')).color,
+  }));
+  check('mobile menu link + heading dark readable',
+    mmColors.link === 'rgb(20, 32, 27)' && mmColors.head === 'rgb(71, 99, 85)'
+    && mmColors.big === 'rgb(6, 75, 56)', JSON.stringify(mmColors));
+  await mobile.screenshot({ path: join(root, 'screenshots/dropdown-mobile-menu.png') });
+  await mobile.getByRole('button', { name: /Close menu/ }).click();
+  await mobile.waitForTimeout(200);
   await mobile.evaluate(() => document.querySelector('footer').scrollIntoView());
   await mobile.waitForTimeout(400);
   const fm = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth,
