@@ -224,7 +224,7 @@ export function PdfToJpg() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [fmt, setFmt] = useState<'image/jpeg' | 'image/png'>('image/jpeg');
-  const [dpi, setDpi] = useState(144);
+  const [dpi, setDpi] = useState(300);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const run = async () => {
     const file = pdfFile; if (!file) return;
@@ -239,7 +239,7 @@ export function PdfToJpg() {
       for (let i = 1; i <= doc.numPages; i++) {
         setBusy(`Rendering page ${i} of ${doc.numPages}…`);
         const page = await doc.getPage(i);
-        const viewport = page.getViewport({ scale: Math.max(36, Math.min(600, dpi || 144)) / 72 });
+        const viewport = page.getViewport({ scale: Math.max(36, Math.min(600, dpi || 300)) / 72 });
         const [c, ctx] = makeCanvas(viewport.width, viewport.height);
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
         await page.render({ canvasContext: ctx, viewport } as Parameters<typeof page.render>[0]).promise;

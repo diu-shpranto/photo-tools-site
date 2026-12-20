@@ -215,14 +215,16 @@ function AndroidApp() {
       <h1>PhotoResizeX for Android</h1>
       <div className="howto">
         <p>The Android app is built and being prepared for release. Version
-          {' '}<strong>1.0.8</strong> is a small, truly native app — about
+          {' '}<strong>1.0.9</strong> is a small, truly native app — about
           {' '}<strong>132 KB</strong> — that works fully <strong>offline</strong>
-          {' '}with no internet permission and no account. Version 1.0.8 is the
+          {' '}with no internet permission and no account. Version 1.0.9 is the
           quality release: photos decode at full size, output without a KB
           limit is saved at JPG quality 96, and exact-KB results use the full
           budget — a 100KB photo lands just under 100KB, not far below it —
           with stronger sharpening on small form photos, so quality stays
-          real or better.</p>
+          real or better. PDF tools default to High quality — 300 DPI at
+          JPG quality 95 — with Balanced and Small choices when a smaller
+          file matters more.</p>
         <p><strong>29 tools in the app:</strong> job photo 300×300, signature
           300×80, photo + signature kit, exact-KB compression, custom resize,
           batch processing, image compressor, passport photo with print sheet,
@@ -903,7 +905,7 @@ export const PAGES: PageDef[] = [
   {
     path: '/android-app',
     title: `Android Application — Offline Photo Tools App | ${BRAND}`,
-    description: 'PhotoResizeX Android app v1.0.8: about 132 KB, works offline, no internet permission. Job photo, signature, exact-KB, passport and more. Store release coming; website tools work now.',
+    description: 'PhotoResizeX Android app v1.0.9: about 132 KB, works offline, no internet permission. Job photo, signature, exact-KB, passport and more. Store release coming; website tools work now.',
     render: () => <AndroidApp />,
   },
   {
