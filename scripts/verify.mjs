@@ -621,8 +621,8 @@ for (const path of ['/compress-pdf', '/merge-pdf']) {
     && home.includes('Search tools') && home.includes('stays on your phone')
     && home.includes('Free Online Photo &amp; Image Tools')
     && home.includes('Common questions') && home.includes('Common sizes:'));
-  check('footer dark green columns: categories + privacy/about/language + copy',
-    home.includes('foot-dark') && home.includes('foot-col')
+  check('footer green + big wordmark: categories + privacy/about/language + copy',
+    home.includes('foot-dark') && home.includes('foot-col') && home.includes('foot-bigword')
     && home.includes('href="/job-photo-resizer"') && home.includes('href="/signature-resizer"')
     && home.includes('href="/passport-size-photo-maker"')
     && home.includes('href="/image-compressor"') && home.includes('href="/privacy"')
@@ -2032,11 +2032,15 @@ await mobile.waitForTimeout(400);
         && f.querySelectorAll('.foot-col').length === 4 : false,
       links,
       copy: f?.querySelector('.foot-copy')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+      bigword: f?.querySelector('.foot-bigword')?.textContent.trim() ?? '',
+      bigwordFits: (() => { const b = f?.querySelector('.foot-bigword');
+        return !!b && b.scrollWidth <= b.clientWidth + 1; })(),
       overflow: document.documentElement.scrollWidth > 390,
     };
   });
-  check('footer dark green columns mobile, category links, no overflow',
+  check('footer green + big wordmark mobile, category links, no overflow',
     foot.present && foot.centered && !foot.overflow
+    && foot.bigword === 'PhotoResizeX' && foot.bigwordFits
     && foot.links.includes('/job-photo-resizer') && foot.links.includes('/privacy')
     && foot.links.includes('/about') && foot.copy.includes('PhotoResizeX by XolveKart'),
     JSON.stringify(foot));

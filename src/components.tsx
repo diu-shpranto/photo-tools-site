@@ -245,6 +245,7 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
           <a href="/about">About</a>
         </div>
       </div>
+      <div className="foot-bigword" aria-hidden="true">{BRAND}</div>
     </div></footer>
   </>);
 }
