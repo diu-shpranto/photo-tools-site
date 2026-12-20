@@ -9,11 +9,10 @@ import { ImageToText, QrCodeGenerator } from './tools/text';
 import { CompressPdf, MergePdf, SplitPdf, RotatePdf } from './tools/pdftools';
 import { DpiConverter, ImageMetadata, AddBorder, FaviconGenerator, BlurImage, BrightnessContrast, ImageUpscaler } from './tools/phase3';
 import { BatchResizer } from './tools/batch';
-import { BnHome } from './tools/bangla';
 import { CATEGORIES, ALL_TOOLS, searchTools, breadcrumbFor, toolFor, type ToolEntry, type Crumb } from './tools/catalog';
 
 export interface Route {
-  path: string; title: string; description: string; lang?: string; alt?: [string, string][];
+  path: string; title: string; description: string;
   /** Breadcrumb trail (visible UI + JSON-LD share this). */
   crumbs: Crumb[];
   /** True for single-tool pages (SoftwareApplication JSON-LD). */
@@ -231,8 +230,6 @@ interface PageDef extends Omit<Route, 'crumbs' | 'isTool' | 'toolName' | 'catego
 
 const exactKbPage = (kb: number, blurb: string, faqExtra: [string, string][]): PageDef => ({
   path: `/compress-image-to-${kb}kb`,
-  // The 100KB page has a Bangla twin — hreflang must be reciprocal.
-  ...(kb === 100 ? { alt: [['en', '/compress-image-to-100kb'], ['bn', '/bn/compress-image-to-100kb'], ['x-default', '/compress-image-to-100kb']] as [string, string][] } : {}),
   title: `Compress Image to ${kb}KB Online Free — No Upload | ${BRAND}`,
   description: `Compress any JPG, PNG, WebP or HEIC photo to under ${kb}KB, free and unlimited. Runs in your browser — your photo stays on your phone.`,
   render: () => (
@@ -253,7 +250,6 @@ const exactKbPage = (kb: number, blurb: string, faqExtra: [string, string][]): P
 export const PAGES: PageDef[] = [
   {
     path: '/',
-    alt: [['en', '/'], ['bn', '/bn'], ['x-default', '/']],
     title: `Photo Resizer & Compressor — Exact KB, Free, No Upload | ${BRAND}`,
     description: 'Resize photos to 300×300, signatures to 300×80, compress under 100KB — free, unlimited, in your browser. Your photo stays on your phone.',
     render: () => <Home />,
@@ -317,7 +313,6 @@ export const PAGES: PageDef[] = [
   },
   {
     path: '/job-photo-resizer',
-    alt: [['en', '/job-photo-resizer'], ['bn', '/bn/job-photo-resizer'], ['x-default', '/job-photo-resizer']],
     title: `Job Photo Resizer — 300×300 px Under 100KB | ${BRAND}`,
     description: 'Make a 300×300 px JPG under 100KB for Teletalk, BPSC, NTRCA and other job applications. Free, in your browser, photo stays on your phone.',
     render: () => (
@@ -335,7 +330,6 @@ export const PAGES: PageDef[] = [
   },
   {
     path: '/signature-resizer',
-    alt: [['en', '/signature-resizer'], ['bn', '/bn/signature-resizer'], ['x-default', '/signature-resizer']],
     title: `Signature Resizer — 300×80 px Under 60KB, White Background | ${BRAND}`,
     description: 'Resize your signature to 300×80 px JPG under 60KB with the paper back made white. Free, in your browser, photo stays on your phone.',
     render: () => (
@@ -839,71 +833,6 @@ export const PAGES: PageDef[] = [
     ),
   },
   {
-    path: '/bn',
-    lang: 'bn',
-    alt: [['en', '/'], ['bn', '/bn'], ['x-default', '/']],
-    title: `ছবি রিসাইজ ও কমপ্রেস — ঠিক মাপ, ঠিক KB, Free | ${BRAND}`,
-    description: 'চাকরির আবেদনের ছবি 300×300, স্বাক্ষর 300×80, ছবি 100KB-এর নিচে — সব free, sign-up ছাড়া, ছবি upload হয় না।',
-    render: () => <BnHome />,
-  },
-  {
-    path: '/bn/job-photo-resizer',
-    lang: 'bn',
-    alt: [['en', '/job-photo-resizer'], ['bn', '/bn/job-photo-resizer'], ['x-default', '/job-photo-resizer']],
-    title: `ছবি রিসাইজ — চাকরির আবেদনের ছবি 300×300, 100KB-এর নিচে | ${BRAND}`,
-    description: 'Teletalk, BPSC, NTRCA চাকরির আবেদনের জন্য 300×300 px JPG ছবি 100KB-এর নিচে তৈরি করুন। Free, ছবি upload হয় না।',
-    render: () => (
-      <ToolPage spec="300×300 · 100KB-এর নিচে · JPG"
-        title={<>ছবি <span className="hl">রিসাইজ</span></>}
-        lede="Teletalk, BPSC, NTRCA — form চায় 300×300 pixel ছবি, JPG, 100KB-এর নিচে। ছবি দিন, ঠিক মাপের file download করুন। এক ক্লিকেই চাকরির আবেদনের ছবি।"
-        faq={[['চাকরির form-এ ঠিক কোন মাপ লাগে?', 'বেশিরভাগ সরকারি চাকরির আবেদনে রঙিন ছবি 300×300 px, JPG format, file size 100KB-এর নিচে চাওয়া হয়। এই tool ঠিক সেটাই তৈরি করে দেয়।'],
-          ['আমার ছবি কি upload হবে?', 'না। সব কাজ আপনার ফোনের browser-এই হয়। ছবি কোনো server-এ যায় না, কেউ দেখতেও পায় না।'],
-          ['সত্যিই কি free?', 'হ্যাঁ। Sign-up নেই, daily limit নেই, ছবিতে watermark-ও নেই। যতবার খুশি ব্যবহার করুন।']]}
-        related={[['স্বাক্ষর রিসাইজ', '/bn/signature-resizer'], ['ছবি কমপ্রেস 100KB', '/bn/compress-image-to-100kb'],
-          ['ছবি আর স্বাক্ষর একসাথে', '/job-photo-and-signature'], ['English version', '/job-photo-resizer']]}>
-        <FixedSpec bn w={300} h={300} kb={100} noun="job photo" />
-      </ToolPage>
-    ),
-  },
-  {
-    path: '/bn/signature-resizer',
-    lang: 'bn',
-    alt: [['en', '/signature-resizer'], ['bn', '/bn/signature-resizer'], ['x-default', '/signature-resizer']],
-    title: `স্বাক্ষর রিসাইজ — 300×80, 60KB-এর নিচে, সাদা background | ${BRAND}`,
-    description: 'স্বাক্ষরের ছবি 300×80 px JPG, 60KB-এর নিচে তৈরি করুন, কাগজের পেছনটা সাদা করে দেওয়া হয়। Free, upload হয় না।',
-    render: () => (
-      <ToolPage spec="300×80 · 60KB-এর নিচে · সাদা background"
-        title={<>স্বাক্ষর <span className="hl">রিসাইজ</span></>}
-        lede="সাদা কাগজে স্বাক্ষর করে ছবি তুলুন, এখানে দিন। পাবেন 300×80 pixel, 60KB-এর নিচে — ধূসর কাগজ সাদা হয়ে যাবে, কালি থাকবে গাঢ়।"
-        faq={[['স্বাক্ষরের ছবি কীভাবে তুলব?', 'সাদা কাগজে কালো বা নীল কলমে স্বাক্ষর করুন, ভালো আলোয়, frame ভরে ছবি তুলুন। ছবি যত পরিষ্কার, result তত পরিষ্কার।'],
-          ['সাদা background কীভাবে হয়?', 'সাধারণ হিসাব: উজ্জ্বল অংশ পুরো সাদা হয়, গাঢ় কালি গাঢ়ই থাকে। AI নয়, তাই আপনার স্বাক্ষরের আকৃতি কখনো বদলায় না।'],
-          ['আমার ছবি কি upload হবে?', 'না। সব কাজ আপনার ফোনের browser-এই হয়, ছবি কোথাও যায় না।']]}
-        related={[['ছবি রিসাইজ', '/bn/job-photo-resizer'], ['ছবি কমপ্রেস 100KB', '/bn/compress-image-to-100kb'],
-          ['ছবি আর স্বাক্ষর একসাথে', '/job-photo-and-signature'], ['English version', '/signature-resizer']]}>
-        <FixedSpec bn w={300} h={80} kb={60} cleanWhite noun="signature" />
-      </ToolPage>
-    ),
-  },
-  {
-    path: '/bn/compress-image-to-100kb',
-    lang: 'bn',
-    alt: [['en', '/compress-image-to-100kb'], ['bn', '/bn/compress-image-to-100kb'], ['x-default', '/compress-image-to-100kb']],
-    title: `ছবি কমপ্রেস 100KB — ছবির size কমান, Free | ${BRAND}`,
-    description: 'যেকোনো JPG, PNG, WebP বা HEIC ছবি 100KB-এর নিচে নামান। Free, limit নেই, ছবি upload হয় না।',
-    render: () => (
-      <ToolPage spec="100KB-এর নিচে · Free · Upload হয় না"
-        title={<>ছবি কমপ্রেস <span className="hl">100KB</span></>}
-        lede="চাকরির আবেদন, পরীক্ষার portal, সরকারি form — সবখানেই 100KB-এর সীমা। এই tool ছবিকে নিরাপদে তার নিচে নামায়, ছবি নষ্ট না করে।"
-        faq={[['Quality কি ঠিক থাকবে?', '100KB-এর ভিতরে যতটা বেশি quality রাখা যায়, ততটাই রাখা হয়। সাধারণ phone-এর ছবি পরিষ্কারই থাকে।'],
-          ['আমার ছবি 5MB, সত্যিই 100KB-এর নিচে হবে?', 'হ্যাঁ। আগে quality কমানো হয়, তাতে না হলে মাপও একটু কমে। শেষ পর্যন্ত সীমার নিচের file-ই পাবেন।'],
-          ['আমার ছবি কি upload হবে?', 'না। সব কাজ আপনার ফোনের browser-এই হয়, ছবি কোথাও যায় না।']]}
-        related={[['ছবি রিসাইজ', '/bn/job-photo-resizer'], ['স্বাক্ষর রিসাইজ', '/bn/signature-resizer'],
-          ['সব tool বাংলায়', '/bn'], ['English version', '/compress-image-to-100kb']]}>
-        <ExactKb bn targetKB={100} />
-      </ToolPage>
-    ),
-  },
-  {
     path: '/privacy',
     title: `Privacy — Your Photos Never Leave Your Device | ${BRAND}`,
     description: 'How this site handles your photos: it does not. Every tool runs in your browser, photo stays on your phone, no account, no tracking cookies.',
@@ -917,10 +846,10 @@ export const PAGES: PageDef[] = [
   },
 ];
 
-export const ROUTES: Route[] = PAGES.map(({ path, title, description, lang, alt }) => {
+export const ROUTES: Route[] = PAGES.map(({ path, title, description }) => {
   const found = toolFor(path);
   return {
-    path, title, description, lang, alt,
+    path, title, description,
     crumbs: breadcrumbFor(path),
     isTool: !!found,
     toolName: found?.tool.name,

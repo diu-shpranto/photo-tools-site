@@ -1,7 +1,7 @@
 // Prerender every route to static HTML so title/H1/FAQ are in the raw markup,
-// plus per-page SEO: canonical, hreflang, Open Graph/Twitter, JSON-LD
+// plus per-page SEO: canonical, Open Graph/Twitter, JSON-LD
 // (BreadcrumbList + FAQPage from the page's real FAQ + SoftwareApplication
-// on tool pages), sitemap.xml (with hreflang alternates) and robots.txt.
+// on tool pages), sitemap.xml and robots.txt.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,13 +89,10 @@ function structuredData(route, appHtml) {
 }
 
 function pageHtml(route, appHtml, robots = 'index, follow') {
-  const hreflang = (route.alt ?? []).map(([l, href]) =>
-    `<link rel="alternate" hreflang="${l}" href="${abs(href)}">`).join('\n');
   return template
-    .replaceAll('<!--LANG-->', route.lang ?? 'en')
-    .replaceAll('<!--LOCALE-->', route.lang === 'bn' ? 'bn_BD' : 'en_US')
+    .replaceAll('<!--LANG-->', 'en')
+    .replaceAll('<!--LOCALE-->', 'en_US')
     .replaceAll('<!--ROBOTS-->', robots)
-    .replaceAll('<!--HREFLANG-->', hreflang)
     .replaceAll('<!--TITLE-->', esc(route.title))
     .replaceAll('<!--DESCRIPTION-->', esc(route.description))
     .replaceAll('<!--ORIGIN-->', ORIGIN)
@@ -127,11 +124,8 @@ writeOgImage(join(root, 'dist/og-image.png'));
 console.log('og-image.png written (1200×630)');
 
 const today = new Date().toISOString().slice(0, 10);
-const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${ROUTES.map(r => {
-  const alts = (r.alt ?? []).map(([l, href]) =>
-    `\n    <xhtml:link rel="alternate" hreflang="${l}" href="${abs(href)}"/>`).join('');
-  return `  <url><loc>${abs(r.path)}</loc><lastmod>${today}</lastmod>${alts}\n  </url>`;
-}).join('\n')}\n</urlset>\n`;
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${ROUTES.map(r =>
+  `  <url><loc>${abs(r.path)}</loc><lastmod>${today}</lastmod>\n  </url>`).join('\n')}\n</urlset>\n`;
 writeFileSync(join(root, 'dist/sitemap.xml'), sitemap);
 writeFileSync(join(root, 'dist/robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`);
 console.log('sitemap.xml + robots.txt written');

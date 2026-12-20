@@ -56,7 +56,7 @@ function jpgDims(b) {
 const isJpg = b => b[0] === 0xff && b[1] === 0xd8;
 const isPng = b => b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG';
 
-// --- Phase 4: SEO structured data, canonical/hreflang, OG, breadcrumbs ---
+// --- Phase 4: SEO structured data, canonical, OG, breadcrumbs ---
 {
   const { readdirSync } = await import('node:fs');
   const { gzipSync } = await import('node:zlib');
@@ -67,7 +67,6 @@ const isPng = b => b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG';
   for (const route of ROUTES) pages.set(route.path, await (await fetch(base + route.path)).text());
   const origin = pages.get('/').match(/rel="canonical" href="(https?:\/\/[^/"]+)\//)?.[1] ?? '';
   let canonicalOk = !!origin, ogOk = true, crumbsOk = true, ldOk = true, faqOk = true, appOk = true, dummyOk = true;
-  const altMap = new Map(ROUTES.map(r => [r.path, r.alt ?? []]));
   for (const route of ROUTES) {
     const html = pages.get(route.path);
     const canonical = html.match(/rel="canonical" href="([^"]+)"/)?.[1] ?? '';
@@ -105,18 +104,10 @@ const isPng = b => b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG';
     `${ROUTES.filter(r => r.isTool).length} tool pages`);
   check('FAQPage JSON-LD matches visible FAQ exactly', faqOk);
   check('no dummy/TODO/lorem in rendered pages', dummyOk);
-  // hreflang reciprocity: every alternate target must link back.
-  let hreflangOk = true;
-  for (const route of ROUTES) {
-    for (const [lang, href] of route.alt ?? []) {
-      if (lang === 'x-default') continue;
-      const back = altMap.get(href);
-      if (!back || !back.some(([, h]) => h === route.path)) hreflangOk = false;
-      if (!pages.get(route.path).includes(`hreflang="${lang}" href="${origin}${href}"`)) hreflangOk = false;
-    }
-  }
-  check('hreflang reciprocal (en/bn/x-default)', hreflangOk,
-    `${ROUTES.filter(r => r.alt).length} routes with alternates`);
+  check('no hreflang, no /bn routes (Bangla removed)',
+    ![...pages.values()].some(h => h.includes('hreflang'))
+    && !ROUTES.some(r => r.path === '/bn' || r.path.startsWith('/bn/'))
+    && !sitemap.includes('/bn'));
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
   check('sitemap locs = routes, lastmod on all',
     locs.length === ROUTES.length
@@ -577,7 +568,7 @@ for (const path of ['/image-to-text', '/qr-code-generator']) {
 }
 
 
-// --- feature batch 3: compress PDF, merge PDF, Bangla pages ---
+// --- feature batch 3: compress PDF, merge PDF ---
 {
   const orig = statSync(`${T}/big-scan.pdf`).size;
   await goto('/compress-pdf');
@@ -611,24 +602,11 @@ for (const path of ['/image-to-text', '/qr-code-generator']) {
   check('merged pdf has 1+2=3 pages', rows === 3, `rows=${rows}`);
 }
 {
-  const bnHtml = await (await fetch(base + '/bn')).text();
-  check('bn home lang + hreflang', bnHtml.includes('<html lang="bn">') && bnHtml.includes('hreflang="bn"') && bnHtml.includes('hreflang="en"'));
-  await goto('/bn/job-photo-resizer'); await upload(`${T}/photo.jpg`);
-  await clickBtn('300×300 তৈরি করুন'); await page.waitForTimeout(900);
-  const { bytes } = await downloadAfter(() => clickBtn('Download'));
-  const [w, h] = jpgDims(bytes);
-  check('bn job photo 300x300 under 100KB', w === 300 && h === 300 && bytes.length < 100 * 1024, `${w}x${h} ${(bytes.length / 1024).toFixed(1)}KB`);
-  await goto('/bn/signature-resizer'); await upload(`${T}/signature.jpg`);
-  await clickBtn('300×80 তৈরি করুন'); await page.waitForTimeout(900);
-  const sig = await downloadAfter(() => clickBtn('Download'));
-  const [sw, sh] = jpgDims(sig.bytes);
-  check('bn signature 300x80 under 60KB', sw === 300 && sh === 80 && sig.bytes.length < 60 * 1024, `${sw}x${sh} ${(sig.bytes.length / 1024).toFixed(1)}KB`);
-  await goto('/bn/compress-image-to-100kb'); await upload(`${T}/photo.jpg`);
-  await clickBtn('100KB-এর নিচে করুন'); await page.waitForTimeout(900);
-  const comp = await downloadAfter(() => clickBtn('Download'));
-  check('bn compress under 100KB', isJpg(comp.bytes) && comp.bytes.length < 100 * 1024, `${(comp.bytes.length / 1024).toFixed(1)}KB`);
+  const bnRes = await fetch(base + '/bn');
+  const bnHtml = await bnRes.text();
+  check('/bn removed: branded 404', bnRes.status === 404 && bnHtml.includes('Page not found'), `status=${bnRes.status}`);
 }
-for (const path of ['/compress-pdf', '/merge-pdf', '/bn', '/bn/job-photo-resizer']) {
+for (const path of ['/compress-pdf', '/merge-pdf']) {
   await mobile.goto(base + path, { waitUntil: 'networkidle' });
   const m = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth }));
   check(`mobile ${path} no overflow`, m.scrollW <= 390, `scrollW=${m.scrollW}`);
@@ -1192,7 +1170,7 @@ await mobile.waitForTimeout(1000);
 await mobile.evaluate(() => window.scrollTo(0, 0));
 await mobile.screenshot({ path: join(root, 'screenshots/feature2-qr-mobile.png') });
 
-// feature3 screenshots: compress result, merge list, Bangla home + job photo
+// feature3 screenshots: compress result, merge list
 await goto('/compress-pdf');
 await page.setInputFiles('input[type=file]', `${T}/big-scan.pdf`);
 await page.waitForFunction(() => document.body.innerText.includes('smaller'), null, { timeout: 60000 });
@@ -1206,14 +1184,6 @@ await page.setInputFiles('input[type=file]', [`${T}/doc.pdf`, `${T}/big-scan.pdf
 await page.waitForFunction(() => document.body.innerText.includes('Merge 2 PDFs (3 pages)'), null, { timeout: 60000 });
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.screenshot({ path: join(root, 'screenshots/feature3-merge-pdf-desktop.png') });
-await goto('/bn');
-await page.evaluate(() => window.scrollTo(0, 0));
-await page.screenshot({ path: join(root, 'screenshots/feature3-bn-home-desktop.png') });
-await mobile.goto(base + '/bn/job-photo-resizer', { waitUntil: 'networkidle' });
-await mobile.setInputFiles('input[type=file]', `${T}/photo.jpg`);
-await mobile.waitForTimeout(1200);
-await mobile.evaluate(() => window.scrollTo(0, 0));
-await mobile.screenshot({ path: join(root, 'screenshots/feature3-bn-job-mobile.png') });
 // phase12 screenshots: home search/categories, batch, hero before-after
 await goto('/'); await page.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
 await page.waitForTimeout(500);
@@ -1314,7 +1284,7 @@ await page.evaluate(() => window.scrollTo(0, 0));
 await page.screenshot({ path: join(root, 'screenshots/phase3-rotate-desktop.png') });
 
 // --- Phase 4: breadcrumb screenshots + mobile overflow sweep ---
-for (const path of ['/', '/job-photo-resizer', '/bn/job-photo-resizer', '/batch-image-resizer',
+for (const path of ['/', '/job-photo-resizer', '/batch-image-resizer',
   '/merge-pdf', '/image-to-text', '/image-metadata', '/favicon-generator', '/privacy']) {
   await mobile.goto(base + path, { waitUntil: 'networkidle' });
   const m = await mobile.evaluate(() => ({
@@ -1326,9 +1296,6 @@ for (const path of ['/', '/job-photo-resizer', '/bn/job-photo-resizer', '/batch-
 await goto('/job-photo-resizer');
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.screenshot({ path: join(root, 'screenshots/phase4-breadcrumb-desktop.png') });
-await mobile.goto(base + '/bn/job-photo-resizer', { waitUntil: 'networkidle' });
-await mobile.evaluate(() => window.scrollTo(0, 0));
-await mobile.screenshot({ path: join(root, 'screenshots/phase4-breadcrumb-bn-mobile.png') });
 await goto('/');
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.screenshot({ path: join(root, 'screenshots/phase4-home-desktop.png') });
@@ -1373,7 +1340,7 @@ await mobile.evaluate(() => window.scrollTo(0, 0));
     `scrollW=${m.scrollW} dropBottom=${Math.round(m.dropBottom)}`);
 }
 await mobile.screenshot({ path: join(root, 'screenshots/realdev-live-job-mobile.png') });
-// All-tools two-column tiles: layout, lead tiles, /bn tiles, screenshots
+// All-tools two-column tiles: layout, lead tiles, screenshots
 await goto('/'); await page.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
 await page.waitForTimeout(300);
 {
@@ -1408,24 +1375,12 @@ await mobile.waitForTimeout(300);
     t.scrollW <= 390 && t.cols === 2 && t.sideBySide, JSON.stringify(t));
 }
 await mobile.screenshot({ path: join(root, 'screenshots/tiles-live-mobile.png') });
-await mobile.goto(base + '/bn', { waitUntil: 'networkidle' });
-await mobile.evaluate(() => document.querySelector('.tools')?.scrollIntoView());
-await mobile.waitForTimeout(300);
-{
-  const t = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth,
-    tiles: document.querySelectorAll('.ttile').length,
-    lead: document.querySelectorAll('.ttile.lead').length }));
-  check('bn home tool tiles: 9 tiles, 2 lead, no overflow',
-    t.scrollW <= 390 && t.tiles === 9 && t.lead === 2, JSON.stringify(t));
-}
-await mobile.screenshot({ path: join(root, 'screenshots/tiles-live-bn-mobile.png') });
 
-// --- UI cleanup: dedupe, language switcher, recent, filename, settings ---
+// --- UI cleanup: dedupe, no language switcher, recent, filename, settings ---
 {
   const home = await (await fetch(base + '/')).text();
-  check('cleanup: no separate Bangla tools section on homepage',
-    !home.includes('সব tool বাংলায়') && !home.includes('href="/bn/job-photo-resizer"')
-    && home.includes('lang-switch') && home.includes('>বাংলা</a>'));
+  check('cleanup: no Bangla section, no language switcher on homepage',
+    !home.includes('href="/bn') && !home.includes('lang-switch'));
   check('cleanup: five categories only',
     ['Job Application', 'Resize &amp; Compress', 'Convert', 'Edit Photo', 'More Tools']
       .every(c => home.includes(c)));
@@ -1439,24 +1394,11 @@ await goto('/'); await page.evaluate(() => window.scrollTo(0, 0));
   });
   check('cleanup: each tool once on homepage (quick-access not repeated)',
     dup.n === dup.unique && dup.quick === 4, JSON.stringify(dup));
-  const sw = await page.evaluate(() => {
-    const el = document.querySelector('.lang-switch');
-    return { text: el?.textContent?.replace(/\s+/g, ' ').trim(),
-      bnHref: el?.querySelector('a[lang="bn"]')?.getAttribute('href') };
-  });
-  check('cleanup: language switcher English | বাংলা -> /bn',
-    /English/.test(sw.text ?? '') && /বাংলা/.test(sw.text ?? '') && sw.bnHref === '/bn',
-    JSON.stringify(sw));
-}
-await goto('/bn/job-photo-resizer');
-{
-  const sw = await page.evaluate(() => {
-    const el = document.querySelector('.lang-switch');
-    return { enHref: el?.querySelector('a[lang="en"]')?.getAttribute('href'),
-      current: el?.querySelector('[aria-current]')?.textContent };
-  });
-  check('cleanup: bn page switcher links back to English twin',
-    sw.enHref === '/job-photo-resizer' && sw.current === 'বাংলা', JSON.stringify(sw));
+  const sw = await page.evaluate(() => ({
+    switcher: !!document.querySelector('.lang-switch'),
+    bnLinks: [...document.querySelectorAll('a')].filter(a => (a.getAttribute('href') ?? '').startsWith('/bn')).length,
+  }));
+  check('cleanup: no language switcher, no /bn links', !sw.switcher && sw.bnLinks === 0, JSON.stringify(sw));
 }
 // recently used: visit a tool, homepage row appears
 await goto('/signature-resizer'); await page.waitForTimeout(400);
@@ -1512,8 +1454,8 @@ await mobile.evaluate(() => window.scrollTo(0, 0));
     dropBottom: document.querySelector('.drop')?.getBoundingClientRect().bottom ?? 9999,
     switcher: !!document.querySelector('.lang-switch'),
   }));
-  check('cleanup mobile home: no overflow, upload above fold, switcher visible',
-    m.scrollW <= 390 && m.dropBottom <= 844 && m.switcher, JSON.stringify(m));
+  check('cleanup mobile home: no overflow, upload above fold, no switcher',
+    m.scrollW <= 390 && m.dropBottom <= 844 && !m.switcher, JSON.stringify(m));
 }
 await mobile.screenshot({ path: join(root, 'screenshots/cleanup-home-mobile.png') });
 await mobile.evaluate(() => document.querySelector('#tools')?.scrollIntoView());
@@ -1618,23 +1560,22 @@ await mobile.waitForTimeout(400);
 }
 await mobile.screenshot({ path: join(root, 'screenshots/custom-size-mobile.png') });
 
-// header: logo left, EN|বাংলা middle, hamburger + 3-dot far right
+// header: logo left, hamburger + 3-dot far right, no language switcher
 await mobile.goto(base + '/', { waitUntil: 'networkidle' });
 await mobile.evaluate(() => window.scrollTo(0, 0));
 {
   const m = await mobile.evaluate(() => {
     const r = s => document.querySelector(s)?.getBoundingClientRect();
-    const logo = r('.logo'), lang = r('.head-mid .lang-switch'),
-      menu = r('.menu-btn'), dots = r('.dots-btn');
+    const logo = r('.logo'), menu = r('.menu-btn'), dots = r('.dots-btn');
     return {
       scrollW: document.documentElement.scrollWidth,
-      logoLeft: logo?.left ?? -1, langMid: lang ? (lang.left + lang.right) / 2 : -1,
+      logoLeft: logo?.left ?? -1, switcher: !!document.querySelector('.lang-switch'),
       menuLeft: menu?.left ?? -1, dotsLeft: dots?.left ?? -1, dotsRight: dots?.right ?? -1,
     };
   });
-  check('mobile header layout: logo left, lang middle, hamburger + 3-dot right, no overflow',
-    m.scrollW <= 390 && m.logoLeft < 30 && m.langMid > 130 && m.langMid < 270
-    && m.menuLeft > m.langMid && m.dotsLeft > m.menuLeft && m.dotsRight <= 390,
+  check('mobile header layout: logo left, hamburger + 3-dot right, no switcher, no overflow',
+    m.scrollW <= 390 && m.logoLeft < 30 && !m.switcher
+    && m.menuLeft > 200 && m.dotsLeft > m.menuLeft && m.dotsRight <= 390,
     JSON.stringify(m));
 }
 await mobile.getByRole('button', { name: 'More options' }).click();

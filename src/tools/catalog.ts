@@ -80,17 +80,6 @@ export const CATEGORIES: ToolCategory[] = [
   },
 ];
 
-/**
- * Bangla tool pages. Kept for routes, hreflang, breadcrumbs and
- * structured data — deliberately NOT a homepage category, so no tool
- * is listed twice. The header language switcher links to them.
- */
-export const BN_TOOLS: ToolEntry[] = [
-  { name: 'ছবি রিসাইজ', desc: 'চাকরির আবেদনের ছবি 300×300, 100KB-এর নিচে।', href: '/bn/job-photo-resizer', tag: '300×300', keywords: 'ছবি রিসাইজ চাকরি' },
-  { name: 'স্বাক্ষর রিসাইজ', desc: 'স্বাক্ষর 300×80, 60KB-এর নিচে, সাদা background।', href: '/bn/signature-resizer', tag: '300×80', keywords: 'স্বাক্ষর রিসাইজ' },
-  { name: 'ছবি কমপ্রেস 100KB', desc: 'ছবির size 100KB-এর নিচে নামান।', href: '/bn/compress-image-to-100kb', tag: 'exact KB', keywords: 'ছবি কমপ্রেস' },
-];
-
 export const ALL_TOOLS: ToolEntry[] = CATEGORIES.flatMap(c => c.tools);
 
 /**
@@ -126,23 +115,14 @@ export interface Crumb { label: string; href: string }
  * Breadcrumb trail for a route (Home / Category / Tool). The same data
  * drives the visible breadcrumb and the BreadcrumbList JSON-LD, so the
  * two can never disagree. Category crumbs link to the homepage tool
- * finder section (categories have no pages of their own); the Bangla
- * category links to /bn. Home returns a single crumb (no UI shown).
+ * finder section (categories have no pages of their own).
+ * Home returns a single crumb (no UI shown).
  */
 export function breadcrumbFor(path: string): Crumb[] {
   const clean = path.length > 1 ? path.replace(/\/$/, '') : path;
   if (clean === '/') return [{ label: 'Home', href: '/' }];
   if (clean === '/privacy') return [{ label: 'Home', href: '/' }, { label: 'Privacy', href: '/privacy' }];
   if (clean === '/about') return [{ label: 'Home', href: '/' }, { label: 'About & contact', href: '/about' }];
-  if (clean === '/bn') return [{ label: 'Home', href: '/' }, { label: 'বাংলা version', href: '/bn' }];
-  const bnTool = BN_TOOLS.find(t => t.href === clean);
-  if (bnTool) {
-    return [
-      { label: 'Home', href: '/' },
-      { label: 'বাংলা', href: '/bn' },
-      { label: bnTool.name, href: bnTool.href },
-    ];
-  }
   for (const cat of CATEGORIES) {
     const tool = cat.tools.find(t => t.href === clean);
     if (tool) {
@@ -168,9 +148,7 @@ export function breadcrumbFor(path: string): Crumb[] {
 /** Catalog entry + category for a tool route, or null for non-tool pages. */
 export function toolFor(path: string): { tool: ToolEntry; category: ToolCategory } | null {
   const clean = path.length > 1 ? path.replace(/\/$/, '') : path;
-  if (clean === '/bn' || clean === '/') return null; // home pages, not a single tool
-  const bnTool = BN_TOOLS.find(t => t.href === clean);
-  if (bnTool) return { tool: bnTool, category: { id: 'bn', label: 'বাংলা', tools: BN_TOOLS } };
+  if (clean === '/') return null; // home page, not a single tool
   for (const category of CATEGORIES) {
     const tool = category.tools.find(t => t.href === clean);
     if (tool) return { tool, category };

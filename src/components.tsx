@@ -36,29 +36,29 @@ export function kbError(kb: number): string {
  * facility for any other size a form asks for.
  */
 export function CustomSizeFields({ w, h, onW, onH, kb, onKb, kbDisabled,
-  lock, onLock, bn }: {
+  lock, onLock }: {
   w?: number; h?: number; onW?: (v: number) => void; onH?: (v: number) => void;
   kb?: number; onKb?: (v: number) => void; kbDisabled?: boolean;
-  lock?: boolean; onLock?: (v: boolean) => void; bn?: boolean;
+  lock?: boolean; onLock?: (v: boolean) => void;
 }) {
   return (
     <div className="customsize">
-      <div className="customsize-label">{bn ? 'নিজের মাপ (Custom size)' : 'Custom size'}</div>
+      <div className="customsize-label">Custom size</div>
       <div className="row">
-        {onW && <label className="field">{bn ? 'প্রস্থ (px)' : 'Width (px)'}
+        {onW && <label className="field">Width (px)
           <input type="number" min={10} max={MAX_PX} value={w || ''} aria-label="Custom width in pixels"
             onChange={e => onW(+e.target.value)} /></label>}
-        {onH && <label className="field">{bn ? 'উচ্চতা (px)' : 'Height (px)'}
+        {onH && <label className="field">Height (px)
           <input type="number" min={10} max={MAX_PX} value={h || ''} aria-label="Custom height in pixels"
             onChange={e => onH(+e.target.value)} /></label>}
-        {onKb && <label className="field">{bn ? 'সর্বোচ্চ (KB)' : 'Max size (KB)'}
+        {onKb && <label className="field">Max size (KB)
           <input type="number" min={5} max={MAX_KB} value={kb || ''} disabled={kbDisabled}
             aria-label="Custom max size in KB" onChange={e => onKb(+e.target.value)} /></label>}
       </div>
       {onLock && (
         <label className="check"><input type="checkbox" checked={!!lock}
           onChange={e => onLock(e.target.checked)} />
-          {bn ? 'আকৃতি এক রাখুন (aspect ratio lock)' : 'Lock aspect ratio (keep shape same)'}</label>
+          Lock aspect ratio (keep shape same)</label>
       )}
     </div>
   );
@@ -73,27 +73,6 @@ const NAV = [
   ['All Tools', '/#tools'], ['Job Application', '/#job'],
   ['Image Tools', '/#categories'], ['PDF Tools', '/#categories'],
 ];
-
-/** English <-> Bangla equivalents that really exist; else the other home. */
-const LANG_PAIRS: Record<string, string> = {
-  '/': '/bn', '/bn': '/',
-  '/job-photo-resizer': '/bn/job-photo-resizer', '/bn/job-photo-resizer': '/job-photo-resizer',
-  '/signature-resizer': '/bn/signature-resizer', '/bn/signature-resizer': '/signature-resizer',
-  '/compress-image-to-100kb': '/bn/compress-image-to-100kb',
-  '/bn/compress-image-to-100kb': '/compress-image-to-100kb',
-};
-
-export function LanguageSwitcher({ path }: { path: string }) {
-  const isBn = path === '/bn' || path.startsWith('/bn/');
-  const other = LANG_PAIRS[path] ?? (isBn ? '/' : '/bn');
-  return (
-    <span className="lang-switch" aria-label="Language">
-      {isBn
-        ? <><a href={other} lang="en">English</a><span aria-hidden="true">|</span><span aria-current="true">বাংলা</span></>
-        : <><span aria-current="true">English</span><span aria-hidden="true">|</span><a href={other} lang="bn">বাংলা</a></>}
-    </span>
-  );
-}
 
 export interface RecentTool { href: string; name: string }
 const RECENT_KEY = 'prx-recent-tools';
@@ -192,7 +171,6 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
     <header><div className="wrap head-in">
       <Logo />
       <nav className="head-nav">{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}</nav>
-      <div className="head-mid"><LanguageSwitcher path={path} /></div>
       <button type="button" className={'menu-btn' + (menuOpen ? ' x' : '')}
         aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
         aria-controls="mobile-menu" onClick={() => { setMenuOpen(o => !o); setDotsOpen(false); }}>
@@ -209,7 +187,6 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
             <a role="menuitem" href="/about" onClick={() => setDotsOpen(false)}>About</a>
             <a role="menuitem" href="/privacy" onClick={() => setDotsOpen(false)}>Privacy</a>
             <a role="menuitem" href="/#tools" onClick={() => setDotsOpen(false)}>All Tools</a>
-            <div className="dots-lang"><LanguageSwitcher path={path} /></div>
             <a role="menuitem" href="https://xolvekart.netlify.app"
               target="_blank" rel="noreferrer" onClick={() => setDotsOpen(false)}>XolveKart</a>
           </div>
@@ -236,7 +213,6 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
             ))}
           </div>
           <div className="mm-foot">
-            <LanguageSwitcher path={path} />
             <span>Free · No sign up</span>
           </div>
         </div>
@@ -267,7 +243,6 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
           <a href="/#tools">All Tools</a>
           <a href="/privacy">Privacy</a>
           <a href="/about">About</a>
-          <LanguageSwitcher path={path} />
         </div>
       </div>
     </div></footer>

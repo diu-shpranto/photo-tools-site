@@ -16,7 +16,7 @@ async function renderResized(photo: Parameters<typeof renderCropCanvas>[0], w: n
 }
 
 /** Hero photo resizer: presets + custom px + fit/fill/stretch + exact-KB ceiling. */
-export function HeroResizer({ bn }: { bn?: boolean }) {
+export function HeroResizer() {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const { settings, setSettings, resetSettings } = useSavedSettings('hero-resizer', {
     w: 300, h: 300, kb: 100, useKb: true, mode: 'fill' as FitMode,
@@ -71,11 +71,11 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
   };
 
   return (<>
-    <Dropzone title={bn ? 'এখানে ছবি দিন' : 'Drop a photo here'}
-      hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC। আপনার ফোনেই মাপ ঠিক করে ফেরত দেব।' : 'JPG, PNG, WebP or iPhone photo. We fix it on your phone.'}
-      buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
+    <Dropzone title="Drop a photo here"
+      hint="JPG, PNG, WebP or iPhone photo. We fix it on your phone."
+      onFiles={load} />
     <div className="chips">
-      <span className="popular-label">{bn ? 'সাধারণ মাপ:' : 'Common sizes:'}</span>
+      <span className="popular-label">Common sizes:</span>
       {([['300×300 job photo', 300, 300, 100], ['300×80 signature', 300, 80, 60],
         ['Under 100KB', 600, 600, 100], ['Under 50KB', 600, 600, 50],
         ['Under 200KB', 800, 800, 200], ['Under 500KB', 1200, 1200, 500]] as [string, number, number, number][]).map(([label, pw, ph, pkb]) => (
@@ -83,7 +83,7 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
           onClick={() => preset(label, pw, ph, pkb)}>{label}</button>
       ))}
       <button className={'chip' + (activePreset === 'Custom size' ? ' on' : '')}
-        onClick={() => patch({ activePreset: 'Custom size' })}>{bn ? 'নিজের মাপ' : 'Custom size'}</button>
+        onClick={() => patch({ activePreset: 'Custom size' })}>Custom size</button>
       <a className="chip" href="/passport-size-photo-maker">Passport Photo</a>
       <a className="chip" href="/batch-image-resizer">Many photos? →</a>
     </div>
@@ -91,7 +91,7 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
     <ErrorBox error={error} />
     {photo && (
       <div className="panel" style={{ marginTop: 22 }} ref={panelRef}>
-        <h2>{bn ? 'ছবির মাপ ঠিক করুন' : 'Resize your photo'}</h2>
+        <h2>Resize your photo</h2>
         <PhotoMeta photo={photo} />
         {mode !== 'stretch'
           ? <CropStage photo={photo} w={Math.min(8000, Math.max(10, w || 10))} h={Math.min(8000, Math.max(10, h || 10))} crop={crop} setCrop={setCrop}
@@ -107,7 +107,7 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
           </div>
           <CustomSizeFields w={w} h={h} onW={setWidth} onH={setHeight}
             kb={kb} onKb={v => { setKb(v); patch({ activePreset: 'Custom size' }); }} kbDisabled={!useKb}
-            lock={lockRatio} onLock={setLockRatio} bn={bn} />
+            lock={lockRatio} onLock={setLockRatio} />
           <label className="check"><input type="checkbox" checked={useKb} onChange={e => setUseKb(e.target.checked)} /> Keep file under KB limit</label>
           <ErrorBox error={customErr} />
           <div className="row">
@@ -123,8 +123,8 @@ export function HeroResizer({ bn }: { bn?: boolean }) {
 }
 
 /** Exact-KB compression page (presets, or custom-first for any KB). */
-export function ExactKb({ targetKB, bn, customFirst }:
-  { targetKB: number; bn?: boolean; customFirst?: boolean }) {
+export function ExactKb({ targetKB, customFirst }:
+  { targetKB: number; customFirst?: boolean }) {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [customKb, setCustomKb] = useState(customFirst ? 75 : 0);
   const [useCustom, setUseCustom] = useState(!!customFirst);
@@ -152,19 +152,16 @@ export function ExactKb({ targetKB, bn, customFirst }:
   };
   return (
     <div className="panel">
-      <h2>{customFirst ? 'Custom KB compressor'
-        : bn ? `ছবি ${targetKB}KB-এর নিচে করুন` : `Compress to ${targetKB}KB`}</h2>
+      <h2>{customFirst ? 'Custom KB compressor' : `Compress to ${targetKB}KB`}</h2>
       <p className="sub">{customFirst
         ? 'Choose your target file size. Compress to any KB you need — type the number, pick a photo, download. Your photo stays on your phone.'
-        : bn
-        ? `ছবি বেছে নিন — ${targetKB}KB-এর নিচে নামিয়ে দেব, quality যতটা রাখা যায় রেখে। ছবি আপনার ফোনেই থাকে, upload হয় না।`
         : `Pick a photo. We make it less than ${targetKB}KB. It will still look good.`}</p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title={bn ? 'এখানে ছবি দিন' : 'Drop a photo here'}
-          hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC — সবই চলবে।' : 'JPG, PNG, WebP or iPhone photo. Works on your phone.'}
-          buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
+        <Dropzone title="Drop a photo here"
+          hint="JPG, PNG, WebP or iPhone photo. Works on your phone."
+          onFiles={load} />
       </div>
-      {!bn && (
+      {(
         <div className="chips">
           {[20, 50, 100, 200, 500].map(v => (
             <a key={v} className={'chip' + (!useCustom && v === targetKB ? ' on' : '')} href={`/compress-image-to-${v}kb`}>Under {v}KB</a>
@@ -174,15 +171,9 @@ export function ExactKb({ targetKB, bn, customFirst }:
           <a className="chip" href="/batch-image-resizer">Many photos? →</a>
         </div>
       )}
-      {bn && !useCustom && (
-        <div className="chips">
-          <button type="button" className="chip"
-            onClick={() => { setUseCustom(true); if (!customKb) setCustomKb(75); }}>নিজের মাপ (Custom size)</button>
-        </div>
-      )}
       {useCustom && (
         <div className="controls">
-          <CustomSizeFields kb={customKb} onKb={setCustomKb} bn={bn} />
+          <CustomSizeFields kb={customKb} onKb={setCustomKb} />
           <ErrorBox error={customErr} />
         </div>
       )}
@@ -192,7 +183,7 @@ export function ExactKb({ targetKB, bn, customFirst }:
         <div ref={controlsRef}>
           <PhotoMeta photo={photo} />
           {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
-          <button className="btn" disabled={working || !!customErr} onClick={run}>{working ? (bn ? 'কমপ্রেস হচ্ছে…' : 'Compressing…') : (bn ? `${effKB}KB-এর নিচে করুন` : `Compress under ${effKB}KB`)}</button>
+          <button className="btn" disabled={working || !!customErr} onClick={run}>{working ? 'Compressing…' : `Compress under ${effKB}KB`}</button>
         </div>
       )}
       {result && <ResultPreview result={result} />}
@@ -201,7 +192,7 @@ export function ExactKb({ targetKB, bn, customFirst }:
 }
 
 /** Fixed-spec form photo: exact px, right KB ceiling, JPG. */
-export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb?: number; cleanWhite?: boolean; noun: string; bn?: boolean }) {
+export function FixedSpec({ cleanWhite, noun }: { w?: number; h?: number; kb?: number; cleanWhite?: boolean; noun: string }) {
   const { settings: savedPreset, setSettings: savePreset, resetSettings: resetPreset } =
     useSavedSettings(`form-preset-${noun}`, {
       presetId: FORM_PRESETS[0].id, useCustom: false,
@@ -236,14 +227,12 @@ export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb
   };
   return (
     <div className="panel">
-      <h2>{bn ? (cleanWhite ? 'স্বাক্ষর তৈরি করুন' : 'ছবি তৈরি করুন') : noun === 'signature' ? 'Signature' : 'Job photo'}</h2>
-      <p className="sub">{bn
-        ? <>{savedPreset.useCustom ? 'নিজের মাপ' : `${preset.label}-এর জন্য ঠিক মাপ`}: <strong>{w}×{h} px, JPG, {kb}KB-এর নিচে</strong>{cleanWhite ? ', পেছনের কাগজ সাদা করে দেওয়া হবে' : ''}। ছবি আপনার ফোনেই থাকে, upload হয় না।</>
-        : <>{savedPreset.useCustom ? 'Custom size' : `Size for ${preset.label}`}: <strong>{w}×{h} px, JPG, under {kb}KB</strong>{cleanWhite ? ', back made white' : ''}.</>}</p>
+      <h2>{noun === 'signature' ? 'Signature' : 'Job photo'}</h2>
+      <p className="sub"><>{savedPreset.useCustom ? 'Custom size' : `Size for ${preset.label}`}: <strong>{w}×{h} px, JPG, under {kb}KB</strong>{cleanWhite ? ', back made white' : ''}.</></p>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title={bn ? (cleanWhite ? 'এখানে স্বাক্ষরের ছবি দিন' : 'এখানে ছবি দিন') : `Drop your ${noun} here`}
-          hint={bn ? 'JPG, PNG, WebP বা iPhone-এর HEIC — সবই চলবে।' : 'JPG, PNG, WebP or iPhone photo. Your photo stays on your phone.'}
-          buttonLabel={bn ? 'ছবি বেছে নিন' : undefined} onFiles={load} />
+        <Dropzone title={`Drop your ${noun} here`}
+          hint="JPG, PNG, WebP or iPhone photo. Your photo stays on your phone."
+          onFiles={load} />
       </div>
       <FormPresetPicker preset={preset} setPreset={p => { setPreset(p); setResult(null); }} />
       <div className="chips" style={{ marginTop: 10 }}>
@@ -253,13 +242,13 @@ export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb
             savePreset(prev => ({ ...prev, useCustom: !prev.useCustom,
               ...(prev.useCustom || prev.cw ? {} : { cw: presetSpec.w, ch: presetSpec.h, ckb: presetSpec.kb }) }));
             setResult(null);
-          }}>{bn ? 'নিজের মাপ (Custom size)' : 'Custom size'}</button>
+          }}>Custom size</button>
         {savedPreset.useCustom && <span className="note" style={{ marginTop: 0 }}>
-          {bn ? 'আপনার form অন্য মাপ চাইলে এখানে বসান।' : 'Your form asks a different size? Type it here.'}</span>}
+          Your form asks a different size? Type it here.</span>}
       </div>
       {savedPreset.useCustom && (
         <div className="controls">
-          <CustomSizeFields w={savedPreset.cw} h={savedPreset.ch} kb={savedPreset.ckb} bn={bn}
+          <CustomSizeFields w={savedPreset.cw} h={savedPreset.ch} kb={savedPreset.ckb}
             onW={v => savePreset(prev => ({ ...prev, cw: v }))}
             onH={v => savePreset(prev => ({ ...prev, ch: v }))}
             onKb={v => savePreset(prev => ({ ...prev, ckb: v }))} />
@@ -269,9 +258,7 @@ export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb
       <p className="note">Form choice is remembered on this device. <button className="minibtn plain" type="button"
         onClick={() => { resetPreset(); setResult(null); }}>Reset settings</button></p>
       {!cleanWhite && (
-        <p className="note">{bn
-          ? 'ছবি চারকোনা করে crop হবে — মুখ মাঝখানের দিকে রাখুন। ছবি দেওয়ার পর frame-এর ভিতরে টেনে ঠিক জায়গায় বসান, যাতে মুখ কেটে না যায়।'
-          : 'Photo will be square. Keep your face in the middle. Drag the photo in the frame so your face is not cut.'}</p>
+        <p className="note">Photo will be square. Keep your face in the middle. Drag the photo in the frame so your face is not cut.</p>
       )}
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
@@ -280,7 +267,7 @@ export function FixedSpec({ cleanWhite, noun, bn }: { w?: number; h?: number; kb
           <PhotoMeta photo={photo} />
           <CropStage photo={photo} w={cropW} h={cropH} crop={crop} setCrop={setCrop} resetCrop={resetCrop}
             contain={cleanWhite} cleanWhite={cleanWhite} kbLimit={kb} previewUrl={previewUrl} />
-          <button className="btn" disabled={working || !!customErr} onClick={run}>{working ? (bn ? 'তৈরি হচ্ছে…' : 'Working…') : (bn ? `${w}×${h} তৈরি করুন` : `Make ${w}×${h} ${noun}`)}</button>
+          <button className="btn" disabled={working || !!customErr} onClick={run}>{working ? 'Working…' : `Make ${w}×${h} ${noun}`}</button>
         </div>
       )}
       {result && <ResultPreview result={result} />}
