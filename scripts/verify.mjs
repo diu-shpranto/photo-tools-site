@@ -621,8 +621,8 @@ for (const path of ['/compress-pdf', '/merge-pdf']) {
     && home.includes('Search tools') && home.includes('stays on your phone')
     && home.includes('Free Online Photo &amp; Image Tools')
     && home.includes('Common questions') && home.includes('Common sizes:'));
-  check('footer green + big wordmark: categories + privacy/about/language + copy',
-    home.includes('foot-dark') && home.includes('foot-col') && home.includes('foot-bigword')
+  check('footer green, no wordmark watermark: categories + privacy/about/language + copy',
+    home.includes('foot-dark') && home.includes('foot-col') && !home.includes('foot-bigword')
     && home.includes('href="/job-photo-resizer"') && home.includes('href="/signature-resizer"')
     && home.includes('href="/passport-size-photo-maker"')
     && home.includes('href="/image-compressor"') && home.includes('href="/privacy"')
@@ -2033,8 +2033,6 @@ await mobile.waitForTimeout(400);
       links,
       copy: f?.querySelector('.foot-copy')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
       bigword: f?.querySelector('.foot-bigword')?.textContent.trim() ?? '',
-      bigwordFits: (() => { const b = f?.querySelector('.foot-bigword');
-        return !!b && b.scrollWidth <= b.clientWidth + 1; })(),
       bottomCentered: (() => {
         const bottom = f?.querySelector('.foot-bottom');
         const copy = f?.querySelector('.foot-copy');
@@ -2051,9 +2049,9 @@ await mobile.waitForTimeout(400);
       overflow: document.documentElement.scrollWidth > 390,
     };
   });
-  check('footer green + big wordmark mobile, bottom two lines centered, no overflow',
+  check('footer green, no wordmark watermark mobile, bottom two lines centered, no overflow',
     foot.present && foot.centered && foot.bottomCentered && !foot.overflow
-    && foot.bigword === 'PhotoResizeX' && foot.bigwordFits
+    && foot.bigword === ''
     && foot.links.includes('/job-photo-resizer') && foot.links.includes('/privacy')
     && foot.links.includes('/about') && foot.copy.includes('PhotoResizeX by XolveKart'),
     JSON.stringify(foot));

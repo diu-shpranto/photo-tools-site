@@ -483,10 +483,7 @@ header nav.head-nav a:hover{color:#fff}
 .mobile-menu{inset:58px 0 0}
 
 footer.foot-dark{margin-top:64px;border-top:0;background:#0c4636;color:#dcebe3;
-  padding:36px 0 0;font-size:13.5px;overflow:hidden}
-.foot-bigword{font-size:clamp(40px,12.5vw,124px);font-weight:800;letter-spacing:-.03em;
-  line-height:.92;color:rgba(255,255,255,.14);white-space:nowrap;text-align:center;
-  transform:translateY(10px);user-select:none}
+  padding:36px 0 10px;font-size:13.5px;overflow:hidden}
 .foot-cols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr;gap:28px;padding-bottom:28px}
 .foot-brand .logo{color:#fff;font-size:19px;font-weight:800}
 .foot-brand .logo b{color:#b9e33c}
