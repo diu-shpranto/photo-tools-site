@@ -175,6 +175,28 @@ button.chip:hover{border-color:var(--faint)}
 .compare-arrow{color:var(--faint);font-size:17px}
 .preview .compare{margin-bottom:4px}
 
+/* before/after comparison slider (upscaler live preview) */
+.ba-live{text-align:left}
+.ba{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:6px;
+  background:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+.ba .ba-img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  object-fit:cover;display:block;pointer-events:none}
+.ba-tag{position:absolute;top:10px;z-index:2;font-size:11px;font-weight:650;letter-spacing:.08em;
+  text-transform:uppercase;color:#fff;background:rgba(15,23,20,.62);border-radius:4px;
+  padding:3px 8px;pointer-events:none}
+.ba-tag-before{left:10px}
+.ba-tag-after{right:10px}
+.ba-handle{position:absolute;top:0;bottom:0;z-index:2;width:2px;margin-left:-1px;
+  background:#fff;box-shadow:0 0 0 1px rgba(15,23,20,.35);pointer-events:none}
+.ba-knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:38px;height:38px;border-radius:50%;background:#fff;color:var(--ink);
+  border:1px solid var(--line-dark);display:grid;place-items:center;
+  font-size:17px;line-height:1;box-shadow:0 1px 5px rgba(15,23,20,.25)}
+.ba-range{position:absolute;inset:0;z-index:3;width:100%;height:100%;margin:0;
+  opacity:0;cursor:ew-resize;-webkit-appearance:none;appearance:none;background:transparent}
+.ba-range:focus-visible{opacity:1;outline:2px solid var(--accent);outline-offset:-2px}
+.ba-live .meta{text-align:center;line-height:1.6}
+
 /* file lists (batch / convert) */
 .filelist{margin-top:16px;border-top:1px solid var(--line)}
 .filerow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;
@@ -271,19 +293,21 @@ button.chip:hover{border-color:var(--faint)}
 .irow .desc{color:var(--muted);font-size:14px}
 .irow .go{display:none}
 
-/* footer: dense link columns on panel ground */
-footer{margin-top:64px;border-top:1px solid var(--line);background:var(--panel)}
-.foot-grid{display:grid;grid-template-columns:1.4fr repeat(5,1fr);gap:28px;padding:30px 0 26px}
-.foot-brand p{margin-top:10px;color:var(--muted);font-size:13.5px;line-height:1.55;max-width:300px}
-.foot-legal{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px}
-.foot-legal a{font-size:13.5px;color:var(--body)}
-.foot-col{display:grid;gap:6px;align-content:start}
-.foot-col h3{font-size:12px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin-bottom:4px}
-.foot-col a{font-size:13.5px;color:var(--body)}
-.foot-base{display:flex;gap:18px;flex-wrap:wrap;border-top:1px solid var(--line);
-  padding:14px 0;font-size:12.5px;color:var(--faint)}
-
-@media(max-width:1020px){.foot-grid{grid-template-columns:1fr 1fr 1fr}}
+/* footer: minimal centered (style 4) */
+footer{margin-top:64px;border-top:1px solid var(--line)}
+.foot-min{padding:34px 0 24px;text-align:center}
+.foot-min .logo{font-size:20px}
+.foot-tag{font-size:13.5px;color:var(--muted);margin-top:8px}
+.foot-popular{display:flex;justify-content:center;gap:8px 20px;flex-wrap:wrap;margin-top:20px;font-size:14px}
+.foot-popular a{color:var(--body)}
+.foot-popular a:hover{color:var(--accent)}
+.foot-meta{display:flex;justify-content:center;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-top:16px;font-size:13px}
+.foot-meta a{color:var(--muted)}
+.foot-meta a:hover{color:var(--accent)}
+.foot-meta .lang-switch{margin-left:0}
+.foot-copy{margin-top:18px;font-size:12.5px;color:var(--faint)}
+.foot-copy a{color:inherit}
+.foot-copy b{color:var(--accent)}
 @media(max-width:760px){
   header nav{display:none}
   main.wrap{padding-top:24px}
@@ -301,8 +325,6 @@ footer{margin-top:64px;border-top:1px solid var(--line);background:var(--panel)}
   .compare-side img{max-height:150px}
   .spectable tbody th{white-space:normal}
   .thumbgrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
-  .foot-grid{grid-template-columns:1fr 1fr}
-  .foot-brand{grid-column:1/-1}
 }
 @media(max-width:520px){.file-no{display:none}}
 

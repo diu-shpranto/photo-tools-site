@@ -258,9 +258,15 @@ export function QrCodeGenerator() {
         </label>
         <div className="row">
           <label className="field">Size
-            <select value={size} aria-label="QR size" onChange={e => setSize(+e.target.value)}>
+            <select value={QR_SIZES.includes(size as typeof QR_SIZES[number]) ? size : 'custom'}
+              aria-label="QR size"
+              onChange={e => { if (e.target.value !== 'custom') setSize(+e.target.value); }}>
               {QR_SIZES.map(s => <option key={s} value={s}>{s}×{s} px</option>)}
+              <option value="custom">Custom size</option>
             </select></label>
+          <label className="field">Custom size (px)
+            <input type="number" min={64} max={4096} value={size || ''} aria-label="Custom QR size in pixels"
+              onChange={e => setSize(Math.max(64, Math.min(4096, +e.target.value || 64)))} /></label>
           <label className="field">Error correction
             <select value={level} aria-label="Error correction" onChange={e => setLevel(e.target.value as 'M' | 'Q' | 'H')}>
               <option value="M">M — normal</option>

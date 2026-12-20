@@ -91,15 +91,31 @@ export function FormatConvert({ fixed, title, hint }: { fixed?: Fmt; title: stri
   );
 }
 
-/** Images -> one PDF, reorderable. */
+const PAGE_SIZES = [
+  { id: 'a4', label: 'A4', mm: [210, 297] },
+  { id: 'letter', label: 'Letter', mm: [216, 279] },
+  { id: '4x6', label: '4×6 inch photo', mm: [102, 152] },
+  { id: 'a5', label: 'A5', mm: [148, 210] },
+] as const;
+
+/** Images -> one PDF, reorderable, page size preset or custom mm. */
 export function ImageToPdf() {
   const { items, busy, add, remove, move, clear } = usePhotos();
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
+  const [pageId, setPageId] = useState<string>('a4');
+  const [customPage, setCustomPage] = useState({ w: 210, h: 297 });
+  const pageErr = pageId === 'custom' &&
+    (!(customPage.w >= 30) || !(customPage.h >= 30) || customPage.w > 1000 || customPage.h > 1000)
+    ? 'Custom page: width and height must be from 30 to 1000 mm.' : '';
+  const pageMm = pageId === 'custom' ? [customPage.w, customPage.h]
+    : PAGE_SIZES.find(p => p.id === pageId)!.mm;
+  const pageLabel = pageId === 'custom' ? `custom ${customPage.w}×${customPage.h} mm`
+    : PAGE_SIZES.find(p => p.id === pageId)!.label;
   const run = async () => {
     const usable = items.filter(i => i.photo);
-    if (!usable.length) return;
+    if (!usable.length || pageErr) return;
     setWorking(true); setError('');
     try {
       const jpegs = [];
@@ -110,10 +126,13 @@ export function ImageToPdf() {
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
         drawStretch(ctx, p.bitmap, c.width, c.height);
         const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
-        jpegs.push({ bytes: new Uint8Array(await blob.arrayBuffer()), width: c.width, height: c.height });
+        jpegs.push({
+          bytes: new Uint8Array(await blob.arrayBuffer()), width: c.width, height: c.height,
+          pageWidth: pageMm[0] * 72 / 25.4, pageHeight: pageMm[1] * 72 / 25.4, fit: true,
+        });
       }
       const pdf = await imagesToPdf(jpegs);
-      setResult(makeResult(pdf, 'photos.pdf', `${plural(jpegs.length, 'page')}, A4`));
+      setResult(makeResult(pdf, 'photos.pdf', `${plural(jpegs.length, 'page')}, ${pageLabel}`));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not build the PDF.');
     } finally { setWorking(false); }
@@ -122,6 +141,25 @@ export function ImageToPdf() {
     <div className="panel">
       <h2>Photos to PDF</h2>
       <p className="sub">Add photos, put them in order, download one tidy PDF. Built on your phone.</p>
+      <div className="chips" role="group" aria-label="PDF page size">
+        {PAGE_SIZES.map(p => (
+          <button key={p.id} className={'chip' + (pageId === p.id ? ' on' : '')}
+            onClick={() => setPageId(p.id)}>{p.label}</button>
+        ))}
+        <button className={'chip' + (pageId === 'custom' ? ' on' : '')}
+          onClick={() => setPageId('custom')}>Custom page size</button>
+      </div>
+      {pageId === 'custom' && (<>
+        <div className="row" style={{ marginTop: 12 }}>
+          <label className="field">Page width (mm)
+            <input type="number" min={30} max={1000} value={customPage.w || ''} aria-label="Custom page width in mm"
+              onChange={e => setCustomPage(c => ({ ...c, w: +e.target.value }))} /></label>
+          <label className="field">Page height (mm)
+            <input type="number" min={30} max={1000} value={customPage.h || ''} aria-label="Custom page height in mm"
+              onChange={e => setCustomPage(c => ({ ...c, h: +e.target.value }))} /></label>
+        </div>
+        {pageErr && <div className="err" role="alert">{pageErr}</div>}
+      </>)}
       <div style={{ marginTop: 16 }}>
         <Dropzone multiple title="Drop photos here" hint="JPG, PNG, WebP or HEIC — one photo per page." onFiles={add} />
       </div>
@@ -143,7 +181,7 @@ export function ImageToPdf() {
           ))}
         </div>
         <div className="row" style={{ marginTop: 16 }}>
-          <button className="btn" style={{ flex: 1, marginTop: 0 }} disabled={working} onClick={run}>
+          <button className="btn" style={{ flex: 1, marginTop: 0 }} disabled={working || !!pageErr} onClick={run}>
             {working ? 'Building PDF…' : 'Make PDF'}
           </button>
           <button className="minibtn plain" onClick={() => { clear(); setResult(null); }}>Clear</button>
@@ -161,6 +199,7 @@ export function PdfToJpg() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [fmt, setFmt] = useState<'image/jpeg' | 'image/png'>('image/jpeg');
+  const [dpi, setDpi] = useState(144);
   const run = async (files: File[]) => {
     const file = files[0]; if (!file) return;
     setError(''); setPages([]); setBusy('Opening your PDF…');
@@ -174,7 +213,7 @@ export function PdfToJpg() {
       for (let i = 1; i <= doc.numPages; i++) {
         setBusy(`Rendering page ${i} of ${doc.numPages}…`);
         const page = await doc.getPage(i);
-        const viewport = page.getViewport({ scale: 2 });
+        const viewport = page.getViewport({ scale: Math.max(36, Math.min(600, dpi || 144)) / 72 });
         const [c, ctx] = makeCanvas(viewport.width, viewport.height);
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
         await page.render({ canvasContext: ctx, viewport } as Parameters<typeof page.render>[0]).promise;
@@ -196,9 +235,17 @@ export function PdfToJpg() {
       <div className="chips">
         <button className={'chip' + (fmt === 'image/jpeg' ? ' on' : '')} onClick={() => setFmt('image/jpeg')}>JPG</button>
         <button className={'chip' + (fmt === 'image/png' ? ' on' : '')} onClick={() => setFmt('image/png')}>PNG</button>
+        {[72, 144, 300].map(d => (
+          <button key={d} className={'chip' + (dpi === d ? ' on' : '')} onClick={() => setDpi(d)}>{d} DPI</button>
+        ))}
+      </div>
+      <div className="row" style={{ marginTop: 12 }}>
+        <label className="field">Custom DPI (36–600)
+          <input type="number" min={36} max={600} value={dpi || ''} aria-label="Custom render DPI"
+            onChange={e => setDpi(+e.target.value)} /></label>
       </div>
       <div style={{ marginTop: 16 }}>
-        <Dropzone title="Drop your PDF here" hint="One PDF at a time. Pages render at 2× for sharp text."
+        <Dropzone title="Drop your PDF here" hint="One PDF at a time. Higher DPI = bigger, sharper page images."
           accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={run} small="or drag & drop" />
       </div>
       {busy && <p className="note">{busy}</p>}

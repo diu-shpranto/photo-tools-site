@@ -1,24 +1,87 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, FocalControls, CropStage, useCropState, CustomSizeFields, sizeError, kbError, type Result } from '../components';
 import { makeCanvas, canvasToBlob, drawCover, renderCropCanvas, baseName, PASSPORT_SIZES, mmToPx, encodeUnderKB } from '../core/image';
 
-/** Passport size photo + 4×6 print sheet. Size/crop only — no background change. */
+const SHEET_W = 1200, SHEET_H = 1800, SHEET_GAP = 24; // 4×6 inch @300 DPI
+
+/**
+ * Grid for n copies on the 4×6 sheet. Exact print size when it fits;
+ * when the user asks for more copies than fit, each copy shrinks to
+ * fit (scaled=true) instead of silently dropping copies.
+ */
+function sheetLayout(n: number, pw: number, ph: number) {
+  let best = { cols: 1, rows: n, scale: 0, empty: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const scale = Math.min(
+      (SHEET_W - (cols + 1) * SHEET_GAP) / (cols * pw),
+      (SHEET_H - (rows + 1) * SHEET_GAP) / (rows * ph));
+    const empty = cols * rows - n;
+    // Prefer exact size (scale>=1), then least shrink, then fewest gaps.
+    const score = Math.min(scale, 1) - empty * 0.01;
+    const bestScore = Math.min(best.scale, 1) - best.empty * 0.01;
+    if (score > bestScore) best = { cols, rows, scale, empty };
+  }
+  const scale = Math.min(1, best.scale);
+  return { ...best, scale, scaled: scale < 0.999,
+    cw: Math.max(1, Math.round(pw * scale)), ch: Math.max(1, Math.round(ph * scale)) };
+}
+
+function drawSheet(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement,
+  n: number, pw: number, ph: number, outScale = 1) {
+  const { cols, rows, cw, ch } = sheetLayout(n, pw, ph);
+  const gap = SHEET_GAP * outScale;
+  const w = cw * outScale, h = ch * outScale;
+  const ox = (SHEET_W * outScale - (cols * w + (cols - 1) * gap)) / 2;
+  const oy = (SHEET_H * outScale - (rows * h + (rows - 1) * gap)) / 2;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, SHEET_W * outScale, SHEET_H * outScale);
+  for (let i = 0; i < n; i++) {
+    const col = i % cols, row = Math.floor(i / cols);
+    ctx.drawImage(img, ox + col * (w + gap), oy + row * (h + gap), w, h);
+  }
+}
+
+/** Passport size photo + copies on a 4×6 print sheet. Size/crop only. */
 export function Passport() {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [sizeId, setSizeId] = useState('45x55');
   const [custom, setCustom] = useState({ w: 413, h: 531, kb: 100, useKb: false });
+  const [copies, setCopies] = useState<number | 'custom'>(4);
+  const [customCopies, setCustomCopies] = useState(5);
   const [single, setSingle] = useState<Result | null>(null);
   const [sheet, setSheet] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
+  const sheetPreviewRef = useRef<HTMLCanvasElement>(null);
   const isCustom = sizeId === 'custom';
   const size = PASSPORT_SIZES.find(s => s.id === sizeId) ?? PASSPORT_SIZES[0];
   const pw0 = isCustom ? Math.min(8000, Math.max(10, custom.w || 10)) : mmToPx(size.mm[0]);
   const ph0 = isCustom ? Math.min(8000, Math.max(10, custom.h || 10)) : mmToPx(size.mm[1]);
   const customErr = isCustom
     ? (sizeError(custom.w, custom.h) || (custom.useKb ? kbError(custom.kb) : '')) : '';
+  const n = copies === 'custom' ? customCopies : copies;
+  const copiesErr = copies === 'custom' && (!Number.isFinite(customCopies) || customCopies < 1 || customCopies > 50)
+    ? 'Copies: type a number from 1 to 50.' : '';
+  const layout = sheetLayout(Math.max(1, Math.min(50, n || 1)), pw0, ph0);
   const { crop, setCrop, resetCrop } = useCropState(photo, pw0, ph0, 0.35);
+
+  // Live sheet preview (small render; download is full 1200×1800).
+  useEffect(() => {
+    const canvas = sheetPreviewRef.current;
+    if (!canvas || !photo || n < 2 || copiesErr) return;
+    const t = setTimeout(() => {
+      const s = 0.3;
+      const c = renderCropCanvas(photo, Math.max(10, Math.round(pw0 * s)),
+        Math.max(10, Math.round(ph0 * s)), crop);
+      canvas.width = Math.round(SHEET_W * s);
+      canvas.height = Math.round(SHEET_H * s);
+      drawSheet(canvas.getContext('2d')!, c, n, pw0, ph0, s);
+    }, 120);
+    return () => clearTimeout(t);
+  }, [photo, crop, pw0, ph0, n, copiesErr]);
+
   const run = async () => {
-    if (!photo || customErr) return;
+    if (!photo || customErr || copiesErr) return;
     setWorking(true);
     try {
       const pw = pw0, ph = ph0;
@@ -32,18 +95,13 @@ export function Passport() {
           ? `Custom size · ${pw}×${ph} px${custom.useKb ? `, under ${custom.kb}KB` : ''}`
           : `${size.label} · ${pw}×${ph} px at 300 DPI`, undefined,
         { origW: photo.width, origH: photo.height, origSize: photo.size, outW: pw, outH: ph, beforeUrl: previewUrl || undefined }));
-      // 4×6 inch print sheet at 300 DPI with as many copies as fit.
-      const SW = 1200, SH = 1800, gap = 24;
-      const cols = Math.max(1, Math.floor((SW + gap) / (pw + gap)));
-      const rows = Math.max(1, Math.floor((SH + gap) / (ph + gap)));
-      const [sc, sctx] = makeCanvas(SW, SH);
-      sctx.fillStyle = '#fff'; sctx.fillRect(0, 0, SW, SH);
-      const ox = (SW - (cols * pw + (cols - 1) * gap)) / 2, oy = (SH - (rows * ph + (rows - 1) * gap)) / 2;
-      for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
-        sctx.drawImage(c, ox + col * (pw + gap), oy + r * (ph + gap));
-      }
+      if (n < 2) { setSheet(null); return; }
+      const [sc, sctx] = makeCanvas(SHEET_W, SHEET_H);
+      drawSheet(sctx, c, n, pw, ph);
       const sheetBlob = await canvasToBlob(sc, 'image/jpeg', 0.95);
-      setSheet(makeResult(sheetBlob, `passport-sheet-4x6.jpg`, `4×6 inch print sheet · ${cols * rows} copies`));
+      setSheet(makeResult(sheetBlob, `passport-sheet-4x6-${n}copies.jpg`,
+        `4×6 inch print sheet · ${n} copies (${layout.cols}×${layout.rows})` +
+        (layout.scaled ? ` · each ${layout.cw}×${layout.ch} px, smaller to fit` : ' · exact size')));
     } finally { setWorking(false); }
   };
   return (
@@ -81,7 +139,37 @@ export function Passport() {
         <CropStage photo={photo} w={pw0} h={ph0} crop={crop} setCrop={setCrop} resetCrop={resetCrop}
           previewUrl={previewUrl} badge={isCustom ? `Custom ${pw0}×${ph0}` : `${size.label} · 300 DPI`} />
         <div className="controls">
-          <button className="btn" disabled={working || !!customErr} onClick={run}>{working ? 'Working…' : 'Make passport photo + sheet'}</button>
+          <div className="customsize-label">How many copies?</div>
+          <div className="chips" style={{ marginTop: 0 }} role="group" aria-label="Number of copies">
+            {[1, 2, 4, 6, 8].map(c => (
+              <button key={c} className={'chip' + (copies === c ? ' on' : '')}
+                onClick={() => setCopies(c)}>{c} {c === 1 ? 'copy' : 'copies'}</button>
+            ))}
+            <button className={'chip' + (copies === 'custom' ? ' on' : '')}
+              onClick={() => setCopies('custom')}>Custom number</button>
+          </div>
+          {copies === 'custom' && (
+            <label className="field">Copies (1–50)
+              <input type="number" min={1} max={50} value={customCopies || ''}
+                aria-label="Custom number of copies"
+                onChange={e => setCustomCopies(+e.target.value)} /></label>
+          )}
+          <ErrorBox error={copiesErr} />
+          <p className="note">{n < 2
+            ? 'One photo only — no print sheet.'
+            : `${n} copies on one 4×6 inch sheet (${layout.cols} across × ${layout.rows} down)` +
+              (layout.scaled
+                ? ` — each copy ${layout.cw}×${layout.ch} px, a little smaller so all ${n} fit. Fewer copies keep the exact size.`
+                : ' at exact size.')}</p>
+          {n >= 2 && !copiesErr && (
+            <div className="preview passport-sheet-preview">
+              <canvas ref={sheetPreviewRef} style={{ maxWidth: '100%', height: 'auto' }} />
+              <div className="meta">Sheet preview — {n} copies · download is 1200×1800 px (4×6 inch)</div>
+            </div>
+          )}
+          <button className="btn" disabled={working || !!customErr || !!copiesErr} onClick={run}>
+            {working ? 'Working…' : n < 2 ? 'Make passport photo' : `Make passport photo + sheet (${n} copies)`}
+          </button>
         </div>
       </>)}
       {single && <ResultPreview result={single} label="Passport photo" />}
@@ -97,8 +185,13 @@ export function Crop() {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [ratioLabel, setRatioLabel] = useState('Square 1:1');
   const [custom, setCustom] = useState({ w: 800, h: 800 });
+  const [ratioW, setRatioW] = useState(5);
+  const [ratioH, setRatioH] = useState(4);
   const isCustom = ratioLabel === 'Custom size';
-  const customErr = isCustom ? sizeError(custom.w, custom.h) : '';
+  const isCustomRatio = ratioLabel === 'Custom ratio';
+  const customErr = isCustom ? sizeError(custom.w, custom.h)
+    : isCustomRatio && (!(ratioW > 0) || !(ratioH > 0) || ratioW > 100 || ratioH > 100)
+      ? 'Custom ratio: both numbers must be from 1 to 100 (like 5 and 4 for 5:4).' : '';
   const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(0.5); const [zoom, setZoom] = useState(1);
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
@@ -107,6 +200,7 @@ export function Crop() {
     setWorking(true);
     try {
       const ratio = isCustom ? custom.w / custom.h
+        : isCustomRatio ? ratioW / ratioH
         : RATIOS.find(([l]) => l === ratioLabel)![1] ?? 1;
       const base = Math.min(photo.width, photo.height, 1600);
       const w = isCustom ? custom.w : ratio >= 1 ? base : Math.round(base * ratio);
@@ -119,7 +213,7 @@ export function Crop() {
       const isPng = ratioLabel === 'Circle';
       const blob = await canvasToBlob(c, isPng ? 'image/png' : 'image/jpeg', 0.95);
       setResult(makeResult(blob, `${baseName(photo.name)}-cropped.${isPng ? 'png' : 'jpg'}`,
-        `${w}×${h} px ${ratioLabel}${isPng ? ' with transparent corners' : ''}`));
+        `${w}×${h} px ${isCustomRatio ? `${ratioW}:${ratioH}` : ratioLabel}${isPng ? ' with transparent corners' : ''}`));
     } finally { setWorking(false); }
   };
   return (
@@ -139,8 +233,21 @@ export function Crop() {
             {RATIOS.map(([label]) => (
               <button key={label} className={'chip' + (ratioLabel === label ? ' on' : '')} onClick={() => setRatioLabel(label)}>{label}</button>
             ))}
+            <button className={'chip' + (isCustomRatio ? ' on' : '')} onClick={() => setRatioLabel('Custom ratio')}>Custom ratio</button>
             <button className={'chip' + (isCustom ? ' on' : '')} onClick={() => setRatioLabel('Custom size')}>Custom size</button>
           </div>
+          {isCustomRatio && (<>
+            <div className="row">
+              <label className="field">Ratio width
+                <input type="number" min={1} max={100} value={ratioW || ''} aria-label="Custom ratio width"
+                  onChange={e => setRatioW(+e.target.value)} /></label>
+              <label className="field">Ratio height
+                <input type="number" min={1} max={100} value={ratioH || ''} aria-label="Custom ratio height"
+                  onChange={e => setRatioH(+e.target.value)} /></label>
+            </div>
+            <p className="note">Like 5 and 4 for a 5:4 crop. Output keeps your photo's full size where it can.</p>
+            <ErrorBox error={customErr} />
+          </>)}
           {isCustom && (<>
             <CustomSizeFields w={custom.w} h={custom.h}
               onW={v => setCustom(c => ({ ...c, w: v }))}
@@ -156,27 +263,33 @@ export function Crop() {
   );
 }
 
-/** Rotate / flip. */
+/** Rotate (90° steps or any custom angle) / flip. */
 export function Rotate() {
   const { photo, previewUrl, error, busy, load } = usePhoto();
-  const [turns, setTurns] = useState(0);
+  const [angle, setAngle] = useState(0);
   const [flipH, setFlipH] = useState(false); const [flipV, setFlipV] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
+  const angleErr = !Number.isFinite(angle) || angle < -360 || angle > 360
+    ? 'Angle must be from -360 to 360 degrees.' : '';
+  const norm = ((angle % 360) + 360) % 360;
+  const rad = (norm * Math.PI) / 180;
+  const outW = photo ? Math.round(Math.abs(photo.width * Math.cos(rad)) + Math.abs(photo.height * Math.sin(rad))) : 0;
+  const outH = photo ? Math.round(Math.abs(photo.width * Math.sin(rad)) + Math.abs(photo.height * Math.cos(rad))) : 0;
   const run = async () => {
-    if (!photo) return;
+    if (!photo || angleErr) return;
     setWorking(true);
     try {
-      const swap = turns % 2 === 1;
-      const w = swap ? photo.height : photo.width, h = swap ? photo.width : photo.height;
+      const w = outW, h = outH;
       const [c, ctx] = makeCanvas(w, h);
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
       ctx.translate(w / 2, h / 2);
-      ctx.rotate((turns * Math.PI) / 2);
+      ctx.rotate(rad);
       ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
       ctx.drawImage(photo.bitmap, -photo.width / 2, -photo.height / 2);
       const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
-      setResult(makeResult(blob, `${baseName(photo.name)}-rotated.jpg`, `${w}×${h} px JPG`));
+      setResult(makeResult(blob, `${baseName(photo.name)}-rotated.jpg`,
+        `${w}×${h} px JPG · rotated ${norm}°`));
     } finally { setWorking(false); }
   };
   return (
@@ -190,16 +303,32 @@ export function Rotate() {
       <ErrorBox error={error} />
       {photo && (<>
         <PhotoMeta photo={photo} />
-        {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
+        {previewUrl && <div className="preview" style={{ overflow: 'hidden' }}>
+          <img src={previewUrl} alt="Your photo"
+            style={{ transform: `rotate(${norm}deg) scale(${flipH ? -1 : 1}, ${flipV ? -1 : 1})`,
+              maxHeight: 320, transition: 'transform .15s' }} />
+        </div>}
         <div className="controls">
           <div className="chips" style={{ marginTop: 0 }}>
-            <button className="chip" onClick={() => setTurns(t => (t + 3) % 4)}>⟲ Left 90°</button>
-            <button className="chip" onClick={() => setTurns(t => (t + 1) % 4)}>⟳ Right 90°</button>
+            <button className="chip" onClick={() => setAngle(a => a - 90)}>⟲ Left 90°</button>
+            <button className="chip" onClick={() => setAngle(a => a + 90)}>⟳ Right 90°</button>
             <button className={'chip' + (flipH ? ' on' : '')} onClick={() => setFlipH(v => !v)}>Flip horizontal</button>
             <button className={'chip' + (flipV ? ' on' : '')} onClick={() => setFlipV(v => !v)}>Flip vertical</button>
           </div>
-          <p className="note">Rotation: {turns * 90}°{flipH ? ' · flipped ↔' : ''}{flipV ? ' · flipped ↕' : ''}</p>
-          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : 'Apply & download-ready'}</button>
+          <div className="row">
+            <label className="field">Custom angle — {angle}°
+              <input type="range" min={-180} max={180} value={Math.max(-180, Math.min(180, angle))}
+                aria-label="Custom angle in degrees"
+                onChange={e => setAngle(+e.target.value)} /></label>
+            <label className="field">Degrees
+              <input type="number" min={-360} max={360} value={angle}
+                aria-label="Custom angle number"
+                onChange={e => setAngle(+e.target.value)} /></label>
+          </div>
+          <ErrorBox error={angleErr} />
+          <p className="note">Rotation: {norm}°{flipH ? ' · flipped ↔' : ''}{flipV ? ' · flipped ↕' : ''}
+            {' '}· output {outW}×{outH} px{norm % 90 !== 0 ? ' (white corners where the photo turns)' : ''}</p>
+          <button className="btn" disabled={working || !!angleErr} onClick={run}>{working ? 'Working…' : 'Apply & download-ready'}</button>
         </div>
       </>)}
       {result && <ResultPreview result={result} />}
@@ -207,8 +336,8 @@ export function Rotate() {
   );
 }
 
-type Pos = 'bottom-right' | 'bottom-left' | 'bottom-center' | 'center' | 'top-right';
-const POSITIONS: [Pos, string][] = [['bottom-right', 'Bottom right'], ['bottom-left', 'Bottom left'], ['bottom-center', 'Bottom center'], ['center', 'Center'], ['top-right', 'Top right']];
+type Pos = 'bottom-right' | 'bottom-left' | 'bottom-center' | 'center' | 'top-right' | 'top-left' | 'top-center';
+const POSITIONS: [Pos, string][] = [['bottom-right', 'Bottom right'], ['bottom-left', 'Bottom left'], ['bottom-center', 'Bottom center'], ['center', 'Center'], ['top-right', 'Top right'], ['top-left', 'Top left'], ['top-center', 'Top center']];
 
 function drawTextOn(ctx: CanvasRenderingContext2D, w: number, h: number, text: string, pos: Pos,
   sizePct: number, color: string, opacity: number, pill: boolean) {
@@ -220,10 +349,10 @@ function drawTextOn(ctx: CanvasRenderingContext2D, w: number, h: number, text: s
   const tw = ctx.measureText(text).width;
   const pad = fontPx * 0.7;
   let x = w - tw - pad, y = h - fontPx;
-  if (pos === 'bottom-left') x = pad;
-  if (pos === 'bottom-center') x = (w - tw) / 2;
+  if (pos === 'bottom-left' || pos === 'top-left') x = pad;
+  if (pos === 'bottom-center' || pos === 'top-center') x = (w - tw) / 2;
   if (pos === 'center') { x = (w - tw) / 2; y = h / 2; }
-  if (pos === 'top-right') y = fontPx;
+  if (pos === 'top-right' || pos === 'top-left' || pos === 'top-center') y = fontPx;
   if (pill) {
     ctx.fillStyle = 'rgba(18,59,58,0.72)';
     const bx = x - pad * 0.7, by = y - fontPx * 0.85, bw = tw + pad * 1.4, bh = fontPx * 1.7;
@@ -299,8 +428,18 @@ export function TextTool({ mode: initialMode }: { mode: 'watermark' | 'text' }) 
             ))}
           </div>
           <div className="row">
-            <label className="field">Size<input type="range" min={2} max={14} value={sizePct} onChange={e => setSizePct(+e.target.value)} /></label>
-            <label className="field">Opacity {opacity}%<input type="range" min={15} max={100} value={opacity} onChange={e => setOpacity(+e.target.value)} /></label>
+            <label className="field">Size — {sizePct}% of width
+              <input type="range" min={1} max={30} value={sizePct} aria-label="Text size"
+                onChange={e => setSizePct(+e.target.value)} /></label>
+            <label className="field">Size %
+              <input type="number" min={1} max={30} value={sizePct || ''} aria-label="Custom text size percent"
+                onChange={e => setSizePct(Math.max(1, Math.min(30, +e.target.value || 1)))} /></label>
+            <label className="field">Opacity {opacity}%
+              <input type="range" min={5} max={100} value={opacity} aria-label="Opacity"
+                onChange={e => setOpacity(+e.target.value)} /></label>
+            <label className="field">Opacity %
+              <input type="number" min={5} max={100} value={opacity || ''} aria-label="Custom opacity percent"
+                onChange={e => setOpacity(Math.max(5, Math.min(100, +e.target.value || 5)))} /></label>
             <label className="field">Colour<input type="color" value={color} onChange={e => setColor(e.target.value)} /></label>
           </div>
           {mode === 'watermark' && (
@@ -317,18 +456,32 @@ export function TextTool({ mode: initialMode }: { mode: 'watermark' | 'text' }) 
 /** Collage: side-by-side or grid from 2–6 photos. */
 export function Collage() {
   const { items, busy, add, remove, clear } = usePhotos();
-  const [layout, setLayout] = useState<'side' | 'grid'>('side');
+  const [layout, setLayout] = useState<'side' | 'grid' | 'custom'>('side');
+  const [columns, setColumns] = useState(3);
+  const [cellSize, setCellSize] = useState(800);
   const [gap, setGap] = useState(16);
   const [bg, setBg] = useState('#ffffff');
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
   const usable = items.filter(i => i.photo);
+  const collageErr = layout === 'custom' && (!Number.isFinite(columns) || columns < 1 || columns > 10)
+    ? 'Columns must be from 1 to 10.'
+    : !Number.isFinite(cellSize) || cellSize < 100 || cellSize > 2000
+      ? 'Photo size in collage must be from 100 to 2000 px.'
+      : !Number.isFinite(gap) || gap < 0 || gap > 200
+        ? 'Gap must be from 0 to 200 px.' : '';
+  const colsPreview = layout === 'side' ? Math.max(1, usable.length)
+    : layout === 'grid' ? Math.max(1, Math.ceil(Math.sqrt(Math.max(1, usable.length))))
+    : Math.max(1, Math.min(10, columns || 1));
+  const rowsPreview = Math.ceil(Math.max(1, usable.length) / colsPreview);
   const run = async () => {
-    if (usable.length < 2) return;
+    if (usable.length < 2 || collageErr) return;
     setWorking(true);
     try {
-      const cell = 800;
-      const cols = layout === 'side' ? usable.length : Math.ceil(Math.sqrt(usable.length));
+      const cell = cellSize;
+      const cols = layout === 'side' ? usable.length
+        : layout === 'grid' ? Math.ceil(Math.sqrt(usable.length))
+        : Math.min(columns, usable.length);
       const rows = Math.ceil(usable.length / cols);
       const w = cols * cell + gap * (cols + 1), h = rows * cell + gap * (rows + 1);
       const [c, ctx] = makeCanvas(w, h);
@@ -370,13 +523,27 @@ export function Collage() {
           <div className="chips" style={{ marginTop: 0 }}>
             <button className={'chip' + (layout === 'side' ? ' on' : '')} onClick={() => setLayout('side')}>Side by side</button>
             <button className={'chip' + (layout === 'grid' ? ' on' : '')} onClick={() => setLayout('grid')}>Grid</button>
+            <button className={'chip' + (layout === 'custom' ? ' on' : '')} onClick={() => setLayout('custom')}>Custom columns</button>
           </div>
           <div className="row">
-            <label className="field">Gap (px)<input type="number" min={0} max={80} value={gap} onChange={e => setGap(+e.target.value)} /></label>
+            {layout === 'custom' && (
+              <label className="field">Columns (1–10)
+                <input type="number" min={1} max={10} value={columns || ''} aria-label="Custom collage columns"
+                  onChange={e => setColumns(+e.target.value)} /></label>
+            )}
+            <label className="field">Each photo size (px)
+              <input type="number" min={100} max={2000} value={cellSize || ''} aria-label="Collage photo size in pixels"
+                onChange={e => setCellSize(+e.target.value)} /></label>
+            <label className="field">Gap (px)<input type="number" min={0} max={200} value={gap} onChange={e => setGap(+e.target.value)} /></label>
             <label className="field">Background<input type="color" value={bg} onChange={e => setBg(e.target.value)} /></label>
           </div>
+          <ErrorBox error={collageErr} />
+          {usable.length >= 2 && !collageErr && (
+            <p className="note">{colsPreview} across × {rowsPreview} down · output{' '}
+              {colsPreview * cellSize + gap * (colsPreview + 1)}×{rowsPreview * cellSize + gap * (rowsPreview + 1)} px</p>
+          )}
           <div className="row">
-            <button className="btn" style={{ flex: 1, marginTop: 0 }} disabled={working || usable.length < 2} onClick={run}>
+            <button className="btn" style={{ flex: 1, marginTop: 0 }} disabled={working || usable.length < 2 || !!collageErr} onClick={run}>
               {working ? 'Working…' : usable.length < 2 ? 'Add at least 2 photos' : 'Make collage'}
             </button>
             <button className="minibtn plain" onClick={() => { clear(); setResult(null); }}>Clear</button>

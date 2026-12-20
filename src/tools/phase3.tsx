@@ -363,12 +363,20 @@ export function AddBorder() {
               onH={v => setCustom(c => ({ ...c, h: v }))} />
             <ErrorBox error={customErr} />
           </>)}
-          <label className="field">Padding — {pad}px
-            <input type="range" min={0} max={300} value={pad} aria-label="Padding"
-              onChange={e => setPad(+e.target.value)} /></label>
-          <label className="field">Border thickness — {border}px
-            <input type="range" min={0} max={60} value={border} aria-label="Border thickness"
-              onChange={e => setBorder(+e.target.value)} /></label>
+          <div className="row">
+            <label className="field">Padding — {pad}px
+              <input type="range" min={0} max={300} value={Math.min(300, pad)} aria-label="Padding"
+                onChange={e => setPad(+e.target.value)} /></label>
+            <label className="field">Padding (px)
+              <input type="number" min={0} max={1000} value={pad} aria-label="Custom padding in pixels"
+                onChange={e => setPad(Math.max(0, Math.min(1000, +e.target.value || 0)))} /></label>
+            <label className="field">Border thickness — {border}px
+              <input type="range" min={0} max={60} value={Math.min(60, border)} aria-label="Border thickness"
+                onChange={e => setBorder(+e.target.value)} /></label>
+            <label className="field">Border (px)
+              <input type="number" min={0} max={200} value={border} aria-label="Custom border thickness in pixels"
+                onChange={e => setBorder(Math.max(0, Math.min(200, +e.target.value || 0)))} /></label>
+          </div>
           <div className="row">
             <label className="field">Background<input type="color" value={bg} onChange={e => setBg(e.target.value)} /></label>
             <label className="field">Border colour<input type="color" value={borderColor} onChange={e => setBorderColor(e.target.value)} /></label>
@@ -395,6 +403,9 @@ export function FaviconGenerator() {
   const { photo, error, busy, load } = usePhoto();
   const [padPct, setPadPct] = useState(0);
   const [bg, setBg] = useState('');
+  const [customSizes, setCustomSizes] = useState<number[]>([]);
+  const [customSize, setCustomSize] = useState(96);
+  const [sizeErr, setSizeErr] = useState('');
   const [previews, setPreviews] = useState<{ size: number; url: string; blob: Blob }[]>([]);
   const [ico, setIco] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
@@ -416,7 +427,7 @@ export function FaviconGenerator() {
     let cancelled = false;
     (async () => {
       const out: { size: number; url: string; blob: Blob }[] = [];
-      for (const size of FAVICON_PNG_SIZES) {
+      for (const size of [...FAVICON_PNG_SIZES, ...customSizes]) {
         const blob = await renderSize(size);
         out.push({ size, blob, url: URL.createObjectURL(blob) });
       }
@@ -427,7 +438,18 @@ export function FaviconGenerator() {
       }
     })();
     return () => { cancelled = true; };
-  }, [photo, renderSize]);
+  }, [photo, renderSize, customSizes]);
+
+  const addCustomSize = () => {
+    if (!Number.isFinite(customSize) || customSize < 8 || customSize > 1024) {
+      setSizeErr('Custom size must be from 8 to 1024 px.'); return;
+    }
+    if (FAVICON_PNG_SIZES.includes(customSize) || customSizes.includes(customSize)) {
+      setSizeErr(`${customSize}×${customSize} is already in the list below.`); return;
+    }
+    setSizeErr('');
+    setCustomSizes(prev => [...prev, customSize].sort((a, b) => a - b));
+  };
 
   const makeIcoFile = async () => {
     if (!previews.length) return;
@@ -470,9 +492,22 @@ export function FaviconGenerator() {
       {photo && (<>
         <PhotoMeta photo={photo} />
         <div className="controls">
-          <label className="field">Padding — {padPct}%
-            <input type="range" min={0} max={30} value={padPct} aria-label="Favicon padding"
-              onChange={e => setPadPct(+e.target.value)} /></label>
+          <div className="row">
+            <label className="field">Padding — {padPct}%
+              <input type="range" min={0} max={30} value={padPct} aria-label="Favicon padding"
+                onChange={e => setPadPct(+e.target.value)} /></label>
+            <label className="field">Padding %
+              <input type="number" min={0} max={45} value={padPct} aria-label="Custom favicon padding percent"
+                onChange={e => setPadPct(Math.max(0, Math.min(45, +e.target.value || 0)))} /></label>
+            <label className="field">Custom size (px)
+              <input type="number" min={8} max={1024} value={customSize || ''} aria-label="Custom favicon size in pixels"
+                onChange={e => setCustomSize(+e.target.value)} /></label>
+            <button className="minibtn" onClick={addCustomSize}>Add size</button>
+          </div>
+          <ErrorBox error={sizeErr} />
+          {customSizes.length > 0 && (
+            <p className="note">Custom sizes added: {customSizes.map(s => `${s}×${s}`).join(', ')} — included in the ZIP.</p>
+          )}
           <div className="row">
             <label className="check">
               <input type="checkbox" checked={bg !== ''} onChange={e => setBg(e.target.checked ? '#ffffff' : '')} />
@@ -663,9 +698,14 @@ export function BlurImage() {
             <button className={'chip' + (!areaMode ? ' on' : '')} onClick={() => setAreaMode(false)}>Whole image</button>
             <button className={'chip' + (areaMode ? ' on' : '')} onClick={() => setAreaMode(true)}>Select area</button>
           </div>
-          <label className="field">Strength — {strength}px
-            <input type="range" min={4} max={80} value={strength} aria-label="Strength"
-              onChange={e => setStrength(+e.target.value)} /></label>
+          <div className="row">
+            <label className="field">Strength — {strength}px
+              <input type="range" min={4} max={80} value={Math.min(80, strength)} aria-label="Strength"
+                onChange={e => setStrength(+e.target.value)} /></label>
+            <label className="field">Strength (px)
+              <input type="number" min={1} max={200} value={strength} aria-label="Custom strength in pixels"
+                onChange={e => setStrength(Math.max(1, Math.min(200, +e.target.value || 1)))} /></label>
+          </div>
           <p className="note">For anything truly sensitive use strong pixelate. A light blur can sometimes be
             partially sharpened back by software — pixels that are gone cannot.</p>
           <button className="btn" disabled={working || (areaMode && (!region || region.w < 0.01))} onClick={run}>
@@ -763,6 +803,11 @@ export function BrightnessContrast() {
 
 /* ---------------- Image upscaler (honest, no AI) ---------------- */
 
+interface LivePreview {
+  before: string; after: string;
+  outW: number; outH: number; format: 'jpg' | 'png';
+}
+
 export function ImageUpscaler() {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [scale, setScale] = useState<2 | 3 | 4 | 'custom'>(2);
@@ -770,6 +815,9 @@ export function ImageUpscaler() {
   const [format, setFormat] = useState<'jpg' | 'png'>('jpg');
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
+  const [live, setLive] = useState<LivePreview | null>(null);
+  const [split, setSplit] = useState(50);
+  const liveGen = useRef(0);
 
   const outW = photo ? (scale === 'custom' ? customW : photo.width * scale) : 0;
   const outH = photo && outW > 0 ? Math.round(photo.height * outW / photo.width) : 0;
@@ -779,6 +827,48 @@ export function ImageUpscaler() {
       : outW > 8000 || outH > 8000 || outW * outH > 64_000_000
         ? 'That is too big for a phone browser. Pick a smaller size (max 8000 px each side).'
         : '';
+
+  // Live before/after preview: a zoomed centre crop, original vs the
+  // upscaled crop at the same display size, so the change is visible.
+  // Rendered small (640px wide) and debounced; the download below is
+  // still the full-size output. Re-renders when scale/format changes.
+  useEffect(() => {
+    if (!photo) { setLive(null); return; }
+    if (err || outW <= 0) return; // keep last good preview; error shows below
+    const gen = ++liveGen.current;
+    const timer = setTimeout(async () => {
+      try {
+        const factor = outW / photo.width;
+        // Centre crop, 4:3, at most 480 original px wide.
+        let cw = Math.min(photo.width, Math.round(photo.height * 4 / 3), 480);
+        let ch = Math.round(cw * 3 / 4);
+        if (ch > photo.height) { ch = photo.height; cw = Math.round(ch * 4 / 3); }
+        cw = Math.max(1, cw); ch = Math.max(1, ch);
+        const sx = Math.round((photo.width - cw) / 2);
+        const sy = Math.round((photo.height - ch) / 2);
+        const crop = await createImageBitmap(photo.bitmap, sx, sy, cw, ch);
+        const DW = 640, DH = Math.max(1, Math.round(DW * ch / cw));
+        const [beforeC, beforeCtx] = makeCanvas(DW, DH);
+        beforeCtx.imageSmoothingEnabled = true;
+        beforeCtx.imageSmoothingQuality = 'high';
+        beforeCtx.drawImage(crop, 0, 0, DW, DH);
+        // Same stepped upscale + sharpen as the real download, crop only.
+        const up = upscaleCanvas(crop, Math.max(1, Math.round(cw * factor)),
+          Math.max(1, Math.round(ch * factor)));
+        crop.close();
+        const [afterC, afterCtx] = makeCanvas(DW, DH);
+        afterCtx.imageSmoothingEnabled = true;
+        afterCtx.imageSmoothingQuality = 'high';
+        afterCtx.drawImage(up, 0, 0, DW, DH);
+        const before = beforeC.toDataURL('image/jpeg', 0.9);
+        const after = format === 'jpg'
+          ? afterC.toDataURL('image/jpeg', 0.95)
+          : afterC.toDataURL('image/png');
+        if (liveGen.current === gen) setLive({ before, after, outW, outH, format });
+      } catch { /* preview is a nicety — the tool itself still works */ }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [photo, outW, outH, format, err]);
 
   const run = async () => {
     if (!photo || err) return;
@@ -809,6 +899,29 @@ export function ImageUpscaler() {
       <ErrorBox error={error} />
       {photo && (<>
         <PhotoMeta photo={photo} />
+        {live && (
+          <div className="preview ba-live">
+            <div className="ba" style={{ aspectRatio: '4 / 3' }}>
+              <img className="ba-img" src={live.after} alt="After — upscaled preview" draggable={false} />
+              <img className="ba-img" src={live.before} alt="Before — original preview" draggable={false}
+                style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }} />
+              <span className="ba-tag ba-tag-before">Before</span>
+              <span className="ba-tag ba-tag-after">After</span>
+              <div className="ba-handle" style={{ left: `${split}%` }} aria-hidden="true">
+                <span className="ba-knob">↔</span>
+              </div>
+              <input className="ba-range" type="range" min={0} max={100} value={split}
+                aria-label="Before and after comparison slider"
+                onChange={e => setSplit(+e.target.value)} />
+            </div>
+            <div className="meta">
+              Live preview — zoomed centre part, same display size. Drag the line to compare.<br />
+              Before <strong>{photo.width}×{photo.height} px</strong> ({fmtKB(photo.size)})
+              {' → '}After <strong>{live.outW}×{live.outH} px</strong> {live.format.toUpperCase()}.
+              Download is the full size.
+            </div>
+          </div>
+        )}
         <div className="controls">
           <div className="chips" style={{ marginTop: 0 }} role="group" aria-label="How much bigger">
             {([2, 3, 4] as const).map(n => (

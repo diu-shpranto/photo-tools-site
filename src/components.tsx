@@ -244,27 +244,24 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
     )}
     </header>
     <main className="wrap"><Breadcrumb path={path} />{children}</main>
-    <footer><div className="wrap">
-      <div className="foot-grid">
-        <div className="foot-brand">
-          <Logo />
-          <p>Exact-size photo tools for job forms and everyday use. Runs in your browser, made in Bangladesh.</p>
-          <p>{BRAND} by <a href="https://xolvekart.netlify.app">XolveKart</a></p>
-          <nav className="foot-legal">
-            <a href="/privacy">Privacy</a><a href="/about">About &amp; contact</a><a href="/bn">বাংলা version</a>
-          </nav>
-        </div>
-        {CATEGORIES.map(cat => (
-          <nav className="foot-col" key={cat.id} aria-label={cat.label}>
-            <h3>{cat.label}</h3>
-            {cat.tools.slice(0, 6).map(t => <a key={t.href} href={t.href}>{t.name}</a>)}
-          </nav>
-        ))}
+    <footer className="foot-min"><div className="wrap">
+      <Logo />
+      <p className="foot-tag">Free photo tools. Your photo stays on your phone.</p>
+      <nav className="foot-popular" aria-label="Popular tools">
+        <a href="/job-photo-resizer">Job Photo</a>
+        <a href="/signature-resizer">Signature</a>
+        <a href="/compress-image-to-100kb">Under 100KB</a>
+        <a href="/passport-size-photo-maker">Passport</a>
+        <a href="/image-compressor">Compressor</a>
+        <a href="/#categories">PDF Tools</a>
+        <a href="/#tools">All Tools</a>
+      </nav>
+      <div className="foot-meta">
+        <a href="/privacy">Privacy</a>
+        <a href="/about">About</a>
+        <LanguageSwitcher path={path} />
       </div>
-      <div className="foot-base">
-        <span>© 2026 {BRAND} by <a href="https://xolvekart.netlify.app">XolveKart</a></span>
-        <span>ছবি আপনার ফোনেই থাকে — কোথাও upload হয় না।</span>
-      </div>
+      <p className="foot-copy">© 2026 {BRAND} by <a href="https://xolvekart.netlify.app"><b>XolveKart</b></a></p>
     </div></footer>
   </>);
 }

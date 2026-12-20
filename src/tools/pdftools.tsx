@@ -36,7 +36,14 @@ const PRESETS = [
  * this suits scanned/photo PDFs, not text PDFs you need to copy from.
  */
 export function CompressPdf() {
-  const [preset, setPreset] = useState<(typeof PRESETS)[number]>(PRESETS[1]);
+  const [preset, setPreset] = useState<(typeof PRESETS)[number] | 'custom'>(PRESETS[1]);
+  const [customDpi, setCustomDpi] = useState(120);
+  const [customQuality, setCustomQuality] = useState(65);
+  const eff = preset === 'custom'
+    ? { label: 'Custom', dpi: Math.max(36, Math.min(400, customDpi || 36)),
+        quality: Math.max(10, Math.min(98, customQuality || 10)) / 100,
+        blurb: `Custom — ${customDpi} DPI at ${customQuality}% JPG quality. Lower DPI and quality = smaller file, softer pages.` }
+    : preset;
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -55,11 +62,11 @@ export function CompressPdf() {
         setBusy(`Compressing page ${i} of ${doc.numPages}…`);
         const page = await doc.getPage(i);
         const base = page.getViewport({ scale: 1 }); // points (72 DPI)
-        const viewport = page.getViewport({ scale: preset.dpi / 72 });
+        const viewport = page.getViewport({ scale: eff.dpi / 72 });
         const [c, ctx] = makeCanvas(viewport.width, viewport.height);
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
         await page.render({ canvasContext: ctx, viewport } as Parameters<typeof page.render>[0]).promise;
-        const blob = await canvasToBlob(c, 'image/jpeg', preset.quality);
+        const blob = await canvasToBlob(c, 'image/jpeg', eff.quality);
         jpegs.push({
           bytes: new Uint8Array(await blob.arrayBuffer()),
           width: c.width, height: c.height,
@@ -69,7 +76,7 @@ export function CompressPdf() {
       const pdf = await imagesToPdf(jpegs);
       const saved = Math.round((1 - pdf.size / f.size) * 100);
       setResult(makeResult(pdf, `${baseName(f.name)}-compressed.pdf`,
-        `${plural(doc.numPages, 'page')} · ${preset.label} (${preset.dpi} DPI)`,
+        `${plural(doc.numPages, 'page')} · ${eff.label} (${eff.dpi} DPI)`,
         pdf.size < f.size
           ? `Done ✓ ${fmtKB(f.size)} → ${fmtKB(pdf.size)} — ${saved}% smaller`
           : `Heads up: the result (${fmtKB(pdf.size)}) is not smaller than your original (${fmtKB(f.size)}). Your PDF was already lean — try the Smallest preset, or keep the original.`));
@@ -86,11 +93,23 @@ export function CompressPdf() {
       <p className="sub">Pick a strength, drop the PDF, download a lighter one. Everything happens on your phone — the PDF stays on your phone.</p>
       <div className="chips" role="group" aria-label="Compression strength">
         {PRESETS.map(p => (
-          <button key={p.id} className={'chip' + (preset.id === p.id ? ' on' : '')}
+          <button key={p.id} className={'chip' + (preset !== 'custom' && preset.id === p.id ? ' on' : '')}
             onClick={() => { setPreset(p); setResult(null); }}>{p.label} · {p.dpi} DPI</button>
         ))}
+        <button className={'chip' + (preset === 'custom' ? ' on' : '')}
+          onClick={() => { setPreset('custom'); setResult(null); }}>Custom</button>
       </div>
-      <p className="note">{preset.blurb}</p>
+      {preset === 'custom' && (
+        <div className="row" style={{ marginTop: 12 }}>
+          <label className="field">DPI (36–400)
+            <input type="number" min={36} max={400} value={customDpi || ''} aria-label="Custom PDF DPI"
+              onChange={e => setCustomDpi(+e.target.value)} /></label>
+          <label className="field">JPG quality % (10–98)
+            <input type="number" min={10} max={98} value={customQuality || ''} aria-label="Custom PDF JPG quality percent"
+              onChange={e => setCustomQuality(+e.target.value)} /></label>
+        </div>
+      )}
+      <p className="note">{eff.blurb}</p>
       <div style={{ marginTop: 16 }}>
         <Dropzone title="Drop your PDF here" hint="Scanned or photo PDFs shrink the most. One PDF at a time."
           accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={run} small="or drag & drop" />

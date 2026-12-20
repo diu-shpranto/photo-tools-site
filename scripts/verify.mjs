@@ -643,7 +643,13 @@ for (const path of ['/compress-pdf', '/merge-pdf', '/bn', '/bn/job-photo-resizer
     && home.includes('Search tools') && home.includes('stays on your phone')
     && home.includes('Free Online Photo &amp; Image Tools')
     && home.includes('Common questions') && home.includes('Common sizes:'));
-  check('footer tool categories', home.includes('foot-col') && home.includes('href="/batch-image-resizer"'));
+  check('footer minimal centered: popular tools row + privacy/about/language + copy',
+    home.includes('foot-min') && home.includes('foot-popular')
+    && home.includes('href="/job-photo-resizer"') && home.includes('href="/signature-resizer"')
+    && home.includes('href="/compress-image-to-100kb"') && home.includes('href="/passport-size-photo-maker"')
+    && home.includes('href="/image-compressor"') && home.includes('href="/privacy"')
+    && home.includes('href="/about"') && home.includes('বাংলা')
+    && home.includes('© 2026') && home.includes('XolveKart') && !home.includes('foot-col'));
   check('batch + 200/500KB pages in sitemap',
     sitemap.includes('/batch-image-resizer') && sitemap.includes('/compress-image-to-200kb')
     && sitemap.includes('/compress-image-to-500kb'));
@@ -1714,6 +1720,67 @@ await goto('/');
 }
 await goto('/image-upscaler');
 await upload(`${T}/small-300.jpg`);
+// live preview appears on its own (no Make click yet) + slider works
+await page.waitForSelector('.ba-live .ba-img', { timeout: 5000 }).catch(() => {});
+await page.waitForTimeout(600);
+{
+  const prev = await page.evaluate(() => {
+    const box = document.querySelector('.ba-live');
+    const imgs = box ? [...box.querySelectorAll('.ba-img')] : [];
+    return {
+      imgs: imgs.length,
+      loaded: imgs.every(i => i.complete && i.naturalWidth > 0),
+      caption: box?.querySelector('.meta')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+      afterSrc: imgs[0]?.src.slice(0, 30) ?? '',
+    };
+  });
+  check('Image Upscaler: live preview appears after choosing photo',
+    prev.imgs === 2 && prev.loaded
+    && prev.caption.includes('300×300') && prev.caption.includes('600×600'),
+    JSON.stringify(prev));
+  // move the comparison slider -> clip + handle follow
+  const slid = await page.evaluate(async () => {
+    const range = document.querySelector('.ba-range');
+    const before = document.querySelectorAll('.ba-img')[1];
+    const handle = document.querySelector('.ba-handle');
+    const clip0 = before.style.clipPath, left0 = handle.style.left;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(range, '20');
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    range.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 300));
+    return { clip0, left0, clip1: before.style.clipPath, left1: handle.style.left, value: range.value };
+  });
+  check('Image Upscaler: before/after slider moves clip + handle',
+    slid.value === '20' && slid.clip0 !== slid.clip1 && slid.left1 === '20%',
+    JSON.stringify(slid));
+  // scale change updates preview live; format change too
+  await clickBtn('4× bigger'); await page.waitForTimeout(900);
+  const scaled = await page.evaluate(() => ({
+    caption: document.querySelector('.ba-live .meta')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+    afterSrc: document.querySelector('.ba-live .ba-img')?.src.slice(0, 30) ?? '',
+  }));
+  check('Image Upscaler: preview updates on scale change (4x -> 1200x1200)',
+    scaled.caption.includes('1200×1200'), JSON.stringify(scaled));
+  await clickBtn('PNG'); await page.waitForTimeout(900);
+  const pngPrev = await page.evaluate(() => ({
+    caption: document.querySelector('.ba-live .meta')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+    afterSrc: document.querySelector('.ba-live .ba-img')?.src.slice(0, 22) ?? '',
+  }));
+  check('Image Upscaler: preview updates on format change (PNG)',
+    pngPrev.caption.includes('PNG') && pngPrev.afterSrc.startsWith('data:image/png'),
+    JSON.stringify(pngPrev));
+  // restore 2x JPG for the exact-size download check below
+  await clickBtn('2× bigger'); await clickBtn('JPG'); await page.waitForTimeout(900);
+}
+// mobile screenshot of the live preview
+await mobile.goto(base + '/image-upscaler', { waitUntil: 'networkidle' });
+await mobile.setInputFiles('input[type=file]', `${T}/photo.jpg`);
+await mobile.waitForSelector('.ba-live .ba-img', { timeout: 5000 }).catch(() => {});
+await mobile.waitForTimeout(900);
+await mobile.evaluate(() => document.querySelector('.ba-live')?.scrollIntoView({ block: 'center' }));
+await mobile.waitForTimeout(300);
+await mobile.screenshot({ path: join(root, 'screenshots/upscaler-preview-mobile.png') });
 await clickBtn('Make it 600×600'); await page.waitForTimeout(1200);
 {
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
@@ -1722,6 +1789,191 @@ await clickBtn('Make it 600×600'); await page.waitForTimeout(1200);
   const honest = await page.evaluate(() => document.body.textContent.includes('not AI'));
   check('Image Upscaler honest note on page', honest);
 }
+
+// passport copies: default 4 + live preview, 1 = single only, custom 5 sheet
+await goto('/passport-size-photo-maker'); await upload(`${T}/photo.jpg`);
+await page.waitForTimeout(700);
+{
+  const def = await page.evaluate(() => ({
+    preview: !!document.querySelector('.passport-sheet-preview canvas'),
+    caption: document.querySelector('.passport-sheet-preview .meta')?.textContent ?? '',
+    sizeOn: document.querySelector('.chip.on')?.textContent ?? '',
+  }));
+  check('passport default fixed size + 4 copies live sheet preview',
+    def.preview && def.caption.includes('4 copies') && def.sizeOn.includes('45'),
+    JSON.stringify(def));
+  await clickBtn('1 copy'); await page.waitForTimeout(400);
+  const onePreview = await page.locator('.passport-sheet-preview').count();
+  await clickBtn('Make passport photo'); await page.waitForTimeout(900);
+  const sheetBtns = await page.getByRole('button', { name: /Download passport-sheet/ }).count();
+  check('passport 1 copy: no sheet preview, single download only',
+    onePreview === 0 && sheetBtns === 0, `preview=${onePreview} sheetBtns=${sheetBtns}`);
+  await clickBtn('Custom number');
+  await page.getByLabel('Custom number of copies').fill('5');
+  await page.waitForTimeout(700);
+  const cap5 = await page.locator('.passport-sheet-preview .meta').textContent().catch(() => '');
+  await clickBtn('Make passport photo'); await page.waitForTimeout(900);
+  const sheet = await downloadAfter(() =>
+    page.getByRole('button', { name: /Download passport-sheet-4x6-5copies/ }).click());
+  const [sw, sh] = jpgDims(sheet.bytes);
+  check('passport custom 5 copies: preview + 1200x1800 sheet',
+    (cap5 ?? '').includes('5 copies') && sw === 1200 && sh === 1800,
+    `caption="${(cap5 ?? '').trim()}" ${sw}x${sh} ${sheet.name}`);
+}
+await mobile.goto(base + '/passport-size-photo-maker', { waitUntil: 'networkidle' });
+await mobile.setInputFiles('input[type=file]', `${T}/photo.jpg`);
+await mobile.waitForTimeout(900);
+await mobile.evaluate(() => document.querySelector('.passport-sheet-preview')?.scrollIntoView({ block: 'center' }));
+await mobile.waitForTimeout(300);
+await mobile.screenshot({ path: join(root, 'screenshots/passport-copies-mobile.png') });
+
+// nothing-fixed customs: rotate angle, crop ratio, collage columns,
+// text size/opacity, blur strength, border thickness, favicon size,
+// QR size, PDF compress DPI, PDF-to-JPG DPI, image-to-PDF page size
+await goto('/rotate-image'); await upload(`${T}/photo.jpg`);
+await page.getByLabel('Custom angle number').fill('30'); await page.waitForTimeout(300);
+await clickBtn('Apply & download-ready'); await page.waitForTimeout(900);
+{
+  const { bytes } = await downloadAfter(() =>
+    page.getByRole('button', { name: /Download .*rotated/ }).click());
+  const [w, h] = jpgDims(bytes);
+  const ew = Math.round(Math.abs(1600 * Math.cos(Math.PI / 6)) + Math.abs(1200 * Math.sin(Math.PI / 6)));
+  const eh = Math.round(Math.abs(1600 * Math.sin(Math.PI / 6)) + Math.abs(1200 * Math.cos(Math.PI / 6)));
+  check('rotate custom angle 30deg exact bounds', isJpg(bytes) && w === ew && h === eh, `${w}x${h} want ${ew}x${eh}`);
+}
+await goto('/crop-image'); await upload(`${T}/photo.jpg`);
+await clickBtn('Custom ratio');
+await page.getByLabel('Custom ratio width').fill('5');
+await page.getByLabel('Custom ratio height').fill('4');
+await clickBtn('Crop photo'); await page.waitForTimeout(900);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('crop custom ratio 5:4', isJpg(bytes) && Math.abs(w / h - 1.25) < 0.01, `${w}x${h}`);
+}
+await goto('/collage-maker');
+await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`, `${T}/small-300.jpg`]);
+await page.waitForTimeout(800);
+await clickBtn('Custom columns');
+await page.getByLabel('Custom collage columns').fill('2');
+await page.getByLabel('Collage photo size in pixels').fill('400');
+await clickBtn('Make collage'); await page.waitForTimeout(900);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('collage custom 2 columns cell 400', isJpg(bytes) && w === 2 * 400 + 3 * 16 && h === 2 * 400 + 3 * 16, `${w}x${h}`);
+}
+await goto('/add-watermark'); await upload(`${T}/photo.jpg`);
+{
+  const has = await page.evaluate(() => ({
+    size: !!document.querySelector('[aria-label="Custom text size percent"]'),
+    opacity: !!document.querySelector('[aria-label="Custom opacity percent"]'),
+    topLeft: [...document.querySelectorAll('.chip')].some(c => c.textContent === 'Top left'),
+  }));
+  await page.getByLabel('Custom text size percent').fill('20');
+  await page.getByLabel('Custom opacity percent').fill('80');
+  await clickBtn('Top left');
+  await clickBtn('Add watermark'); await page.waitForTimeout(900);
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('watermark custom size/opacity/position', has.size && has.opacity && has.topLeft && isJpg(bytes) && w === 1600 && h === 1200,
+    JSON.stringify(has));
+}
+await goto('/blur-image'); await upload(`${T}/photo.jpg`);
+await page.getByLabel('Custom strength in pixels').fill('120'); await page.waitForTimeout(400);
+await clickBtn('Apply pixelate'); await page.waitForTimeout(900);
+{
+  const { bytes } = await downloadAfter(() =>
+    page.getByRole('button', { name: /Download .*pixelated/ }).click());
+  check('blur custom strength 120', isJpg(bytes), `${(bytes.length / 1024).toFixed(0)}KB`);
+}
+await goto('/add-border'); await upload(`${T}/photo.jpg`);
+await page.getByLabel('Custom padding in pixels').fill('100');
+await page.getByLabel('Custom border thickness in pixels').fill('10');
+await page.waitForTimeout(500);
+await clickBtn('framed photo'); await page.waitForTimeout(900);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  check('border custom padding 100 border 10', isJpg(bytes) && w === 1600 + 220 && h === 1200 + 220, `${w}x${h}`);
+}
+await goto('/favicon-generator'); await upload(`${T}/photo.jpg`);
+await page.waitForTimeout(900);
+await page.getByLabel('Custom favicon size in pixels').fill('96');
+await clickBtn('Add size');
+await page.waitForFunction(() =>
+  [...document.querySelectorAll('.favrow figcaption')].some(c => c.textContent === '96×96'),
+  { timeout: 15000 }).catch(() => {});
+{
+  const has96 = await page.evaluate(() =>
+    [...document.querySelectorAll('.favrow figcaption')].some(c => c.textContent === '96×96'));
+  check('favicon custom size 96 added', has96);
+}
+await goto('/qr-code-generator');
+await page.getByLabel('Custom QR size in pixels').fill('384');
+await page.waitForTimeout(900);
+{
+  const meta = await page.locator('.qrpreview .meta').textContent().catch(() => '');
+  check('QR custom size 384', (meta ?? '').includes('384×384'), (meta ?? '').trim());
+}
+await goto('/compress-pdf');
+await clickBtn('Custom');
+await page.getByLabel('Custom PDF DPI').fill('90');
+await page.getByLabel('Custom PDF JPG quality percent').fill('60');
+await upload(`${T}/doc.pdf`); await page.waitForTimeout(2500);
+{
+  const meta = await page.locator('.preview .meta').first().textContent().catch(() => '');
+  check('compress PDF custom DPI 90', (meta ?? '').includes('Custom (90 DPI)'), (meta ?? '').trim());
+}
+await goto('/pdf-to-jpg');
+await page.getByLabel('Custom render DPI').fill('72');
+await upload(`${T}/doc.pdf`);
+await page.waitForSelector('.filerow', { timeout: 30000 });
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const [w, h] = jpgDims(bytes);
+  // doc.pdf page is large; at 72 DPI it renders 1240 wide (144 DPI = 2480)
+  check('pdf-to-jpg custom DPI 72 smaller render', isJpg(bytes) && w > 1000 && w < 1500 && h > w, `${w}x${h}`);
+}
+await goto('/image-to-pdf');
+await clickBtn('Custom page size');
+await page.getByLabel('Custom page width in mm').fill('100');
+await page.getByLabel('Custom page height in mm').fill('150');
+await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`]);
+await page.waitForTimeout(800);
+await clickBtn('Make PDF'); await page.waitForTimeout(800);
+{
+  const { bytes } = await downloadAfter(() => clickBtn('Download'));
+  const text = bytes.toString('latin1');
+  const mb = text.match(/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/);
+  check('image-to-pdf custom page 100x150mm',
+    !!mb && Math.abs(+mb[1] - 100 * 72 / 25.4) < 1 && Math.abs(+mb[2] - 150 * 72 / 25.4) < 1,
+    mb ? `${mb[1]}x${mb[2]}pt` : 'no MediaBox');
+}
+
+// footer minimal centered on mobile + screenshot
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+await mobile.evaluate(() => document.querySelector('footer')?.scrollIntoView());
+await mobile.waitForTimeout(400);
+{
+  const foot = await mobile.evaluate(() => {
+    const f = document.querySelector('footer.foot-min');
+    const links = f ? [...f.querySelectorAll('a')].map(a => a.getAttribute('href')) : [];
+    return {
+      present: !!f,
+      centered: f ? getComputedStyle(f).textAlign === 'center' : false,
+      links,
+      copy: f?.querySelector('.foot-copy')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+      overflow: document.documentElement.scrollWidth > 390,
+    };
+  });
+  check('footer minimal centered mobile, popular links, no overflow',
+    foot.present && foot.centered && !foot.overflow
+    && foot.links.includes('/job-photo-resizer') && foot.links.includes('/privacy')
+    && foot.links.includes('/about') && foot.copy.includes('PhotoResizeX by XolveKart'),
+    JSON.stringify(foot));
+}
+await mobile.screenshot({ path: join(root, 'screenshots/footer-mobile.png') });
 
 // standardized drag-and-drop: hero valid drop, invalid file, PDF invalid
 await goto('/');
