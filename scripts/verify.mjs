@@ -1628,16 +1628,25 @@ await mobile.waitForTimeout(300);
 {
   const d = await mobile.evaluate(() => {
     const menu = document.querySelector('.dots-menu');
+    const r = menu?.getBoundingClientRect();
     return {
       open: !!menu,
-      items: [...(menu?.querySelectorAll('a') ?? [])].map(a => a.textContent.trim()),
+      items: [...(menu?.querySelectorAll('.dots-label') ?? [])].map(a => a.textContent.trim()),
+      groups: [...(menu?.querySelectorAll('.dots-group-label') ?? [])].map(a => a.textContent.trim()),
+      icons: menu?.querySelectorAll('.dots-icon svg').length ?? 0,
+      externalArrow: !!menu?.querySelector('.dots-arrow svg'),
+      menuLeft: r?.left ?? -1, menuRight: r?.right ?? -1,
+      linkColor: menu ? getComputedStyle(menu.querySelector('a')).color : '',
       expanded: document.querySelector('.dots-btn')?.getAttribute('aria-expanded'),
       scrollW: document.documentElement.scrollWidth,
     };
   });
-  check('3-dot dropdown opens with About/Privacy/All Tools/XolveKart',
+  check('premium 3-dot menu: grouped Site/Company, icons, external arrow, fits mobile',
     d.open && d.expanded === 'true' && d.scrollW <= 390
-    && ['About', 'Privacy', 'All Tools', 'XolveKart'].every(t => d.items.includes(t)),
+    && d.menuLeft >= 0 && d.menuRight <= 390 && d.icons === 6 && d.externalArrow
+    && d.groups.join(',') === 'Site,Company'
+    && ['All Tools', 'Android Application', 'About', 'Privacy', 'Terms', 'XolveKart']
+      .every(t => d.items.includes(t)),
     JSON.stringify(d));
 }
 await mobile.screenshot({ path: join(root, 'screenshots/header-dots-mobile.png') });

@@ -240,14 +240,41 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
           <span /><span /><span />
         </button>
         {dotsOpen && (
-          <div className="dots-menu" role="menu">
-            <a role="menuitem" href="/about" onClick={() => setDotsOpen(false)}>About</a>
-            <a role="menuitem" href="/privacy" onClick={() => setDotsOpen(false)}>Privacy</a>
-            <a role="menuitem" href="/terms" onClick={() => setDotsOpen(false)}>Terms</a>
-            <a role="menuitem" href="/#tools" onClick={() => setDotsOpen(false)}>All Tools</a>
-            <a role="menuitem" href="/android-app" onClick={() => setDotsOpen(false)}>Android Application</a>
-            <a role="menuitem" href="https://xolvekart.netlify.app"
-              target="_blank" rel="noreferrer" onClick={() => setDotsOpen(false)}>XolveKart</a>
+          <div className="dots-menu" role="menu" aria-label="More options">
+            <div className="dots-group" role="group" aria-label="Site">
+              <span className="dots-group-label" aria-hidden="true">Site</span>
+              <a role="menuitem" href="/#tools" onClick={() => setDotsOpen(false)}>
+                <span className="dots-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg></span>
+                <span className="dots-label">All Tools</span>
+              </a>
+              <a role="menuitem" href="/android-app" onClick={() => setDotsOpen(false)}>
+                <span className="dots-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="7" y="2.8" width="10" height="18.4" rx="2.4"/><path d="M10.8 18.4h2.4"/></svg></span>
+                <span className="dots-label">Android Application</span>
+              </a>
+            </div>
+            <div className="dots-group" role="group" aria-label="Company">
+              <span className="dots-group-label" aria-hidden="true">Company</span>
+              <a role="menuitem" href="/about" onClick={() => setDotsOpen(false)}>
+                <span className="dots-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".4" fill="currentColor"/></svg></span>
+                <span className="dots-label">About</span>
+              </a>
+              <a role="menuitem" href="/privacy" onClick={() => setDotsOpen(false)}>
+                <span className="dots-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3.2 5 5.8v5.4c0 4.5 2.9 7.6 7 9.6 4.1-2 7-5.1 7-9.6V5.8L12 3.2Z"/><path d="m9.2 11.8 2 2 3.7-3.9"/></svg></span>
+                <span className="dots-label">Privacy</span>
+              </a>
+              <a role="menuitem" href="/terms" onClick={() => setDotsOpen(false)}>
+                <span className="dots-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3.5h8L19 8v12.5H6v-17Z"/><path d="M14 3.5V8h5M9 12.5h6M9 16h6"/></svg></span>
+                <span className="dots-label">Terms</span>
+              </a>
+            </div>
+            <div className="dots-group dots-group-external" role="group" aria-label="XolveKart">
+              <a role="menuitem" href="https://xolvekart.netlify.app"
+                target="_blank" rel="noreferrer" onClick={() => setDotsOpen(false)}>
+                <span className="dots-icon dots-icon-brand" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m5 5 14 14M19 5 5 19"/></svg></span>
+                <span className="dots-label">XolveKart</span>
+                <span className="dots-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
+              </a>
+            </div>
           </div>
         )}
       </div>
