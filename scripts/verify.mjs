@@ -1578,6 +1578,28 @@ await mobile.evaluate(() => window.scrollTo(0, 0));
     && m.menuLeft > 200 && m.dotsLeft > m.menuLeft && m.dotsRight <= 390,
     JSON.stringify(m));
 }
+// desktop header: nav exactly centered at 1280, logo left, 3-dot right
+{
+  const desk = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await desk.goto(base + '/', { waitUntil: 'networkidle' });
+  const m = await desk.evaluate(() => {
+    const r = s => document.querySelector(s)?.getBoundingClientRect();
+    const logo = r('.head-in .logo'), nav = r('nav.head-nav'), dots = r('.dots-btn');
+    return {
+      scrollW: document.documentElement.scrollWidth,
+      logoLeft: logo?.left ?? -1,
+      navCenter: nav ? (nav.left + nav.right) / 2 : -1,
+      dotsRight: dots?.right ?? -1,
+      menuVisible: getComputedStyle(document.querySelector('.menu-btn')).display !== 'none',
+    };
+  });
+  check('desktop header nav centered at 1280, logo left, 3-dot right, no overflow',
+    m.scrollW <= 1280 && Math.abs(m.navCenter - 640) <= 2 && m.logoLeft < 200
+    && m.dotsRight > 1080 && !m.menuVisible, JSON.stringify(m));
+  await desk.screenshot({ path: join(root, 'screenshots/header-nav-center-desktop.png'),
+    clip: { x: 0, y: 0, width: 1280, height: 220 } });
+  await desk.close();
+}
 await mobile.getByRole('button', { name: 'More options' }).click();
 await mobile.waitForTimeout(300);
 {

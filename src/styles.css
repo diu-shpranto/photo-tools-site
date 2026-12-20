@@ -510,3 +510,11 @@ footer.foot-dark a:focus-visible{outline:2px solid #b9e33c;outline-offset:2px}
   footer.foot-dark{padding-top:28px}
   .foot-bottom .foot-meta{margin-left:0;justify-content:flex-start}
 }
+
+/* desktop header: logo left, nav exactly centered, 3-dot right */
+@media(min-width:861px){
+  .head-in{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+  .head-in .logo{justify-self:start}
+  header nav.head-nav{justify-self:center;flex-wrap:nowrap;white-space:nowrap}
+  .head-in .dots-wrap{justify-self:end;margin-left:0}
+}
