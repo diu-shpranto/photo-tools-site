@@ -129,7 +129,8 @@ function Home() {
   return (<>
     <h1>Free Online Photo &amp; Image Tools</h1>
     <p className="lede">Resize a photo to the exact size and KB — 300×300 job photo,
-      300×80 signature, under 100KB. Free, no sign up, and your photo stays on your phone.</p>
+      300×80 signature, under 100KB. Free, no sign up, and your photo stays on your device.</p>
+    <p className="hero-bn" lang="bn">চাকরির ফর্মের ছবি 300×300, 100KB-র নিচে — ফ্রি, আপলোড ছাড়াই।</p>
     <HeroResizer />
     <ToolFinder />
     <section className="howprivacy">
@@ -213,16 +214,24 @@ function AndroidApp() {
       <span className="spec-line">Android Application</span>
       <h1>PhotoResizeX for Android</h1>
       <div className="howto">
-        <p>The Android app is built and being prepared for release. It is a small,
-          truly native app — about <strong>41 KB</strong> — that works fully
-          <strong> offline</strong> with no internet permission and no account.</p>
-        <p><strong>In the app:</strong> job photo 300×300, signature 300×80,
-          photo + signature kit, exact-KB compression, custom resize, image
-          compressor, passport photo with print sheet, JPG/PNG/WebP conversion,
-          HEIC to JPG, crop and rotate, photo to PDF and PDF to photo.</p>
+        <p>The Android app is built and being prepared for release. Version
+          {' '}<strong>1.0.6</strong> is a small, truly native app — about
+          {' '}<strong>121 KB</strong> — that works fully <strong>offline</strong>
+          {' '}with no internet permission and no account.</p>
+        <p><strong>29 tools in the app:</strong> job photo 300×300, signature
+          300×80, photo + signature kit, exact-KB compression, custom resize,
+          batch processing, image compressor, passport photo with print sheet,
+          JPG/PNG/WebP conversion, HEIC to JPG, crop and rotate, social media
+          sizes, text and watermark, collage, border, blur, brightness, image
+          upscaler, photo info and metadata removal, DPI and print size,
+          favicon maker, QR code generator, and PDF tools — photo to PDF,
+          PDF to photo, compress, merge, split and rotate PDF. The OCR screen
+          honestly points to the website tool, because reading English and
+          Bangla text needs a downloadable language engine and the app has
+          no internet permission.</p>
         <p>There is no store download link yet — when the app is published, the
           real link will appear on this page. Until then, every tool on this
-          website works on your phone browser right now, free and with no upload.</p>
+          website works in your device browser right now, free and with no upload.</p>
         <p><a href="/#tools" style={{ textDecoration: 'underline' }}>Use the free tools now →</a></p>
       </div>
     </section>

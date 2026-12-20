@@ -485,14 +485,19 @@ export function Dropzone({ title, hint, multiple, accept, buttonLabel, onFiles, 
         e.preventDefault(); dragDepth.current = 0; setDrag(false);
         pick(e.dataTransfer.files);
       }}>
-      <h2>{drag ? 'Drop your file here' : title}</h2>
-      <p>{hint}</p>
+      <h2>{drag ? 'Drop your file here' : <>
+        <span className="drop-title-wide">{title}</span>
+        <span className="drop-title-touch">{title.replace(/^Drop /, 'Choose ').replace(/^Put a QR photo here$/, 'Choose a QR photo')}</span>
+      </>}</h2>
+      <p>{hint.replace(/your phone/g, 'your device')}</p>
       <button type="button" className="btn drop-btn"
         aria-label={buttonLabel ?? (multiple ? 'Choose photos from your device' : 'Choose a photo from your device')}
         onClick={() => input.current?.click()}>{buttonLabel ?? (multiple ? 'Choose photos' : 'Choose photo')}</button>
       <input ref={input} type="file" accept={acceptList} multiple={multiple} hidden
         onChange={e => { pick(e.target.files); e.target.value = ''; }} />
-      <small>{small ?? (noPaste ? 'JPG, PNG, WebP or HEIC' : <>or drag &amp; drop<span className="paste-hint">, or press Ctrl+V to paste</span></>)}</small>
+      <small>{small
+        ? <span className="drag-hint">{small}</span>
+        : (noPaste ? 'JPG, PNG, WebP or HEIC' : <><span className="drag-hint">or drag &amp; drop</span><span className="paste-hint">, or press Ctrl+V to paste</span></>)}</small>
       {dropError && <div className="err" role="alert">{dropError}</div>}
     </div>
   );
@@ -1041,7 +1046,7 @@ export function ResultPreview({ result, label }: { result: Result; label?: strin
   };
   return (
     <div className="preview" ref={boxRef}>
-      {result.note && <div className="done" role="status">{result.note}</div>}
+      {result.note && <div className={'done' + (result.note.startsWith('⚠') ? ' warn-note' : '')} role="status">{result.note}</div>}
       {result.compare?.beforeUrl
         ? <BeforeAfter compare={result.compare} outSize={result.blob.size} afterUrl={result.url} afterLabel={label} />
         : <img src={result.url} alt={label ?? 'Result preview'}

@@ -218,8 +218,11 @@ export function Crop() {
       drawCover(ctx, photo.bitmap, w, h, fx, fy, zoom);
       const isPng = ratioLabel === 'Circle';
       const blob = await canvasToBlob(c, isPng ? 'image/png' : 'image/jpeg', 0.95);
+      const bigger = blob.size > photo.size;
       setResult(makeResult(blob, `${baseName(photo.name)}-cropped.${isPng ? 'png' : 'jpg'}`,
-        `${w}×${h} px ${isCustomRatio ? `${ratioW}:${ratioH}` : ratioLabel}${isPng ? ' with transparent corners' : ''}`));
+        `${w}×${h} px ${isCustomRatio ? `${ratioW}:${ratioH}` : ratioLabel}${isPng ? ' with transparent corners' : ''}`,
+        bigger ? `⚠ Heads up: the cropped file (${(blob.size / 1000).toFixed(0)} KB) is bigger than your original (${(photo.size / 1000).toFixed(0)} KB). Cropping re-saves the photo, so a small or already-compressed original can grow. If file size matters, run it through Compress to 100KB next.` : undefined,
+        { origW: photo.width, origH: photo.height, origSize: photo.size, outW: w, outH: h, beforeUrl: previewUrl || undefined }));
     } finally { setWorking(false); }
   };
   return (

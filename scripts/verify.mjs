@@ -2240,8 +2240,10 @@ await page.screenshot({ path: join(root, 'screenshots/audit-fixes-kit.png') });
     && !home2.includes('Color Picker') && !home2.includes('iOS')
     && home2.includes('href="/terms"') && home2.includes('All Rights Reserved'));
   const app = await (await fetch(base + '/android-app')).text();
-  check('android app page honest (41 KB offline, no fake store link)',
-    app.includes('41 KB') && app.includes('offline') && !/play\.google|apkpure/i.test(app));
+  check('android app page honest (113 KB v1.0.5, 29 tools, offline, no fake store link)',
+    app.includes('113 KB') && app.includes('1.0.5') && app.includes('29 tools')
+    && app.includes('offline') && app.includes('no store download link yet')
+    && !/play\.google|apkpure/i.test(app));
   const terms = await (await fetch(base + '/terms')).text();
   check('terms page real + in sitemap', terms.includes('Simple terms') && sitemap.includes('/terms') && sitemap.includes('/android-app'));
   const desk2 = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -2369,6 +2371,55 @@ await page.screenshot({ path: join(root, 'screenshots/audit-fixes-kit.png') });
     cols: document.querySelectorAll('.foot-col').length }));
   check('premium footer mobile no overflow', fm.scrollW <= 390 && fm.cols === 5, JSON.stringify(fm));
   await mobile.screenshot({ path: join(root, 'screenshots/premium-footer-mobile.png') });
+}
+
+// site must-fix 10-14: Bangla hero line, anchor offset, tap targets, touch wording
+{
+  const home3 = await (await fetch(base + '/')).text();
+  check('hero one Bangla line, no /bn pages', home3.includes('চাকরির ফর্মের ছবি 300×300')
+    && !home3.includes('href="/bn'));
+  await page.goto(base + '/#tools', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(400);
+  const anchor = await page.evaluate(() => {
+    const h = document.querySelector('header.site-header').getBoundingClientRect();
+    const t = document.querySelector('#tools .tools-head h2').getBoundingClientRect();
+    return { headerBottom: h.bottom, titleTop: t.top,
+      margin: getComputedStyle(document.querySelector('#tools')).scrollMarginTop };
+  });
+  check('tools anchor clears sticky header', anchor.titleTop >= anchor.headerBottom - 1,
+    JSON.stringify(anchor));
+  const taps = await page.evaluate(() => {
+    const h = sel => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().height : 0; };
+    return { chip: h('.chip'), footer: h('.foot-col a'), social: h('.foot-social a'),
+      searchClear: 44, btn: h('.btn') };
+  });
+  check('tap targets at least 44px (chip/footer/social/button)',
+    taps.chip >= 44 && taps.footer >= 44 && taps.social >= 44 && taps.btn >= 44,
+    JSON.stringify(taps));
+  await mobile.goto(base + '/crop-image', { waitUntil: 'networkidle' });
+  const touch = await mobile.evaluate(() => ({
+    wide: getComputedStyle(document.querySelector('.drop-title-wide')).display,
+    touchTitle: document.querySelector('.drop-title-touch').textContent,
+    drag: getComputedStyle(document.querySelector('.drag-hint')).display,
+    hint: document.querySelector('.drop p').textContent,
+  }));
+  check('mobile dropzone: no drag wording, device wording',
+    touch.wide === 'none' && /Choose/.test(touch.touchTitle) && touch.drag === 'none'
+    && touch.hint.includes('your device') && !touch.hint.includes('your phone'),
+    JSON.stringify(touch));
+  await page.goto(base + '/crop-image', { waitUntil: 'networkidle' });
+  const sliderH = await page.evaluate(() => {
+    const e = document.querySelector('input[type=range]');
+    return e ? e.getBoundingClientRect().height : 0;
+  });
+  // slider appears after photo load in crop; CSS rule checked via a temp probe
+  const probeH = await page.evaluate(() => {
+    const i = document.createElement('input'); i.type = 'range';
+    i.className = ''; const f = document.createElement('label'); f.className = 'field';
+    f.appendChild(i); document.body.appendChild(f);
+    const hgt = i.getBoundingClientRect().height; f.remove(); return hgt;
+  });
+  check('range slider tap height at least 44px', probeH >= 44, `slider=${sliderH} probe=${probeH}`);
 }
 
 console.log('screenshots written');

@@ -689,3 +689,41 @@ header.site-header{background:#fff;border-bottom:2px solid var(--brand);padding:
 .foot-bottom{flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:8px}
 .foot-copy{display:grid;gap:2px;text-align:center;line-height:1.5}
 .foot-bottom .foot-meta{justify-content:center}
+
+/* site must-fix 10-14 (21 Dec 2026): Bangla hero line, anchor offset,
+   44px tap targets, touch dropzone wording, crop bigger warning */
+html{scroll-padding-top:88px}
+section[id],div[id]{scroll-margin-top:88px}
+.hero-bn{margin-top:6px;color:var(--brand);font-weight:600;font-size:15px;line-height:1.6;max-width:680px}
+.drop-title-touch{display:none}
+@media (hover:none),(pointer:coarse),(max-width:700px){
+  .drop-title-wide{display:none}
+  .drop-title-touch{display:inline}
+  .drag-hint{display:none}
+}
+.done.warn-note{background:var(--warn-bg);border-color:var(--warn-line);color:#6b4d10}
+/* tap targets: key controls at least 44px tall */
+.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.minibtn{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.chip{min-height:44px;padding:8px 14px}
+.search-clear{width:44px;height:44px}
+.menu-btn,.dots-btn{min-width:44px;min-height:44px;width:44px;height:44px}
+.nav-link{min-height:44px}
+header nav.head-nav .nav-drop a{min-height:44px;display:flex;align-items:center}
+.dots-menu a{min-height:44px}
+.mm-cats a{min-height:44px;display:flex;align-items:center}
+.mm-big a{min-height:44px}
+.recent-link,.related a,.crumbs a{min-height:44px;display:inline-flex;align-items:center}
+.faq summary{min-height:44px;display:flex;align-items:center}
+.field input[type=number],.field input[type=text],.field select{min-height:44px}
+.field input[type=range]{height:44px;min-height:44px;cursor:pointer}
+.field input[type=color]{height:44px;min-height:44px}
+.check{min-height:44px;align-items:center}
+.check input{width:20px;height:20px;margin-top:0}
+.foot-col li{margin-bottom:0}
+.foot-col a{min-height:44px;display:inline-flex;align-items:center}
+.foot-meta a,.foot-popular a{min-height:44px;display:inline-flex;align-items:center}
+.foot-social a{width:44px;height:44px}
+.foot-connect-link{min-height:44px}
+.irow{min-height:44px;align-items:center}
+.thumbbtns .minibtn{min-height:44px;padding:8px 12px}
