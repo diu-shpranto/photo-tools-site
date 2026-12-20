@@ -207,6 +207,54 @@ function About() {
   );
 }
 
+function AndroidApp() {
+  return (
+    <section className="toolpage">
+      <span className="spec-line">Android Application</span>
+      <h1>PhotoResizeX for Android</h1>
+      <div className="howto">
+        <p>The Android app is built and being prepared for release. It is a small,
+          truly native app — about <strong>41 KB</strong> — that works fully
+          <strong> offline</strong> with no internet permission and no account.</p>
+        <p><strong>In the app:</strong> job photo 300×300, signature 300×80,
+          photo + signature kit, exact-KB compression, custom resize, image
+          compressor, passport photo with print sheet, JPG/PNG/WebP conversion,
+          HEIC to JPG, crop and rotate, photo to PDF and PDF to photo.</p>
+        <p>There is no store download link yet — when the app is published, the
+          real link will appear on this page. Until then, every tool on this
+          website works on your phone browser right now, free and with no upload.</p>
+        <p><a href="/#tools" style={{ textDecoration: 'underline' }}>Use the free tools now →</a></p>
+      </div>
+    </section>
+  );
+}
+
+function Terms() {
+  return (
+    <section className="toolpage">
+      <span className="spec-line">Terms</span>
+      <h1>Simple terms</h1>
+      <div className="howto">
+        <p>{BRAND} is a free set of photo and image tools by
+          {' '}<a href="https://xolvekart.netlify.app" style={{ textDecoration: 'underline' }}>XolveKart</a>.
+          By using this site you agree to these simple terms.</p>
+        <p><strong>Your files are yours.</strong> Tools run in your browser; your
+          photos are not uploaded to us. You are responsible for the files you
+          process and for checking that the result matches what your form,
+          office or print shop asked for before you submit it.</p>
+        <p><strong>Free, as-is.</strong> The tools are free with no account and no
+          watermark. We work to keep sizes exact, but the site is provided
+          as-is, without a guarantee that every form or authority will accept
+          every file.</p>
+        <p><strong>Fair use.</strong> Do not use the site to break the law or to
+          process files you have no right to use. We may change or remove tools
+          as the site improves.</p>
+        <p>See also our <a href="/privacy" style={{ textDecoration: 'underline' }}>privacy page</a>.</p>
+      </div>
+    </section>
+  );
+}
+
 function NotFound() {
   return (
     <section className="toolpage">
@@ -837,6 +885,18 @@ export const PAGES: PageDef[] = [
     title: `Privacy — Your Photos Never Leave Your Device | ${BRAND}`,
     description: 'How this site handles your photos: it does not. Every tool runs in your browser, photo stays on your phone, no account, no tracking cookies.',
     render: () => <Privacy />,
+  },
+  {
+    path: '/android-app',
+    title: `Android Application — Offline Photo Tools App | ${BRAND}`,
+    description: 'PhotoResizeX Android app: about 41 KB, works offline, no internet permission. Job photo, signature, exact-KB, passport and more. Store release coming; website tools work now.',
+    render: () => <AndroidApp />,
+  },
+  {
+    path: '/terms',
+    title: `Terms | ${BRAND}`,
+    description: 'Simple terms for PhotoResizeX: free browser photo tools by XolveKart, your files stay yours, check results before submitting.',
+    render: () => <Terms />,
   },
   {
     path: '/about',

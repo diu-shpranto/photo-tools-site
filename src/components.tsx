@@ -70,9 +70,14 @@ export function Logo() {
 }
 
 const NAV = [
-  ['All Tools', '/#tools'], ['Job Application', '/#job'],
-  ['Image Tools', '/#categories'], ['PDF Tools', '/#categories'],
-];
+  ['All Tools', '/#tools'], ['Android Application', '/android-app'],
+  ['Image Tools', '/#categories'], ['PDF Tools', '/compress-pdf'],
+] as const;
+
+const catTools = (id: string) => CATEGORIES.find(c => c.id === id)?.tools ?? [];
+const PDF_HREFS = ['/compress-pdf', '/merge-pdf', '/split-pdf', '/rotate-pdf', '/image-to-pdf', '/pdf-to-jpg'];
+const IMAGE_HREFS = [...catTools('resize'), ...catTools('edit')].map(t => t.href)
+  .concat(['/jpg-to-png', '/png-to-jpg', '/webp-converter', '/heic-to-jpg']);
 
 export interface RecentTool { href: string; name: string }
 const RECENT_KEY = 'prx-recent-tools';
@@ -145,20 +150,23 @@ export function Breadcrumb({ path }: { path: string }) {
 export function Layout({ children, path = '/' }: { children: React.ReactNode; path?: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dotsOpen, setDotsOpen] = useState(false);
+  const [drop, setDrop] = useState<string | null>(null);
   const dotsRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   useEffect(() => { recordRecentTool(path); }, [path]);
   useEffect(() => {
     document.body.style.overflow = menuOpen ? 'hidden' : '';
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setMenuOpen(false); setDotsOpen(false); }
+      if (e.key === 'Escape') { setMenuOpen(false); setDotsOpen(false); setDrop(null); }
     };
     window.addEventListener('keydown', onKey);
     return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', onKey); };
   }, [menuOpen]);
   useEffect(() => {
-    if (!dotsOpen) return;
+    if (!dotsOpen && !drop) return;
     const onDown = (e: Event) => {
-      if (dotsRef.current && !dotsRef.current.contains(e.target as Node)) setDotsOpen(false);
+      if (dotsOpen && dotsRef.current && !dotsRef.current.contains(e.target as Node)) setDotsOpen(false);
+      if (drop && navRef.current && !navRef.current.contains(e.target as Node)) setDrop(null);
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('touchstart', onDown);
@@ -166,11 +174,56 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('touchstart', onDown);
     };
-  }, [dotsOpen]);
+  }, [dotsOpen, drop]);
+
+  const active = path === '/android-app' ? 'Android Application'
+    : PDF_HREFS.includes(path) ? 'PDF Tools'
+    : IMAGE_HREFS.includes(path) ? 'Image Tools'
+    : path === '/' ? 'All Tools' : '';
+  const dropPanel = (label: string) => label === 'All Tools' ? (
+    <div className="nav-drop nav-drop-wide" role="menu" aria-label="All tools by category">
+      {CATEGORIES.map(cat => (
+        <div key={cat.id} className="nav-drop-col">
+          <h3>{cat.label}</h3>
+          {cat.tools.map(t => (
+            <a key={t.href} role="menuitem" href={t.href} onClick={() => setDrop(null)}>{t.name}</a>
+          ))}
+        </div>
+      ))}
+    </div>
+  ) : (
+    <div className="nav-drop" role="menu" aria-label="Image tools">
+      {[...catTools('resize'), ...catTools('edit')].map(t => (
+        <a key={t.href} role="menuitem" href={t.href} onClick={() => setDrop(null)}>{t.name}</a>
+      ))}
+    </div>
+  );
+
   return (<>
-    <header><div className="wrap head-in">
+    <header className="site-header"><div className="wrap head-wrap"><div className="head-in">
       <Logo />
-      <nav className="head-nav">{NAV.map(([label, href]) => <a key={href + label} href={href}>{label}</a>)}</nav>
+      <nav className="head-nav" ref={navRef} aria-label="Main">
+        {NAV.map(([label, href], i) => {
+          const hasDrop = label === 'All Tools' || label === 'Image Tools';
+          return (
+            <span key={label} className="nav-item">
+              {i > 0 && <span className="nav-sep" aria-hidden="true" />}
+              {hasDrop ? (
+                <button type="button" className={'nav-link' + (active === label ? ' on' : '')}
+                  aria-haspopup="menu" aria-expanded={drop === label}
+                  aria-current={active === label ? 'page' : undefined}
+                  onClick={() => setDrop(d => (d === label ? null : label))}>
+                  {label}<span className="nav-caret" aria-hidden="true">▾</span>
+                </button>
+              ) : (
+                <a className={'nav-link' + (active === label ? ' on' : '')} href={href}
+                  aria-current={active === label ? 'page' : undefined}>{label}</a>
+              )}
+              {hasDrop && drop === label && dropPanel(label)}
+            </span>
+          );
+        })}
+      </nav>
       <button type="button" className={'menu-btn' + (menuOpen ? ' x' : '')}
         aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
         aria-controls="mobile-menu" onClick={() => { setMenuOpen(o => !o); setDotsOpen(false); }}>
@@ -186,19 +239,21 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
           <div className="dots-menu" role="menu">
             <a role="menuitem" href="/about" onClick={() => setDotsOpen(false)}>About</a>
             <a role="menuitem" href="/privacy" onClick={() => setDotsOpen(false)}>Privacy</a>
+            <a role="menuitem" href="/terms" onClick={() => setDotsOpen(false)}>Terms</a>
             <a role="menuitem" href="/#tools" onClick={() => setDotsOpen(false)}>All Tools</a>
+            <a role="menuitem" href="/android-app" onClick={() => setDotsOpen(false)}>Android Application</a>
             <a role="menuitem" href="https://xolvekart.netlify.app"
               target="_blank" rel="noreferrer" onClick={() => setDotsOpen(false)}>XolveKart</a>
           </div>
         )}
       </div>
-    </div>
+    </div></div>
     {menuOpen && (
       <div className="mobile-menu" id="mobile-menu" ref={el => { if (el) el.scrollTop = 0; }}>
         <div className="wrap mobile-menu-in">
           <nav className="mm-big" aria-label="Menu">
             {NAV.map(([label, href]) => (
-              <a key={href + label} href={href} onClick={() => setMenuOpen(false)}>
+              <a key={label} href={href} onClick={() => setMenuOpen(false)}>
                 {label}<span aria-hidden="true">→</span></a>
             ))}
           </nav>
@@ -214,6 +269,11 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
           </div>
           <div className="mm-foot">
             <span>Free · No sign up</span>
+            <span className="mm-foot-links">
+              <a href="/privacy" onClick={() => setMenuOpen(false)}>Privacy</a>
+              <a href="/terms" onClick={() => setMenuOpen(false)}>Terms</a>
+              <a href="/about" onClick={() => setMenuOpen(false)}>About</a>
+            </span>
           </div>
         </div>
       </div>
@@ -224,24 +284,88 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
       <div className="foot-cols">
         <div className="foot-brand">
           <Logo />
-          <p>Free photo and image tools. Your photo stays on your phone — nothing is uploaded.</p>
+          <p>Free online photo and image tools. Your one-stop solution for
+            resizing, editing and converting images — your photo stays on your phone.</p>
+          <div className="foot-social" aria-label="XolveKart on social media">
+            <span>XolveKart</span>
+            <a href="https://www.facebook.com/xolvekart.official" target="_blank" rel="noreferrer" aria-label="XolveKart on Facebook">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5Z"/></svg>
+            </a>
+            <a href="https://www.instagram.com/xolvekart" target="_blank" rel="noreferrer" aria-label="XolveKart on Instagram">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/></svg>
+            </a>
+            <a href="https://www.youtube.com/@xolvekart" target="_blank" rel="noreferrer" aria-label="XolveKart on YouTube">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8c1.6.4 7.8.4 7.8.4s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8ZM10 15.2V8.8L15.5 12 10 15.2Z"/></svg>
+            </a>
+          </div>
         </div>
-        {CATEGORIES.map(cat => (
-          <nav key={cat.id} className="foot-col" aria-label={cat.label}>
-            <h2>{cat.label}</h2>
-            <ul>
-              {cat.tools.map(t => (
-                <li key={t.href}><a href={t.href}>{t.name}</a></li>
-              ))}
-            </ul>
-          </nav>
-        ))}
+        <nav className="foot-col" aria-label="More Tools">
+          <h2>More Tools</h2>
+          <ul>
+            <li><a href="/image-to-text">OCR — Read Text</a></li>
+            <li><a href="/qr-code-generator">QR Code</a></li>
+            <li><a href="/image-metadata">EXIF Viewer</a></li>
+            <li><a href="/social-media-image-size">Social Media Size</a></li>
+            <li><a href="/dpi-converter">DPI &amp; Print Size</a></li>
+            <li><a href="/favicon-generator">Favicon Maker</a></li>
+          </ul>
+        </nav>
+        <nav className="foot-col" aria-label="Android Application">
+          <h2>Android Application</h2>
+          <ul>
+            <li><a href="/android-app">PhotoResizeX App</a></li>
+            <li><a href="/job-photo-resizer">Job Photo</a></li>
+            <li><a href="/signature-resizer">Signature</a></li>
+            <li><a href="/job-photo-and-signature">Photo + Signature</a></li>
+            <li><a href="/image-compressor">Image Compressor</a></li>
+            <li><a href="/passport-size-photo-maker">Passport Photo</a></li>
+            <li><a href="/compress-image-to-100kb">Photo Under 100KB</a></li>
+            <li><a href="/compress-image-to-custom-kb">Custom KB</a></li>
+            <li><a href="/batch-image-resizer">Many Photos at Once</a></li>
+            <li><a href="/heic-to-jpg">HEIC to JPG</a></li>
+          </ul>
+        </nav>
+        <nav className="foot-col" aria-label="Image Tools">
+          <h2>Image Tools</h2>
+          <ul>
+            <li><a href="/crop-image">Image Cropper</a></li>
+            <li><a href="/rotate-image">Rotate Photo</a></li>
+            <li><a href="/add-text-to-photo">Add Text</a></li>
+            <li><a href="/collage-maker">Collage</a></li>
+            <li><a href="/add-border">Add Border</a></li>
+            <li><a href="/blur-image">Blur &amp; Hide</a></li>
+            <li><a href="/brightness-contrast">Brightness Adjustment</a></li>
+            <li><a href="/image-upscaler">Image Upscaler</a></li>
+            <li><a href="/webp-converter">Format Converter</a></li>
+            <li><a href="/compress-image-to-20kb">Photo Under 20KB</a></li>
+            <li><a href="/compress-image-to-50kb">Photo Under 50KB</a></li>
+            <li><a href="/compress-image-to-200kb">Photo Under 200KB</a></li>
+            <li><a href="/compress-image-to-500kb">Photo Under 500KB</a></li>
+          </ul>
+        </nav>
+        <nav className="foot-col" aria-label="PDF Tools">
+          <h2>PDF Tools</h2>
+          <ul>
+            <li><a href="/image-to-pdf">Photo to PDF</a></li>
+            <li><a href="/pdf-to-jpg">PDF to Photo</a></li>
+            <li><a href="/compress-pdf">Compress PDF</a></li>
+            <li><a href="/merge-pdf">Merge PDF</a></li>
+            <li><a href="/split-pdf">Split PDF</a></li>
+            <li><a href="/rotate-pdf">Rotate PDF</a></li>
+          </ul>
+        </nav>
+        <div className="foot-col foot-connect">
+          <h2>Stay Connected</h2>
+          <p>Get latest updates &amp; tools from the maker of {BRAND}.</p>
+          <a className="foot-connect-link" href="https://xolvekart.netlify.app"
+            target="_blank" rel="noreferrer">XolveKart →</a>
+        </div>
       </div>
       <div className="foot-bottom">
-        <p className="foot-copy">© 2026 {BRAND} by <a href="https://xolvekart.netlify.app"><b>XolveKart</b></a></p>
+        <p className="foot-copy">© 2026 {BRAND} by <a href="https://xolvekart.netlify.app"><b>XolveKart</b></a>. All Rights Reserved.</p>
         <div className="foot-meta">
-          <a href="/#tools">All Tools</a>
           <a href="/privacy">Privacy</a>
+          <a href="/terms">Terms</a>
           <a href="/about">About</a>
         </div>
       </div>

@@ -123,6 +123,8 @@ export function breadcrumbFor(path: string): Crumb[] {
   if (clean === '/') return [{ label: 'Home', href: '/' }];
   if (clean === '/privacy') return [{ label: 'Home', href: '/' }, { label: 'Privacy', href: '/privacy' }];
   if (clean === '/about') return [{ label: 'Home', href: '/' }, { label: 'About & contact', href: '/about' }];
+  if (clean === '/terms') return [{ label: 'Home', href: '/' }, { label: 'Terms', href: '/terms' }];
+  if (clean === '/android-app') return [{ label: 'Home', href: '/' }, { label: 'Android Application', href: '/android-app' }];
   for (const cat of CATEGORIES) {
     const tool = cat.tools.find(t => t.href === clean);
     if (tool) {

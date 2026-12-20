@@ -2055,7 +2055,7 @@ await mobile.waitForTimeout(400);
     const links = f ? [...f.querySelectorAll('a')].map(a => a.getAttribute('href')) : [];
     return {
       present: !!f,
-      centered: f ? getComputedStyle(f).backgroundColor === 'rgb(12, 70, 54)'
+      centered: f ? getComputedStyle(f).backgroundColor === 'rgb(6, 75, 56)'
         && f.querySelectorAll('.foot-col').length === 5 : false,
       links,
       copy: f?.querySelector('.foot-copy')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
@@ -2215,6 +2215,61 @@ await mobile.goto(base + '/', { waitUntil: 'networkidle' });
 check('Ctrl+V hint hidden on touch/mobile', await mobile.evaluate(() =>
   getComputedStyle(document.querySelector('.paste-hint')).display === 'none'));
 await page.screenshot({ path: join(root, 'screenshots/audit-fixes-kit.png') });
+
+// premium SaaS header/footer + android/terms pages
+{
+  const home2 = await (await fetch(base + '/')).text();
+  check('premium footer columns + verified XolveKart socials, no fake links',
+    home2.includes('Stay Connected') && home2.includes('Android Application')
+    && home2.includes('facebook.com/xolvekart.official')
+    && home2.includes('instagram.com/xolvekart') && home2.includes('youtube.com/@xolvekart')
+    && !/t\.me|telegram/i.test(home2) && !home2.includes('Background Remover')
+    && !home2.includes('Color Picker') && !home2.includes('iOS')
+    && home2.includes('href="/terms"') && home2.includes('All Rights Reserved'));
+  const app = await (await fetch(base + '/android-app')).text();
+  check('android app page honest (41 KB offline, no fake store link)',
+    app.includes('41 KB') && app.includes('offline') && !/play\.google|apkpure/i.test(app));
+  const terms = await (await fetch(base + '/terms')).text();
+  check('terms page real + in sitemap', terms.includes('Simple terms') && sitemap.includes('/terms') && sitemap.includes('/android-app'));
+  const desk2 = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await desk2.goto(base + '/', { waitUntil: 'networkidle' });
+  await desk2.evaluate(() => window.scrollTo(0, 0));
+  const hm = await desk2.evaluate(() => {
+    const bar = document.querySelector('.head-in')?.getBoundingClientRect();
+    const nav = document.querySelector('nav.head-nav')?.getBoundingClientRect();
+    return { scrollW: document.documentElement.scrollWidth,
+      barBg: getComputedStyle(document.querySelector('.head-in')).backgroundColor,
+      radius: getComputedStyle(document.querySelector('.head-in')).borderRadius,
+      navCenter: nav ? (nav.left + nav.right) / 2 : -1, barW: bar?.width ?? 0,
+      labels: [...document.querySelectorAll('.head-nav .nav-link')].map(e => e.textContent.trim()) };
+  });
+  check('premium white rounded header, nav centered, 4 items',
+    hm.scrollW <= 1280 && hm.barBg === 'rgb(255, 255, 255)' && hm.radius !== '0px'
+    && Math.abs(hm.navCenter - 640) <= 2
+    && JSON.stringify(hm.labels) === JSON.stringify(['All Tools▾', 'Android Application', 'Image Tools▾', 'PDF Tools']),
+    JSON.stringify(hm));
+  await desk2.getByRole('button', { name: /All Tools/ }).click();
+  await desk2.waitForTimeout(300);
+  check('All Tools dropdown opens with categories',
+    await desk2.evaluate(() => !!document.querySelector('.nav-drop-wide')
+      && document.querySelector('.nav-drop-wide').textContent.includes('Job Application')));
+  await desk2.keyboard.press('Escape');
+  await desk2.evaluate(() => window.scrollTo(0, 0));
+  await desk2.screenshot({ path: join(root, 'screenshots/premium-header-desktop.png'), clip: { x: 0, y: 0, width: 1280, height: 240 } });
+  await desk2.evaluate(() => document.querySelector('footer').scrollIntoView());
+  await desk2.waitForTimeout(400);
+  await desk2.screenshot({ path: join(root, 'screenshots/premium-footer-desktop.png') });
+  await desk2.close();
+  await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+  await mobile.evaluate(() => window.scrollTo(0, 0));
+  await mobile.screenshot({ path: join(root, 'screenshots/premium-header-mobile.png'), clip: { x: 0, y: 0, width: 390, height: 220 } });
+  await mobile.evaluate(() => document.querySelector('footer').scrollIntoView());
+  await mobile.waitForTimeout(400);
+  const fm = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth,
+    cols: document.querySelectorAll('.foot-col').length }));
+  check('premium footer mobile no overflow', fm.scrollW <= 390 && fm.cols === 5, JSON.stringify(fm));
+  await mobile.screenshot({ path: join(root, 'screenshots/premium-footer-mobile.png') });
+}
 
 console.log('screenshots written');
 
