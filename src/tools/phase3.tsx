@@ -47,7 +47,7 @@ export function DpiConverter() {
       const [c, ctx] = makeCanvas(photo.width, photo.height);
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(photo.bitmap, 0, 0);
-      const jpg = await canvasToBlob(c, 'image/jpeg', 0.95);
+      const jpg = await canvasToBlob(c, 'image/jpeg', 0.96);
       const withDpi = await setJpegDpi(jpg, dpi);
       setResult(makeResult(withDpi, `${baseName(photo.name)}-${dpi}dpi.jpg`,
         `${photo.width}×${photo.height} px · ${dpi} DPI · prints ${fmt2(photo.width / dpi)}×${fmt2(photo.height / dpi)} inch`,
@@ -265,7 +265,7 @@ export function ImageMetadata() {
       const [c, ctx] = makeCanvas(photo.width, photo.height);
       if (!isPng) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
       ctx.drawImage(photo.bitmap, 0, 0);
-      const blob = await canvasToBlob(c, outFmt, isPng ? undefined : 0.95);
+      const blob = await canvasToBlob(c, outFmt, isPng ? undefined : 0.96);
       setResult(makeResult(blob, `${baseName(file.name)}-cleaned.${isPng ? 'png' : 'jpg'}`,
         `${photo.width}×${photo.height} px · no EXIF · no location`,
         `Done ✓ Metadata removed. Clean image is ready — ${fmtKB(file.size)} → ${fmtKB(blob.size)}.`));
@@ -328,7 +328,7 @@ export function ImageMetadata() {
             Remove metadata{hasGps ? ' (removes location too)' : ''}
           </button>
           <p className="note">The clean image is re-encoded from the pixels alone, at the same dimensions —
-            camera info, date and location do not come with it. JPG is saved at high quality (95), so the
+            camera info, date and location do not come with it. JPG is saved at high quality (96), so the
             picture looks the same, but the file size can change a little. PNG keeps every pixel exactly
             and is usually much larger.</p>
         </div>
@@ -414,7 +414,7 @@ export function AddBorder() {
     setWorking(true);
     try {
       const c = render(1)!;
-      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.96);
       setResult(makeResult(blob, `${baseName(photo.name)}-border.jpg`,
         `${c.width}×${c.height} px · padding ${pad}px · border ${border}px`, undefined,
         { origW: photo.width, origH: photo.height, origSize: photo.size, outW: c.width, outH: c.height }));
@@ -749,7 +749,7 @@ export function BlurImage() {
     setWorking(true);
     try {
       const c = renderObscured(photo, mode, strength, areaMode ? region : null, 1);
-      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.96);
       setResult(makeResult(blob, `${baseName(photo.name)}-${mode === 'blur' ? 'blurred' : 'pixelated'}.jpg`,
         `${photo.width}×${photo.height} px · ${mode} strength ${strength}${areaMode && region ? ' · selected area only' : ' · whole image'}`,
         undefined,
@@ -848,7 +848,7 @@ export function BrightnessContrast() {
       const [c, ctx] = makeCanvas(photo.width, photo.height);
       ctx.filter = filter;
       ctx.drawImage(photo.bitmap, 0, 0);
-      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.96);
       setResult(makeResult(blob, `${baseName(photo.name)}-edited.jpg`,
         `${photo.width}×${photo.height} px · brightness ${brightness > 0 ? '+' : ''}${brightness} · contrast ${contrast > 0 ? '+' : ''}${contrast} · saturation ${saturation > 0 ? '+' : ''}${saturation}`,
         undefined,
@@ -962,7 +962,7 @@ export function ImageUpscaler() {
         afterCtx.drawImage(up, 0, 0, DW, DH);
         const before = beforeC.toDataURL('image/jpeg', 0.9);
         const after = format === 'jpg'
-          ? afterC.toDataURL('image/jpeg', 0.95)
+          ? afterC.toDataURL('image/jpeg', 0.96)
           : afterC.toDataURL('image/png');
         if (liveGen.current === gen) setLive({ before, after, outW, outH, format });
       } catch { /* preview is a nicety — the tool itself still works */ }
@@ -978,7 +978,7 @@ export function ImageUpscaler() {
       await new Promise(r => setTimeout(r, 30));
       const canvas = upscaleCanvas(photo.bitmap, outW, outH);
       const blob = format === 'jpg'
-        ? await canvasToBlob(canvas, 'image/jpeg', 0.95)
+        ? await canvasToBlob(canvas, 'image/jpeg', 0.96)
         : await canvasToBlob(canvas, 'image/png');
       setResult(makeResult(blob, `${baseName(photo.name)}-${outW}x${outH}.${format}`,
         `${outW}×${outH} px ${format.toUpperCase()} · was ${photo.width}×${photo.height} px`,

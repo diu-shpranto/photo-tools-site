@@ -24,7 +24,7 @@ export function FormatConvert({ fixed, title, hint }: { fixed?: Fmt; title: stri
       const [c, ctx] = makeCanvas(item.photo.width, item.photo.height);
       if (out === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
       ctx.drawImage(item.photo.bitmap, 0, 0);
-      const blob = await canvasToBlob(c, out, out === 'image/png' ? undefined : 0.92);
+      const blob = await canvasToBlob(c, out, out === 'image/png' ? undefined : 0.96);
       next.set(item.id, makeResult(blob, `${baseName(item.photo.name)}.${EXT[out]}`,
         `${item.photo.width}×${item.photo.height} px ${EXT[out].toUpperCase()}`));
     }
@@ -129,7 +129,7 @@ export function ImageToPdf() {
         const [c, ctx] = makeCanvas(p.width * scale, p.height * scale);
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
         drawStretch(ctx, p.bitmap, c.width, c.height);
-        const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
+        const blob = await canvasToBlob(c, 'image/jpeg', 0.96);
         jpegs.push({
           bytes: new Uint8Array(await blob.arrayBuffer()), width: c.width, height: c.height,
           pageWidth: pageMm[0] * 72 / 25.4, pageHeight: pageMm[1] * 72 / 25.4, fit: true, marginPt: marginMm * 72 / 25.4,
@@ -243,7 +243,7 @@ export function PdfToJpg() {
         const [c, ctx] = makeCanvas(viewport.width, viewport.height);
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
         await page.render({ canvasContext: ctx, viewport } as Parameters<typeof page.render>[0]).promise;
-        const blob = await canvasToBlob(c, fmt, fmt === 'image/jpeg' ? 0.92 : undefined);
+        const blob = await canvasToBlob(c, fmt, fmt === 'image/jpeg' ? 0.96 : undefined);
         out.push(makeResult(blob, `${baseName(file.name)}-page-${i}.${fmt === 'image/jpeg' ? 'jpg' : 'png'}`,
           `Page ${i} · ${c.width}×${c.height} px`));
         setPages([...out]);

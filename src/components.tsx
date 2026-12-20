@@ -830,7 +830,7 @@ export function CropStage({ photo, w, h, crop, setCrop, resetCrop, contain, clea
       try {
         const blob = kbLimit
           ? (await encodeUnderKB(rendered, kbLimit)).blob
-          : await canvasToBlob(rendered, 'image/jpeg', 0.95);
+          : await canvasToBlob(rendered, 'image/jpeg', 0.96);
         if (!cancelled) setEstKB(blob.size / 1000);
       } catch { if (!cancelled) setEstKB(null); }
     }, 300);

@@ -89,7 +89,7 @@ export function Passport() {
       const c = renderCropCanvas(photo, pw, ph, crop);
       const blob = kbLimit.use
         ? (await encodeUnderKB(c, kbLimit.kb)).blob
-        : await canvasToBlob(c, 'image/jpeg', 0.95);
+        : await canvasToBlob(c, 'image/jpeg', 0.96);
       setSingle(makeResult(blob,
         isCustom ? `passport-custom-${pw}x${ph}.jpg` : `passport-${sizeId}.jpg`,
         isCustom
@@ -99,7 +99,7 @@ export function Passport() {
       if (n < 2) { setSheet(null); return; }
       const [sc, sctx] = makeCanvas(SHEET_W, SHEET_H);
       drawSheet(sctx, c, n, pw, ph);
-      const sheetBlob = await canvasToBlob(sc, 'image/jpeg', 0.95);
+      const sheetBlob = await canvasToBlob(sc, 'image/jpeg', 0.96);
       setSheet(makeResult(sheetBlob, `passport-sheet-4x6-${n}copies.jpg`,
         `4×6 inch print sheet · ${n} copies (${layout.cols}×${layout.rows})` +
         (layout.scaled ? ` · each ${layout.cw}×${layout.ch} px, smaller to fit` : ' · exact size')));
@@ -217,7 +217,7 @@ export function Crop() {
       }
       drawCover(ctx, photo.bitmap, w, h, fx, fy, zoom);
       const isPng = ratioLabel === 'Circle';
-      const blob = await canvasToBlob(c, isPng ? 'image/png' : 'image/jpeg', 0.95);
+      const blob = await canvasToBlob(c, isPng ? 'image/png' : 'image/jpeg', 0.96);
       const bigger = blob.size > photo.size;
       setResult(makeResult(blob, `${baseName(photo.name)}-cropped.${isPng ? 'png' : 'jpg'}`,
         `${w}×${h} px ${isCustomRatio ? `${ratioW}:${ratioH}` : ratioLabel}${isPng ? ' with transparent corners' : ''}`,
@@ -296,7 +296,7 @@ export function Rotate() {
       ctx.rotate(rad);
       ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
       ctx.drawImage(photo.bitmap, -photo.width / 2, -photo.height / 2);
-      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.96);
       setResult(makeResult(blob, `${baseName(photo.name)}-rotated.jpg`,
         `${w}×${h} px JPG · rotated ${norm}°`));
     } finally { setWorking(false); }
@@ -406,7 +406,7 @@ export function TextTool({ mode: initialMode }: { mode: 'watermark' | 'text' }) 
       } else {
         drawTextOn(ctx, photo.width, photo.height, text, pos, sizePct, color, opacity / 100, mode === 'text');
       }
-      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.96);
       setResult(makeResult(blob, `${baseName(photo.name)}-${mode}.jpg`, `${photo.width}×${photo.height} px JPG`));
     } finally { setWorking(false); }
   };
@@ -527,7 +527,7 @@ export function Collage() {
     setWorking(true);
     try {
       const { canvas, w, h } = renderCollage(1);
-      const blob = await canvasToBlob(canvas, 'image/jpeg', 0.95);
+      const blob = await canvasToBlob(canvas, 'image/jpeg', 0.96);
       setResult(makeResult(blob, 'collage.jpg', `${w}×${h} px · ${usable.length} photos`));
     } finally { setWorking(false); }
   };
@@ -633,7 +633,7 @@ export function SocialSize() {
       const w = outW, h = outH;
       const [c, ctx] = makeCanvas(w, h);
       drawCover(ctx, photo.bitmap, w, h, fx, fy, zoom);
-      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+      const blob = await canvasToBlob(c, 'image/jpeg', 0.96);
       setResult(makeResult(blob, `${baseName(photo.name)}-${w}x${h}.jpg`, `${preset[0]} · ${w}×${h} px JPG`));
     } finally { setWorking(false); }
   };

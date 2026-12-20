@@ -26,7 +26,7 @@ async function processOne(
     const [c, ctx] = makeCanvas(photo.width, photo.height);
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(photo.bitmap, 0, 0);
-    const out = await encodeUnderKB(c, Math.max(1, opts.kb), 0.92);
+    const out = await encodeUnderKB(c, Math.max(1, opts.kb));
     return {
       ...makeResult(out.blob, `${base}-under-${opts.kb}kb.jpg`, `${out.width}×${out.height} px JPG, under ${opts.kb}KB`),
       outW: out.width, outH: out.height,
@@ -72,7 +72,7 @@ export function BatchResizer() {
   const [kb, setKb] = useState(100);
   const [useKb, setUseKb] = useState(true);
   const [fmt, setFmt] = useState<Fmt>('image/jpeg');
-  const [quality, setQuality] = useState(90);
+  const [quality, setQuality] = useState(96);
   const [lockRatio, setLockRatio] = useState(false);
   const [results, setResults] = useState<Map<number, BatchResult>>(new Map());
   const [status, setStatus] = useState<Map<number, Status>>(new Map());

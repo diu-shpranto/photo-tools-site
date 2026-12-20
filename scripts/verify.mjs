@@ -2240,8 +2240,8 @@ await page.screenshot({ path: join(root, 'screenshots/audit-fixes-kit.png') });
     && !home2.includes('Color Picker') && !home2.includes('iOS')
     && home2.includes('href="/terms"') && home2.includes('All Rights Reserved'));
   const app = await (await fetch(base + '/android-app')).text();
-  check('android app page honest (113 KB v1.0.5, 29 tools, offline, no fake store link)',
-    app.includes('113 KB') && app.includes('1.0.5') && app.includes('29 tools')
+  check('android app page honest (132 KB v1.0.8, 29 tools, offline, no fake store link)',
+    app.includes('132 KB') && app.includes('1.0.8') && app.includes('29 tools')
     && app.includes('offline') && app.includes('no store download link yet')
     && !/play\.google|apkpure/i.test(app));
   const terms = await (await fetch(base + '/terms')).text();

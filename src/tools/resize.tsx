@@ -63,7 +63,7 @@ export function HeroResizer() {
           `${out.width}×${out.height} px JPG, under ${kb}KB`, kbNote(out.blob.size, kb, photo.size),
           compare(out.width, out.height)));
       } else {
-        const blob = await canvasToBlob(canvas, 'image/jpeg', 0.95);
+        const blob = await canvasToBlob(canvas, 'image/jpeg', 0.96);
         setResult(makeResult(blob, `${baseName(photo.name)}-${w}x${h}.jpg`, `${w}×${h} px JPG`,
           undefined, compare(Math.max(1, w), Math.max(1, h))));
       }
@@ -145,7 +145,7 @@ export function ExactKb({ targetKB, customFirst }:
       const [c, ctx] = makeCanvas(photo.width, photo.height);
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(photo.bitmap, 0, 0);
-      const out = await encodeUnderKB(c, effKB, 0.92);
+      const out = await encodeUnderKB(c, effKB);
       const unreachable = out.blob.size > effKB * 1000;
       setResult(makeResult(out.blob, `${baseName(photo.name)}-under-${effKB}kb.jpg`,
         `${out.width}×${out.height} px JPG, ${fmtKB(out.blob.size)}`,
@@ -324,7 +324,7 @@ export function Compressor() {
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(item.photo.bitmap, 0, 0);
       if (savedQ.useKb) {
-        const out = await encodeUnderKB(c, savedQ.kb, 0.92);
+        const out = await encodeUnderKB(c, savedQ.kb);
         next.set(item.id, makeResult(out.blob, `${baseName(item.photo.name)}-under-${savedQ.kb}kb.jpg`,
           `${out.width}×${out.height} px JPG, under ${savedQ.kb}KB · was ${fmtKB(item.photo.size)}`));
       } else {
@@ -347,7 +347,7 @@ export function Compressor() {
       {items.length > 0 && (<>
         <div className="controls">
           <label className="field">Quality: {quality}
-            <input type="range" min={10} max={95} value={quality} disabled={savedQ.useKb} onChange={e => setQuality(+e.target.value)} />
+            <input type="range" min={10} max={96} value={quality} disabled={savedQ.useKb} onChange={e => setQuality(+e.target.value)} />
           </label>
           {estimate && <p className="note" role="status" style={{ marginTop: 0 }}>{estimate}</p>}
           <label className="check"><input type="checkbox" checked={savedQ.useKb}

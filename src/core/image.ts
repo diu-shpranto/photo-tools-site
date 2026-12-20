@@ -61,7 +61,9 @@ export async function normalizeImageFile(
     // heic2any refuses blobs whose MIME type looks browser-readable
     // (ERR_USER "already browser readable") — hand it HEIC-typed bytes.
     const bytes = new Blob([await file.arrayBuffer()], { type: 'image/heic' });
-    const out = await heic2any({ blob: bytes, toType: 'image/jpeg', quality: 0.92 });
+    // Quality 96: this JPEG is an intermediate every tool re-encodes from,
+    // so it must not throw detail away before the real output is made.
+    const out = await heic2any({ blob: bytes, toType: 'image/jpeg', quality: 0.96 });
     return Array.isArray(out) ? out[0] : out;
   } catch (err) {
     throw new ImageDecodeError('HEIC',
@@ -179,10 +181,25 @@ function steppedDraw(ctx: CanvasRenderingContext2D, src: Drawable,
 }
 
 /**
+ * Unsharp amount by output edge, matching the Android app (v1.0.8):
+ * app amounts are 0.8 / 0.65 / 0.45 for ≤350 / ≤700 / ≤1200px, but the
+ * app kernel is out = v + a·(4v − neighbours)/4 while this kernel is
+ * out = v + a·(4v − neighbours) — so the same strength here is a/4.
+ * (The old flat 0.22 was already ≈ app 0.88; raising it toward 0.8
+ * would quadruple the correction and halo badly.)
+ */
+export function sharpenAmount(maxEdge: number): number {
+  if (maxEdge <= 350) return 0.2;    // app 0.8
+  if (maxEdge <= 700) return 0.1625; // app 0.65
+  if (maxEdge <= 1200) return 0.1125; // app 0.45
+  return 0;
+}
+
+/**
  * Mild unsharp mask (3×3) for small outputs — restores the edge contrast
  * downscaling removes. Amount is deliberately subtle to avoid halos.
  */
-export function sharpenCanvas(canvas: HTMLCanvasElement, amount = 0.22) {
+export function sharpenCanvas(canvas: HTMLCanvasElement, amount = 0.2) {
   const { width: w, height: h } = canvas;
   if (w < 3 || h < 3) return;
   const ctx = canvas.getContext('2d')!;
@@ -206,9 +223,13 @@ export function sharpenCanvas(canvas: HTMLCanvasElement, amount = 0.22) {
   ctx.putImageData(img, 0, 0);
 }
 
-/** Sharpen only small outputs (≤600px edge) that were actually downscaled. */
+/** Sharpen downscaled outputs up to 1200px edge (app parity; was ≤600px,
+ *  which left passport 531×650 and social sizes unsharpened). Never on
+ *  tiny outputs (favicons): shortest edge must be ≥80px, as in the app. */
 function maybeSharpen(canvas: HTMLCanvasElement, downscaled: boolean) {
-  if (downscaled && Math.max(canvas.width, canvas.height) <= 600) sharpenCanvas(canvas);
+  if (!downscaled || Math.min(canvas.width, canvas.height) < 80) return;
+  const amount = sharpenAmount(Math.max(canvas.width, canvas.height));
+  if (amount > 0) sharpenCanvas(canvas, amount);
 }
 
 /** Draw bitmap into w×h, cover-crop around a focal point (0..1). Stepped + sharpened when small. */
@@ -335,32 +356,48 @@ export function drawContain(ctx: CanvasRenderingContext2D, img: ImageBitmap, w: 
 
 /**
  * Encode canvas as JPEG at/under targetKB at the HIGHEST quality that fits.
- * Fine binary search (12 steps, up to q0.97) so a 300×300 job photo under
- * 100KB keeps near-max quality instead of landing needlessly low. Quality
- * is never pushed below 0.35 at a given size — past that, shrinking the
- * dimensions a step (stepped + sharpened) looks sharper than a smeared
- * full-size JPEG. Fixed-size callers (job photo/signature) pass an
- * already-exact canvas; if even q0.35 overflows, dimensions shrink only
- * as a last resort so the KB ceiling always holds.
+ * Fine binary search (12 steps, up to q0.98 — app parity) so a 300×300 job
+ * photo under 100KB keeps near-max quality instead of landing needlessly
+ * low. Quality is never pushed below 0.35 at a given size — past that,
+ * shrinking the dimensions a gentle 8% step (stepped + sharpened) looks
+ * sharper than a smeared full-size JPEG. Fixed-size callers (job
+ * photo/signature) pass an already-exact canvas; if even q0.35 overflows,
+ * dimensions shrink only as a last resort so the KB ceiling always holds.
  */
-export async function encodeUnderKB(canvas: HTMLCanvasElement, targetKB: number, maxQuality = 0.97): Promise<{ blob: Blob; width: number; height: number }> {
-  // Aim ~3% under the decimal ceiling (100KB -> ~97,000 bytes) so a
-  // form counting 100KB as 100,000 bytes can never reject the file.
-  const target = Math.floor(targetKB * 1000 * 0.97);
+export async function encodeUnderKB(canvas: HTMLCanvasElement, targetKB: number, maxQuality = 0.98): Promise<{ blob: Blob; width: number; height: number }> {
+  // Use 99% of the decimal ceiling (100KB -> 99,000 bytes, still safely
+  // under the 100,000 a form counts) — app parity; the old 97% left
+  // quality on the table for no reason.
+  const target = Math.max(1000, Math.floor(targetKB * 1000 * 0.99));
   let current = canvas;
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const top = await canvasToBlob(current, 'image/jpeg', maxQuality);
-    if (top.size <= target) return { blob: top, width: current.width, height: current.height };
-    let lo = 0.35, hi = maxQuality, best: Blob | null = null;
-    for (let i = 0; i < 12; i++) {
-      const q = (lo + hi) / 2;
-      const blob = await canvasToBlob(current, 'image/jpeg', q);
-      if (blob.size <= target) { best = blob; lo = q; } else hi = q;
+  // 8% steps need more attempts than the old 20% steps to reach a tight
+  // target from a full-size photo (0.92^40 ≈ 0.036). The q0.35 floor is
+  // checked first, so a size that cannot fit costs one encode, not 13.
+  for (let attempt = 0; attempt < 40; attempt++) {
+    let floor = await canvasToBlob(current, 'image/jpeg', 0.35);
+    if (floor.size <= target && attempt > 0) {
+      // Sharpen ONCE, at the final size only. Sharpening at every 8%
+      // shrink step would stack ~7 unsharp passes and amplify noise/halos.
+      maybeSharpen(current, true);
+      floor = await canvasToBlob(current, 'image/jpeg', 0.35);
     }
-    if (best) return { blob: best, width: current.width, height: current.height };
-    const [next, nctx] = makeCanvas(current.width * 0.8, current.height * 0.8);
+    if (floor.size <= target) {
+      const top = await canvasToBlob(current, 'image/jpeg', maxQuality);
+      if (top.size <= target) return { blob: top, width: current.width, height: current.height };
+      let lo = 0.35, hi = maxQuality, best: Blob = floor;
+      for (let i = 0; i < 12; i++) {
+        const q = (lo + hi) / 2;
+        const blob = await canvasToBlob(current, 'image/jpeg', q);
+        if (blob.size <= target) { best = blob; lo = q; } else hi = q;
+      }
+      return { blob: best, width: current.width, height: current.height };
+    }
+    if (Math.min(current.width, current.height) <= 40) break;
+    const [next, nctx] = makeCanvas(current.width * 0.92, current.height * 0.92);
     nctx.fillStyle = '#fff'; nctx.fillRect(0, 0, next.width, next.height);
-    drawStretch(nctx, current, next.width, next.height);
+    // Stepped draw WITHOUT sharpening (see above — sharpened once, at
+    // the size that finally fits).
+    steppedDraw(nctx, current, 0, 0, current.width, current.height, 0, 0, next.width, next.height);
     current = next;
   }
   // Last resort: lowest quality at the smallest size reached.
