@@ -2035,16 +2035,31 @@ await mobile.waitForTimeout(400);
       bigword: f?.querySelector('.foot-bigword')?.textContent.trim() ?? '',
       bigwordFits: (() => { const b = f?.querySelector('.foot-bigword');
         return !!b && b.scrollWidth <= b.clientWidth + 1; })(),
+      bottomCentered: (() => {
+        const bottom = f?.querySelector('.foot-bottom');
+        const copy = f?.querySelector('.foot-copy');
+        const meta = f?.querySelector('.foot-meta');
+        if (!bottom || !copy || !meta) return false;
+        const bc = bottom.getBoundingClientRect();
+        const cc = copy.getBoundingClientRect();
+        const mc = meta.getBoundingClientRect();
+        const mid = bc.left + bc.width / 2;
+        return Math.abs(cc.left + cc.width / 2 - mid) <= 2
+          && Math.abs(mc.left + mc.width / 2 - mid) <= 2
+          && cc.bottom <= mc.top + 1;
+      })(),
       overflow: document.documentElement.scrollWidth > 390,
     };
   });
-  check('footer green + big wordmark mobile, category links, no overflow',
-    foot.present && foot.centered && !foot.overflow
+  check('footer green + big wordmark mobile, bottom two lines centered, no overflow',
+    foot.present && foot.centered && foot.bottomCentered && !foot.overflow
     && foot.bigword === 'PhotoResizeX' && foot.bigwordFits
     && foot.links.includes('/job-photo-resizer') && foot.links.includes('/privacy')
     && foot.links.includes('/about') && foot.copy.includes('PhotoResizeX by XolveKart'),
     JSON.stringify(foot));
 }
+await mobile.evaluate(() => document.querySelector('.foot-bottom')?.scrollIntoView({ block: 'center' }));
+await mobile.waitForTimeout(300);
 await mobile.screenshot({ path: join(root, 'screenshots/footer-mobile.png') });
 
 // standardized drag-and-drop: hero valid drop, invalid file, PDF invalid

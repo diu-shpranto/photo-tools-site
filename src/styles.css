@@ -497,12 +497,12 @@ footer.foot-dark{margin-top:64px;border-top:0;background:#0c4636;color:#dcebe3;
 .foot-col li{margin-bottom:7px}
 .foot-col a{color:#dcebe3}
 .foot-col a:hover{color:#fff}
-.foot-bottom{display:flex;align-items:center;gap:16px 20px;flex-wrap:wrap;
+.foot-bottom{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;
   border-top:1px solid rgba(255,255,255,.16);padding:14px 0}
 .foot-bottom .foot-copy{margin:0;color:#8fb8a6;font-size:13px}
 .foot-bottom .foot-copy a{color:#dcebe3}
 .foot-bottom .foot-copy b{color:#b9e33c}
-.foot-bottom .foot-meta{margin:0 0 0 auto;justify-content:flex-end}
+.foot-bottom .foot-meta{margin:0;justify-content:center}
 .foot-bottom .foot-meta a{color:#dcebe3}
 .foot-bottom .foot-meta a:hover{color:#fff}
 footer.foot-dark a:focus-visible{outline:2px solid #b9e33c;outline-offset:2px}
@@ -511,7 +511,7 @@ footer.foot-dark a:focus-visible{outline:2px solid #b9e33c;outline-offset:2px}
   .foot-cols{grid-template-columns:1fr 1fr;gap:22px;padding-bottom:22px}
   .foot-brand{grid-column:1/-1}
   footer.foot-dark{padding-top:28px}
-  .foot-bottom .foot-meta{margin-left:0;justify-content:flex-start}
+  .foot-bottom .foot-meta{margin:0;justify-content:center}
 }
 
 /* desktop header: logo left, nav exactly centered, 3-dot right */
