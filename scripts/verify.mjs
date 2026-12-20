@@ -2237,14 +2237,16 @@ await page.screenshot({ path: join(root, 'screenshots/audit-fixes-kit.png') });
   const hm = await desk2.evaluate(() => {
     const bar = document.querySelector('.head-in')?.getBoundingClientRect();
     const nav = document.querySelector('nav.head-nav')?.getBoundingClientRect();
+    const hdr = getComputedStyle(document.querySelector('header.site-header'));
     return { scrollW: document.documentElement.scrollWidth,
-      barBg: getComputedStyle(document.querySelector('.head-in')).backgroundColor,
-      radius: getComputedStyle(document.querySelector('.head-in')).borderRadius,
+      barBg: hdr.backgroundColor, radius: getComputedStyle(document.querySelector('.head-in')).borderRadius,
+      borderBottom: hdr.borderBottomWidth + ' ' + hdr.borderBottomColor,
       navCenter: nav ? (nav.left + nav.right) / 2 : -1, barW: bar?.width ?? 0,
       labels: [...document.querySelectorAll('.head-nav .nav-link')].map(e => e.textContent.trim()) };
   });
-  check('premium white rounded header, nav centered, 4 items',
-    hm.scrollW <= 1280 && hm.barBg === 'rgb(255, 255, 255)' && hm.radius !== '0px'
+  check('header style 1 full-width white bar, green bottom border, nav centered, 4 items',
+    hm.scrollW <= 1280 && hm.barBg === 'rgb(255, 255, 255)' && hm.radius === '0px'
+    && hm.borderBottom === '2px rgb(7, 91, 67)' && hm.barW >= 1200
     && Math.abs(hm.navCenter - 640) <= 2
     && JSON.stringify(hm.labels) === JSON.stringify(['All Tools▾', 'Android Application', 'Image Tools▾', 'PDF Tools']),
     JSON.stringify(hm));
@@ -2326,6 +2328,7 @@ await page.screenshot({ path: join(root, 'screenshots/audit-fixes-kit.png') });
   await desk2.goto(base + '/', { waitUntil: 'networkidle' });
   await desk2.evaluate(() => window.scrollTo(0, 0));
   await desk2.screenshot({ path: join(root, 'screenshots/premium-header-desktop.png'), clip: { x: 0, y: 0, width: 1280, height: 240 } });
+  await desk2.screenshot({ path: join(root, 'screenshots/header1-desktop.png'), clip: { x: 0, y: 0, width: 1280, height: 240 } });
   await desk2.evaluate(() => document.querySelector('footer').scrollIntoView());
   await desk2.waitForTimeout(400);
   await desk2.screenshot({ path: join(root, 'screenshots/premium-footer-desktop.png') });
@@ -2333,6 +2336,7 @@ await page.screenshot({ path: join(root, 'screenshots/audit-fixes-kit.png') });
   await mobile.goto(base + '/', { waitUntil: 'networkidle' });
   await mobile.evaluate(() => window.scrollTo(0, 0));
   await mobile.screenshot({ path: join(root, 'screenshots/premium-header-mobile.png'), clip: { x: 0, y: 0, width: 390, height: 220 } });
+  await mobile.screenshot({ path: join(root, 'screenshots/header1-mobile.png'), clip: { x: 0, y: 0, width: 390, height: 220 } });
   await mobile.getByRole('button', { name: /Open menu/ }).click();
   await mobile.waitForTimeout(300);
   const mmColors = await mobile.evaluate(() => ({
