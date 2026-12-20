@@ -12,6 +12,10 @@ type Fit = 'fill' | 'fit' | 'stretch';
 const EXT: Record<Fmt, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 interface BatchResult extends Result { outW: number; outH: number }
+type Status = 'waiting' | 'processing' | 'done' | 'failed';
+const STATUS_LABEL: Record<Status, string> = {
+  waiting: 'Waiting', processing: 'Processing…', done: 'Done', failed: 'Failed',
+};
 
 async function processOne(
   photo: LoadedImage, mode: Mode,
@@ -71,6 +75,9 @@ export function BatchResizer() {
   const [quality, setQuality] = useState(90);
   const [lockRatio, setLockRatio] = useState(false);
   const [results, setResults] = useState<Map<number, BatchResult>>(new Map());
+  const [status, setStatus] = useState<Map<number, Status>>(new Map());
+  const [errors, setErrors] = useState<Map<number, string>>(new Map());
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [working, setWorking] = useState('');
   const [zipping, setZipping] = useState(false);
   const customErr = mode === 'resize'
@@ -90,20 +97,59 @@ export function BatchResizer() {
     if (lockRatio && v > 0) setW(Math.max(1, Math.round(v * ratio)));
   };
 
-  const run = async () => {
-    if (customErr) return;
-    const next = new Map<number, BatchResult>();
+  // Sequential processing: one photo at a time keeps memory low on phones.
+  // A failure marks that photo failed and the batch continues; retry re-runs
+  // only the failed ones.
+  const run = async (onlyIds?: number[]) => {
+    if (customErr || working) return;
+    const queue = usable.filter(i => !onlyIds || onlyIds.includes(i.id));
+    if (!queue.length) return;
+    const nextResults = new Map(onlyIds ? results : []);
+    const nextStatus = new Map(status);
+    const nextErrors = new Map(errors);
+    if (!onlyIds) { nextStatus.clear(); nextErrors.clear(); }
+    queue.forEach(i => { nextStatus.set(i.id, 'waiting'); nextErrors.delete(i.id); });
+    setResults(new Map(nextResults));
+    setStatus(new Map(nextStatus));
+    setErrors(new Map(nextErrors));
     let done = 0;
-    for (const item of usable) {
-      setWorking(`Processing ${done + 1} of ${usable.length}…`);
-      // Yield so the progress label paints between heavy encodes.
+    setProgress({ done: 0, total: queue.length });
+    for (const item of queue) {
+      setWorking(`Processing ${done + 1} of ${queue.length}…`);
+      nextStatus.set(item.id, 'processing');
+      setStatus(new Map(nextStatus));
+      // Yield so the progress bar paints between heavy encodes.
       await new Promise(r => setTimeout(r, 0));
-      next.set(item.id, await processOne(item.photo!, mode,
-        { w, h, fit, kb: mode === 'exactkb' ? kb : useKb ? kb : 0, fmt, quality }));
+      try {
+        nextResults.set(item.id, await processOne(item.photo!, mode,
+          { w, h, fit, kb: mode === 'exactkb' ? kb : useKb ? kb : 0, fmt, quality }));
+        nextStatus.set(item.id, 'done');
+      } catch (err) {
+        nextResults.delete(item.id);
+        nextStatus.set(item.id, 'failed');
+        nextErrors.set(item.id, err instanceof Error ? err.message : 'Sorry, this photo could not be processed.');
+        setErrors(new Map(nextErrors));
+      }
       done++;
-      setResults(new Map(next));
+      setProgress({ done, total: queue.length });
+      setResults(new Map(nextResults));
+      setStatus(new Map(nextStatus));
     }
     setWorking('');
+  };
+
+  const failedIds = usable.filter(i => status.get(i.id) === 'failed').map(i => i.id);
+
+  const removeItem = (id: number) => {
+    remove(id);
+    setResults(prev => { const n = new Map(prev); n.delete(id); return n; });
+    setStatus(prev => { const n = new Map(prev); n.delete(id); return n; });
+    setErrors(prev => { const n = new Map(prev); n.delete(id); return n; });
+  };
+
+  const clearAll = () => {
+    clear();
+    setResults(new Map()); setStatus(new Map()); setErrors(new Map()); setProgress(null);
   };
 
   const downloadAll = async () => {
@@ -139,7 +185,7 @@ export function BatchResizer() {
           <div className="chips" style={{ marginTop: 0 }} role="group" aria-label="Batch mode">
             {([['resize', 'Resize to px'], ['exactkb', 'Exact KB'], ['convert', 'Convert format']] as [Mode, string][]).map(([m, label]) => (
               <button key={m} className={'chip' + (mode === m ? ' on' : '')}
-                onClick={() => { setMode(m); setResults(new Map()); }}>{label}</button>
+                onClick={() => { setMode(m); setResults(new Map()); setStatus(new Map()); setErrors(new Map()); setProgress(null); }}>{label}</button>
             ))}
           </div>
 
@@ -198,11 +244,30 @@ export function BatchResizer() {
 
           <ErrorBox error={customErr} />
           <div className="row">
-            <button className="btn" style={{ flex: 1 }} disabled={!!working || !usable.length || !!customErr} onClick={run}>
+            <button className="btn" style={{ flex: 1 }} disabled={!!working || !usable.length || !!customErr} onClick={() => run()}>
               {working || `Process ${plural(usable.length, 'photo')}`}
             </button>
-            <button className="minibtn plain" onClick={() => { clear(); setResults(new Map()); }}>Clear</button>
+            <button className="minibtn plain" disabled={!!working} onClick={clearAll}>Clear all</button>
           </div>
+          {progress && (
+            <div className="ocrprogress" role="progressbar" aria-valuemin={0}
+              aria-valuemax={progress.total} aria-valuenow={progress.done}
+              aria-label={`Processed ${progress.done} of ${progress.total} photos`}>
+              <div className="bar"><i style={{ width: `${Math.round(progress.done / progress.total * 100)}%` }} /></div>
+              <p className="note" style={{ marginTop: 6 }} role="status">
+                {working
+                  ? `Processing ${Math.min(progress.done + 1, progress.total)} of ${progress.total} photos…`
+                  : `Processed ${progress.done} of ${progress.total} photos${failedIds.length ? ` · ${plural(failedIds.length, 'photo')} failed` : ''}`}
+              </p>
+            </div>
+          )}
+          {!working && failedIds.length > 0 && (
+            <div className="row">
+              <button className="btn ghost" style={{ flex: 1, marginTop: 0 }} onClick={() => run(failedIds)}>
+                Retry {plural(failedIds.length, 'failed photo')}
+              </button>
+            </div>
+          )}
           {results.size > 0 && (
             <div className="row">
               <button className="btn ghost" style={{ flex: 1, marginTop: 0 }} disabled={zipping} onClick={downloadAll}>
@@ -214,22 +279,31 @@ export function BatchResizer() {
             <p className="note" role="status">Batch total: {fmtKB(totalOrig)} → {fmtKB(totalOut)} · {sizeChange(totalOrig, totalOut)}</p>
           )}
         </div>
-        <div className="filelist">
+        <div className="filelist batchgrid">
           {items.map(item => {
             const r = results.get(item.id);
+            const st: Status | undefined = item.error ? 'failed' : status.get(item.id);
             return (
-              <div className="filerow" key={item.id}>
+              <div className="filerow batchcard" key={item.id}>
                 <img src={r?.url ?? item.thumb} alt="" />
                 <div className="grow">
-                  <div className="name">{item.file.name}</div>
-                  <div className="meta">{item.error ?? (item.photo
+                  <div className="name" title={item.file.name}>{item.file.name}</div>
+                  <div className="meta">{item.error ?? errors.get(item.id) ?? (item.photo
                     ? r
                       ? <>{item.photo.width}×{item.photo.height} · {fmtKB(item.photo.size)} → <b>{r.outW}×{r.outH} · {fmtKB(r.blob.size)}</b> · <span className="ok">{sizeChange(item.photo.size, r.blob.size)}</span></>
                       : `${item.photo.width}×${item.photo.height} · ${fmtKB(item.photo.size)}`
                     : '')}</div>
+                  {st && <div className={'bstatus st-' + st} role="status">{STATUS_LABEL[st]}</div>}
                 </div>
-                {r && <button className="minibtn" onClick={() => downloadBlob(r.blob, r.filename)}>Download</button>}
-                <button className="minibtn plain" onClick={() => remove(item.id)}>✕</button>
+                <div className="batchactions">
+                  {r && <button className="minibtn" onClick={() => downloadBlob(r.blob, r.filename)}>Download</button>}
+                  {st === 'failed' && (
+                    <button className="minibtn" disabled={!!working}
+                      onClick={() => item.photo ? run([item.id]) : (removeItem(item.id), add([item.file]))}>Retry</button>
+                  )}
+                  <button className="minibtn plain" aria-label={`Remove ${item.file.name}`}
+                    disabled={!!working} onClick={() => removeItem(item.id)}>✕</button>
+                </div>
               </div>
             );
           })}

@@ -130,6 +130,7 @@ export function DpiConverter() {
 /* ---------------- Image metadata viewer & remover ---------------- */
 
 interface MetaRow { label: string; value: string; warn?: boolean }
+interface MetaSection { title: string; rows: MetaRow[] }
 
 function fmtDate(v: unknown): string {
   if (v instanceof Date) return v.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -139,80 +140,134 @@ function fmtDate(v: unknown): string {
 /**
  * Read EXIF (camera, date, GPS presence) with exifr, lazy-loaded, and
  * offer a cleaned copy re-encoded from pixels only — no EXIF, no
- * location, nothing uploaded either way.
+ * location, nothing uploaded either way. Only values actually present
+ * in the file are shown, grouped in sections.
  */
 export function ImageMetadata() {
   const [file, setFile] = useState<File | null>(null);
   const [photo, setPhoto] = useState<LoadedImage | null>(null);
-  const [rows, setRows] = useState<MetaRow[]>([]);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [sections, setSections] = useState<MetaSection[]>([]);
   const [hasGps, setHasGps] = useState(false);
+  const [hasMeta, setHasMeta] = useState(false);
+  const [outFmt, setOutFmt] = useState<'image/jpeg' | 'image/png'>('image/jpeg');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result | null>(null);
 
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+
   const load = useCallback(async (files: File[]) => {
     const f = files[0]; if (!f) return;
-    setFile(f); setResult(null); setError(''); setRows([]); setHasGps(false);
+    setFile(f); setResult(null); setError(''); setSections([]);
+    setHasGps(false); setHasMeta(false);
     setBusy('Reading photo info…');
     try {
       const img = await loadImageFile(f, f.name, setBusy);
       setPhoto(img);
+      setOutFmt(img.type === 'image/png' ? 'image/png' : 'image/jpeg');
+      // Small preview from the decoded pixels (works for HEIC too).
+      const scale = Math.min(1, 480 / Math.max(img.width, img.height));
+      const [pc, pctx] = makeCanvas(
+        Math.max(1, Math.round(img.width * scale)), Math.max(1, Math.round(img.height * scale)));
+      pctx.drawImage(img.bitmap, 0, 0, pc.width, pc.height);
+      setPreviewUrl(URL.createObjectURL(await canvasToBlob(pc, 'image/jpeg', 0.85)));
+
       const exifr = (await import('exifr')).default;
       let tags: Record<string, unknown> | undefined;
       try { tags = await exifr.parse(f, { gps: true }) as Record<string, unknown> | undefined; }
       catch { tags = undefined; }
-      const out: MetaRow[] = [
+      const t = tags ?? {};
+      const out: MetaSection[] = [];
+      const push = (title: string, rows: MetaRow[]) => { if (rows.length) out.push({ title, rows }); };
+
+      push('Image', [
         { label: 'File', value: f.name },
         { label: 'Format', value: (f.type || 'unknown').replace('image/', '').toUpperCase() },
         { label: 'Dimensions', value: `${img.width} × ${img.height} px` },
         { label: 'File size', value: fmtKB(f.size) },
-      ];
-      const t = tags ?? {};
-      const camera = [t.Make, t.Model].filter(Boolean).join(' ');
-      if (camera) out.push({ label: 'Camera', value: camera });
-      const when = t.DateTimeOriginal ?? t.CreateDate ?? t.ModifyDate;
-      if (when) out.push({ label: 'Taken / modified', value: fmtDate(when) });
-      const settings = [
-        t.FNumber ? `f/${t.FNumber}` : '',
-        t.ExposureTime ? `1/${Math.round(1 / Number(t.ExposureTime))}s` : '',
-        t.ISO ? `ISO ${t.ISO}` : '',
-        t.FocalLength ? `${t.FocalLength}mm` : '',
-      ].filter(Boolean).join(' · ');
-      if (settings) out.push({ label: 'Camera settings', value: settings });
-      if (t.Software) out.push({ label: 'Software', value: String(t.Software) });
+        ...(t.Orientation ? [{ label: 'Orientation', value: String(t.Orientation) }] : []),
+        ...(t.ColorSpace ? [{ label: 'Colour space', value: String(t.ColorSpace) }] : []),
+      ]);
+
+      const cameraRows: MetaRow[] = [];
+      if (t.Make) cameraRows.push({ label: 'Make', value: String(t.Make) });
+      if (t.Model) cameraRows.push({ label: 'Camera', value: [t.Make, t.Model].filter(Boolean).join(' ') });
+      if (t.LensModel) cameraRows.push({ label: 'Lens', value: String(t.LensModel) });
+      push('Camera', cameraRows);
+
+      const dateRows: MetaRow[] = [];
+      if (t.DateTimeOriginal) dateRows.push({ label: 'Taken', value: fmtDate(t.DateTimeOriginal) });
+      if (t.CreateDate && t.CreateDate !== t.DateTimeOriginal) dateRows.push({ label: 'Created', value: fmtDate(t.CreateDate) });
+      if (t.ModifyDate) dateRows.push({ label: 'Modified', value: fmtDate(t.ModifyDate) });
+      push('Date', dateRows);
+
+      const exposureRows: MetaRow[] = [];
+      if (t.FNumber) exposureRows.push({ label: 'Aperture', value: `f/${t.FNumber}` });
+      if (t.ExposureTime) {
+        const s = Number(t.ExposureTime);
+        exposureRows.push({ label: 'Shutter speed', value: s >= 1 ? `${s}s` : `1/${Math.round(1 / s)}s` });
+      }
+      if (t.ISO) exposureRows.push({ label: 'ISO', value: String(t.ISO) });
+      if (t.FocalLength) exposureRows.push({ label: 'Focal length', value: `${t.FocalLength}mm` });
+      if (t.Flash !== undefined && t.Flash !== null && t.Flash !== '') {
+        exposureRows.push({ label: 'Flash', value: String(t.Flash) });
+      }
+      push('Exposure', exposureRows);
+
       const lat = typeof t.latitude === 'number' ? t.latitude : null;
       const lon = typeof t.longitude === 'number' ? t.longitude : null;
       if (lat !== null && lon !== null) {
         setHasGps(true);
-        out.push({
+        push('GPS', [{
           label: 'Location (GPS)', warn: true,
           value: `Present — ${lat.toFixed(4)}, ${lon.toFixed(4)}. Anyone you send the original file to can see where this was taken.`,
-        });
+        }]);
       } else {
-        out.push({ label: 'Location (GPS)', value: 'Not present in this file.' });
+        push('GPS', [{ label: 'Location (GPS)', value: 'Not present in this file.' }]);
       }
-      if (!camera && !when && !settings) {
-        out.push({ label: 'EXIF', value: 'No camera EXIF found — this file carries little or no hidden metadata (common for screenshots and already-cleaned photos).' });
+
+      const softwareRows: MetaRow[] = [];
+      if (t.Software) softwareRows.push({ label: 'Software', value: String(t.Software) });
+      if (t.Artist) softwareRows.push({ label: 'Artist', value: String(t.Artist) });
+      if (t.Copyright) softwareRows.push({ label: 'Copyright', value: String(t.Copyright) });
+      if (t.ImageDescription) softwareRows.push({ label: 'Description', value: String(t.ImageDescription) });
+      push('Software', softwareRows);
+
+      const found = cameraRows.length > 0 || dateRows.length > 0
+        || exposureRows.length > 0 || softwareRows.length > 0 || (lat !== null && lon !== null);
+      setHasMeta(found);
+      if (!found) {
+        out.push({
+          title: 'Metadata',
+          rows: [{
+            label: 'EXIF',
+            value: 'No camera metadata found in this file — it carries little or no hidden info. '
+              + 'This is normal for screenshots, downloaded images and already-cleaned photos. '
+              + 'You can still download a clean copy below.',
+          }],
+        });
       }
-      setRows(out);
+      setSections(out);
     } catch (err) {
-      setPhoto(null);
-      setError(err instanceof Error ? err.message : 'This photo could not be opened.');
+      setPhoto(null); setPreviewUrl('');
+      setError(err instanceof Error ? err.message
+        : 'This photo could not be opened. Please try a JPG, PNG, WebP or HEIC photo.');
     } finally { setBusy(''); }
   }, []);
 
   const clean = async () => {
     if (!photo || !file) return;
-    setBusy('Making a cleaned copy…');
+    setBusy('Removing metadata…');
     try {
-      const isPng = photo.type === 'image/png';
+      const isPng = outFmt === 'image/png';
       const [c, ctx] = makeCanvas(photo.width, photo.height);
       if (!isPng) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
       ctx.drawImage(photo.bitmap, 0, 0);
-      const blob = await canvasToBlob(c, isPng ? 'image/png' : 'image/jpeg', 0.95);
+      const blob = await canvasToBlob(c, outFmt, isPng ? undefined : 0.95);
       setResult(makeResult(blob, `${baseName(file.name)}-cleaned.${isPng ? 'png' : 'jpg'}`,
         `${photo.width}×${photo.height} px · no EXIF · no location`,
-        'Done ✓ Clean copy is ready. Secret info and place are gone.'));
+        `Done ✓ Metadata removed. Clean image is ready — ${fmtKB(file.size)} → ${fmtKB(blob.size)}.`));
     } finally { setBusy(''); }
   };
 
@@ -226,25 +281,49 @@ export function ImageMetadata() {
       </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
-      {rows.length > 0 && (<>
-        <table className="spectable">
-          <tbody>
-            {rows.map(r => (
-              <tr key={r.label} className={r.warn ? 'warnrow' : ''}>
-                <th>{r.label}</th><td>{r.value}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {photo && file && sections.length > 0 && (<>
+        <div className="metapreview">
+          {previewUrl && <img src={previewUrl} alt="Your photo" />}
+          <div>
+            <div className="name">{file.name}</div>
+            <div className="meta">{photo.width}×{photo.height} px · {fmtKB(file.size)}
+              {hasGps ? ' · location inside' : hasMeta ? ' · metadata inside' : ' · no metadata found'}</div>
+          </div>
+        </div>
+        {sections.map(s => (
+          <table className="spectable" key={s.title}>
+            <thead><tr><th colSpan={2}>{s.title}</th></tr></thead>
+            <tbody>
+              {s.rows.map(r => (
+                <tr key={r.label} className={r.warn ? 'warnrow' : ''}>
+                  <th>{r.label}</th><td>{r.value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
         <div className="controls">
-          <button className="btn" onClick={clean}>
-            Download cleaned copy{hasGps ? ' (removes location)' : ''}
+          <div className="row">
+            <span className="note" style={{ marginTop: 0 }}>Clean image as:</span>
+            <div className="chips" style={{ marginTop: 0 }}>
+              {(['image/jpeg', 'image/png'] as const).map(f => (
+                <button key={f} className={'chip' + (outFmt === f ? ' on' : '')}
+                  onClick={() => { setOutFmt(f); setResult(null); }}>
+                  {f === 'image/jpeg' ? 'JPG' : 'PNG'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <button className="btn" onClick={clean} disabled={!!busy}>
+            Remove metadata{hasGps ? ' (removes location too)' : ''}
           </button>
-          <p className="note">The cleaned copy is re-encoded from the pixels alone, at the same dimensions.
-            A JPG re-save can change the file size slightly; the picture itself stays the same.</p>
+          <p className="note">The clean image is re-encoded from the pixels alone, at the same dimensions —
+            camera info, date and location do not come with it. JPG is saved at high quality (95), so the
+            picture looks the same, but the file size can change a little. PNG keeps every pixel exactly
+            and is usually much larger.</p>
         </div>
       </>)}
-      {result && <ResultPreview result={result} label="Cleaned photo" />}
+      {result && <ResultPreview result={result} label="Clean image" />}
     </div>
   );
 }

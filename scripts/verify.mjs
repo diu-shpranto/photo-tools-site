@@ -713,6 +713,44 @@ await page.waitForFunction(() => document.body.innerText.includes('Batch total:'
   const rows = await page.locator('.filerow .meta').allTextContents();
   check('batch exact-KB mode results under 100KB each', rows.every(r => /→/.test(r)), rows.join(' | ').slice(0, 120));
 }
+// batch upgrade: status, remove one, retry failed, clear all, thumbnail grid
+{
+  const statuses = await page.locator('.bstatus').allTextContents();
+  check('batch per-image status Done + progress text',
+    statuses.length === 3 && statuses.every(s => s.trim() === 'Done')
+    && (await page.locator('[role=progressbar]').getAttribute('aria-valuenow')) === '3',
+    statuses.join(','));
+  // remove one card
+  await page.locator('.batchcard').first().getByRole('button', { name: /Remove/ }).click();
+  await page.waitForTimeout(300);
+  check('batch remove individual image', await page.locator('.batchcard').count() === 2);
+  // corrupt file -> Failed status + Retry button; retry re-attempts (fails again, stays graceful)
+  writeFileSync('/tmp/pt-test/corrupt.jpg', 'not a real jpeg at all');
+  await page.setInputFiles('input[type=file]', '/tmp/pt-test/corrupt.jpg');
+  await page.waitForTimeout(1200);
+  const failedCard = page.locator('.batchcard', { hasText: 'corrupt.jpg' });
+  check('batch failed image shows Failed + Retry',
+    /Failed/.test(await failedCard.textContent() ?? '')
+    && await failedCard.getByRole('button', { name: 'Retry' }).count() === 1);
+  await failedCard.getByRole('button', { name: 'Retry' }).click();
+  await page.waitForTimeout(1200);
+  check('batch retry failed re-attempts gracefully',
+    /Failed/.test(await page.locator('.batchcard', { hasText: 'corrupt.jpg' }).textContent() ?? ''));
+  // clear all empties the grid
+  await clickBtn('Clear all');
+  await page.waitForTimeout(300);
+  check('batch Clear all empties list', await page.locator('.batchcard').count() === 0);
+  // thumbnail grid screenshot (mobile)
+  await mobile.goto(base + '/batch-image-resizer', { waitUntil: 'networkidle' });
+  await mobile.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`, `${T}/photo.png`]);
+  await mobile.waitForTimeout(1500);
+  await mobile.getByRole('button', { name: /Process 3 photos/ }).click();
+  await mobile.waitForFunction(() => document.body.innerText.includes('Batch total:'), null, { timeout: 60000 });
+  mkdirSync(join(root, 'screenshots'), { recursive: true });
+  await mobile.screenshot({ path: join(root, 'screenshots/batch-mobile.png'), fullPage: true });
+  const m = await mobile.evaluate(() => ({ scrollW: document.documentElement.scrollWidth, cards: document.querySelectorAll('.batchcard').length }));
+  check('batch thumbnail grid mobile, no overflow', m.scrollW <= 390 && m.cards === 3, JSON.stringify(m));
+}
 // before/after on job page
 await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`);
 await clickBtn('Make 300×300'); await page.waitForTimeout(900);
@@ -815,18 +853,34 @@ await goto('/image-metadata');
 await upload(`${T}/exif.jpg`);
 await page.waitForFunction(() => document.body.innerText.includes('TestCam'), null, { timeout: 30000 });
 {
-  const table = await page.locator('.spectable').textContent();
+  const table = await page.locator('.spectable').allTextContents().then(a => a.join(' '));
   check('metadata reads camera + settings + GPS present',
-    /TestCam PhotoResizeX Test Phone/.test(table ?? '') && /f\/1\.8/.test(table ?? '')
-    && /ISO 200/.test(table ?? '') && /Location \(GPS\)/.test(table ?? '') && /23\.8000, 90\.4000/.test(table ?? ''),
-    (table ?? '').replace(/\s+/g, ' ').slice(0, 160));
-  await clickBtn('Download cleaned copy'); await page.waitForTimeout(900);
+    /TestCam PhotoResizeX Test Phone/.test(table) && /f\/1\.8/.test(table)
+    && /ISO\s*200/.test(table) && /Location \(GPS\)/.test(table) && /23\.8000, 90\.4000/.test(table),
+    table.replace(/\s+/g, ' ').slice(0, 160));
+  const heads = await page.locator('.spectable thead th').allTextContents();
+  check('metadata organized sections + preview',
+    ['Image', 'Camera', 'Exposure', 'GPS'].every(s => heads.includes(s))
+    && await page.locator('.metapreview img').count() === 1,
+    heads.join(','));
+  await clickBtn('Remove metadata'); await page.waitForTimeout(900);
+  check('metadata success message with size change',
+    /Metadata removed/.test(await page.locator('.preview .done').textContent() ?? ''));
   const { name, bytes } = await downloadAfter(() => page.getByRole('button', { name: /Download exif-cleaned/ }).click());
   const [w, h] = jpgDims(bytes);
   const raw = bytes.toString('latin1');
   check('cleaned copy: same dims, no EXIF/GPS bytes',
     w === 800 && h === 600 && !raw.includes('Exif') && !raw.includes('TestCam') && isJpg(bytes),
     `${name} ${w}x${h} ${(bytes.length / 1024).toFixed(1)}KB`);
+  // PNG choice produces a PNG clean image
+  await page.getByRole('button', { name: 'PNG', exact: true }).click();
+  await clickBtn('Remove metadata'); await page.waitForTimeout(900);
+  const pngDl = await downloadAfter(() => page.getByRole('button', { name: /Download exif-cleaned\.png/ }).click());
+  check('metadata clean image PNG choice', isPng(pngDl.bytes) && pngDl.name.endsWith('.png'), pngDl.name);
+  // no-EXIF file: graceful message, still removable
+  await upload(`${T}/photo.png`);
+  await page.waitForFunction(() => document.body.innerText.includes('No camera metadata found'), null, { timeout: 30000 });
+  check('metadata no-EXIF graceful message', true);
 }
 // border: 1600x1200 + pad 50 + border 10 => 1720x1320; square preset square
 await goto('/add-border'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
@@ -1883,6 +1937,27 @@ await clickBtn('Crop photo'); await page.waitForTimeout(900);
 await goto('/collage-maker');
 await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`, `${T}/small-300.jpg`]);
 await page.waitForTimeout(800);
+{
+  // live preview appears with 2+ photos, updates on remove + layout change
+  await page.waitForSelector('.collagepreview img', { timeout: 15000 });
+  const src1 = await page.locator('.collagepreview img').getAttribute('src');
+  await page.locator('.filerow').first().getByRole('button', { name: /Remove/ }).click();
+  await page.waitForFunction(prev =>
+    document.querySelector('.collagepreview img')?.getAttribute('src') !== prev,
+    src1, { timeout: 15000 }).catch(() => {});
+  const src2 = await page.locator('.collagepreview img').getAttribute('src');
+  check('collage live preview appears + updates on remove',
+    !!src1 && !!src2 && src1 !== src2 && await page.locator('.filerow').count() === 2);
+  await mobile.goto(base + '/collage-maker', { waitUntil: 'networkidle' });
+  await mobile.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`, `${T}/small-300.jpg`]);
+  await mobile.waitForSelector('.collagepreview img', { timeout: 15000 });
+  await mobile.screenshot({ path: join(root, 'screenshots/collage-preview-mobile.png'), fullPage: true });
+  check('collage preview mobile no overflow',
+    await mobile.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  // restore 3 photos on desktop page for the custom-columns check below
+  await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`]);
+  await page.waitForTimeout(800);
+}
 await clickBtn('Custom columns');
 await page.getByLabel('Custom collage columns').fill('2');
 await page.getByLabel('Collage photo size in pixels').fill('400');

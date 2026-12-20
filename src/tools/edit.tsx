@@ -455,7 +455,7 @@ export function TextTool({ mode: initialMode }: { mode: 'watermark' | 'text' }) 
 
 /** Collage: side-by-side or grid from 2–6 photos. */
 export function Collage() {
-  const { items, busy, add, remove, clear } = usePhotos();
+  const { items, busy, add, remove, move, clear } = usePhotos();
   const [layout, setLayout] = useState<'side' | 'grid' | 'custom'>('side');
   const [columns, setColumns] = useState(3);
   const [cellSize, setCellSize] = useState(800);
@@ -463,6 +463,7 @@ export function Collage() {
   const [bg, setBg] = useState('#ffffff');
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState('');
   const usable = items.filter(i => i.photo);
   const collageErr = layout === 'custom' && (!Number.isFinite(columns) || columns < 1 || columns > 10)
     ? 'Columns must be from 1 to 10.'
@@ -474,27 +475,50 @@ export function Collage() {
     : layout === 'grid' ? Math.max(1, Math.ceil(Math.sqrt(Math.max(1, usable.length))))
     : Math.max(1, Math.min(10, columns || 1));
   const rowsPreview = Math.ceil(Math.max(1, usable.length) / colsPreview);
+  const renderCollage = (scale: number) => {
+    const cell = Math.max(1, Math.round(cellSize * scale));
+    const g = Math.round(gap * scale);
+    const cols = layout === 'side' ? usable.length
+      : layout === 'grid' ? Math.ceil(Math.sqrt(usable.length))
+      : Math.min(columns, usable.length);
+    const rows = Math.ceil(usable.length / cols);
+    const w = cols * cell + g * (cols + 1), h = rows * cell + g * (rows + 1);
+    const [c, ctx] = makeCanvas(w, h);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    usable.forEach((item, i) => {
+      const col = i % cols, row = Math.floor(i / cols);
+      ctx.save();
+      ctx.translate(g + col * (cell + g), g + row * (cell + g));
+      ctx.beginPath(); ctx.rect(0, 0, cell, cell); ctx.clip();
+      drawCover(ctx, item.photo!.bitmap, cell, cell);
+      ctx.restore();
+    });
+    return { canvas: c, w: cols * cellSize + gap * (cols + 1), h: rows * cellSize + gap * (rows + 1) };
+  };
+
+  // Live preview: debounced, downscaled render whenever photos, order or
+  // layout/gap/size/background change. Download still renders full size.
+  const usableKey = usable.map(i => i.id).join(',');
+  useEffect(() => {
+    if (usable.length < 2 || collageErr) { setPreviewUrl(''); return; }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const outW = colsPreview * cellSize + gap * (colsPreview + 1);
+      const { canvas } = renderCollage(Math.min(1, 720 / Math.max(1, outW)));
+      const blob = await canvasToBlob(canvas, 'image/jpeg', 0.85);
+      if (!cancelled) setPreviewUrl(URL.createObjectURL(blob));
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usableKey, layout, columns, cellSize, gap, bg, collageErr]);
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+
   const run = async () => {
     if (usable.length < 2 || collageErr) return;
     setWorking(true);
     try {
-      const cell = cellSize;
-      const cols = layout === 'side' ? usable.length
-        : layout === 'grid' ? Math.ceil(Math.sqrt(usable.length))
-        : Math.min(columns, usable.length);
-      const rows = Math.ceil(usable.length / cols);
-      const w = cols * cell + gap * (cols + 1), h = rows * cell + gap * (rows + 1);
-      const [c, ctx] = makeCanvas(w, h);
-      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
-      usable.forEach((item, i) => {
-        const col = i % cols, row = Math.floor(i / cols);
-        ctx.save();
-        ctx.translate(gap + col * (cell + gap), gap + row * (cell + gap));
-        ctx.beginPath(); ctx.rect(0, 0, cell, cell); ctx.clip();
-        drawCover(ctx, item.photo!.bitmap, cell, cell);
-        ctx.restore();
-      });
-      const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+      const { canvas, w, h } = renderCollage(1);
+      const blob = await canvasToBlob(canvas, 'image/jpeg', 0.95);
       setResult(makeResult(blob, 'collage.jpg', `${w}×${h} px · ${usable.length} photos`));
     } finally { setWorking(false); }
   };
@@ -515,7 +539,12 @@ export function Collage() {
                 <div className="name">{item.file.name}</div>
                 <div className="meta">{item.error ?? (item.photo ? `${item.photo.width}×${item.photo.height}` : '')}</div>
               </div>
-              <button className="minibtn plain" onClick={() => remove(item.id)}>✕</button>
+              <button className="minibtn plain" aria-label={`Move ${item.file.name} up`}
+                onClick={() => move(item.id, -1)}>↑</button>
+              <button className="minibtn plain" aria-label={`Move ${item.file.name} down`}
+                onClick={() => move(item.id, 1)}>↓</button>
+              <button className="minibtn plain" aria-label={`Remove ${item.file.name}`}
+                onClick={() => remove(item.id)}>✕</button>
             </div>
           ))}
         </div>
@@ -541,6 +570,12 @@ export function Collage() {
           {usable.length >= 2 && !collageErr && (
             <p className="note">{colsPreview} across × {rowsPreview} down · output{' '}
               {colsPreview * cellSize + gap * (colsPreview + 1)}×{rowsPreview * cellSize + gap * (rowsPreview + 1)} px</p>
+          )}
+          {previewUrl && usable.length >= 2 && !collageErr && (
+            <div className="collagepreview">
+              <div className="note" style={{ marginTop: 0 }}>Live preview — download will be full size.</div>
+              <img src={previewUrl} alt="Collage live preview" />
+            </div>
           )}
           <div className="row">
             <button className="btn" style={{ flex: 1, marginTop: 0 }} disabled={working || usable.length < 2 || !!collageErr} onClick={run}>
