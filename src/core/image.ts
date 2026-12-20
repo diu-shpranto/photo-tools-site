@@ -147,7 +147,9 @@ export function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 export const baseName = (n: string) => n.replace(/\.[^.]+$/, '') || 'photo';
-export const fmtKB = (bytes: number) => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+/* Decimal KB everywhere (1 KB = 1000 bytes): many BD forms count
+ * 100KB as 100,000 bytes, so display and targets use the same maths. */
+export const fmtKB = (bytes: number) => bytes < 1000 ? `${bytes} B` : bytes < 1000 * 1000 ? `${(bytes / 1000).toFixed(bytes < 10000 ? 1 : 0)} KB` : `${(bytes / 1000 / 1000).toFixed(2)} MB`;
 
 type Drawable = ImageBitmap | HTMLCanvasElement;
 const srcW = (s: Drawable) => s.width;
@@ -342,7 +344,9 @@ export function drawContain(ctx: CanvasRenderingContext2D, img: ImageBitmap, w: 
  * as a last resort so the KB ceiling always holds.
  */
 export async function encodeUnderKB(canvas: HTMLCanvasElement, targetKB: number, maxQuality = 0.97): Promise<{ blob: Blob; width: number; height: number }> {
-  const target = targetKB * 1024;
+  // Aim ~3% under the decimal ceiling (100KB -> ~97,000 bytes) so a
+  // form counting 100KB as 100,000 bytes can never reject the file.
+  const target = Math.floor(targetKB * 1000 * 0.97);
   let current = canvas;
   for (let attempt = 0; attempt < 8; attempt++) {
     const top = await canvasToBlob(current, 'image/jpeg', maxQuality);

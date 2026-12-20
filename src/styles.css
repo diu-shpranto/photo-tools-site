@@ -518,3 +518,7 @@ footer.foot-dark a:focus-visible{outline:2px solid #b9e33c;outline-offset:2px}
   header nav.head-nav{justify-self:center;flex-wrap:nowrap;white-space:nowrap}
   .head-in .dots-wrap{justify-self:end;margin-left:0}
 }
+
+@media (hover:none),(pointer:coarse),(max-width:700px){.paste-hint{display:none}}
+.bothbox{position:sticky;bottom:0;background:var(--paper,#fff);z-index:5;padding-bottom:14px}
+.rowbtns{display:flex;gap:6px;flex:none;flex-wrap:nowrap}

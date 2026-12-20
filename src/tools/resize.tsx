@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Dropzone, usePhoto, usePhotos, ResultPreview, makeResult, PhotoMeta, ErrorBox, CropStage, useCropState, kbNote, plural, sizeChange, useAutoScroll, useResultUrls, useSavedSettings, CustomSizeFields, sizeError, kbError, type Result } from '../components';
 import { makeCanvas, canvasToBlob, encodeUnderKB, drawStretch, renderCropCanvas, baseName, fmtKB, downloadBlob, type CropState } from '../core/image';
 import { FORM_PRESETS, FormPresetPicker, type FormPreset } from './jobform';
@@ -105,10 +105,15 @@ export function HeroResizer() {
               <button key={m} className={'chip' + (mode === m ? ' on' : '')} onClick={() => setMode(m)}>{label}</button>
             ))}
           </div>
+          {activePreset === 'Custom size' ? (<>
           <CustomSizeFields w={w} h={h} onW={setWidth} onH={setHeight}
             kb={kb} onKb={v => { setKb(v); patch({ activePreset: 'Custom size' }); }} kbDisabled={!useKb}
             lock={lockRatio} onLock={setLockRatio} />
           <label className="check"><input type="checkbox" checked={useKb} onChange={e => setUseKb(e.target.checked)} /> Keep file under KB limit</label>
+          </>) : (
+            <p className="note" style={{ marginTop: 0 }}>Size: <strong>{w}×{h} px{useKb ? `, under ${kb}KB` : ''}</strong> ({activePreset}).
+              Need a different size? Press “Custom size” above.</p>
+          )}
           <ErrorBox error={customErr} />
           <div className="row">
             <button className="btn" disabled={working || !!customErr} onClick={run}>{working ? 'Working…' : 'Resize photo'}</button>
@@ -141,7 +146,7 @@ export function ExactKb({ targetKB, customFirst }:
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(photo.bitmap, 0, 0);
       const out = await encodeUnderKB(c, effKB, 0.92);
-      const unreachable = out.blob.size > effKB * 1024;
+      const unreachable = out.blob.size > effKB * 1000;
       setResult(makeResult(out.blob, `${baseName(photo.name)}-under-${effKB}kb.jpg`,
         `${out.width}×${out.height} px JPG, ${fmtKB(out.blob.size)}`,
         unreachable
@@ -183,6 +188,8 @@ export function ExactKb({ targetKB, customFirst }:
         <div ref={controlsRef}>
           <PhotoMeta photo={photo} />
           {previewUrl && <div className="preview"><img src={previewUrl} alt="Your photo" /></div>}
+          <p className="note">To reach {effKB}KB the photo's pixel size may also shrink a little
+            (for example 1600×1200 → 1280×960). If your form needs exact pixels too, use the resizer on the home page.</p>
           <button className="btn" disabled={working || !!customErr} onClick={run}>{working ? 'Compressing…' : `Compress under ${effKB}KB`}</button>
         </div>
       )}
@@ -286,6 +293,27 @@ export function Compressor() {
   const [results, setResults] = useState<Map<number, Result>>(new Map());
   useResultUrls(results.values());
   const [working, setWorking] = useState(false);
+  const [estimate, setEstimate] = useState('');
+  // Estimate from the first photo at the chosen quality, scaled to the batch.
+  useEffect(() => {
+    const usable = items.filter(i => i.photo);
+    if (!usable.length || savedQ.useKb) { setEstimate(''); return; }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      const first = usable[0].photo!;
+      const scale = Math.min(1, 800 / Math.max(first.width, first.height));
+      const [c, ctx] = makeCanvas(first.width * scale, first.height * scale);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      drawStretch(ctx, first.bitmap, c.width, c.height);
+      const blob = await canvasToBlob(c, 'image/jpeg', quality / 100);
+      if (cancelled) return;
+      const perPhoto = blob.size / (scale * scale);
+      const totalIn = usable.reduce((s, i) => s + i.photo!.size, 0);
+      const ratio = Math.min(1.5, perPhoto / Math.max(1, first.size));
+      setEstimate(`About ${fmtKB(Math.round(totalIn * ratio))} total at quality ${quality} (was ${fmtKB(totalIn)}) — estimate, exact sizes show after compressing.`);
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [items, quality, savedQ.useKb]);
   const run = async () => {
     if (customErr) return;
     setWorking(true);
@@ -321,6 +349,7 @@ export function Compressor() {
           <label className="field">Quality: {quality}
             <input type="range" min={10} max={95} value={quality} disabled={savedQ.useKb} onChange={e => setQuality(+e.target.value)} />
           </label>
+          {estimate && <p className="note" role="status" style={{ marginTop: 0 }}>{estimate}</p>}
           <label className="check"><input type="checkbox" checked={savedQ.useKb}
             onChange={e => saveQ(prev => ({ ...prev, useKb: e.target.checked }))} />
             Custom size — each photo under a KB limit</label>

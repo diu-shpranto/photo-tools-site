@@ -49,10 +49,10 @@ export function CompressPdf() {
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result | null>(null);
 
-  const run = async (picked?: File[]) => {
-    const f = picked?.[0] ?? file;
-    if (!f) return;
-    setFile(f); setError(''); setResult(null); setBusy('Opening your PDF…');
+  const pick = (picked: File[]) => { if (picked[0]) { setFile(picked[0]); setResult(null); setError(''); } };
+  const run = async () => {
+    const f = file;
+    if (!f) return; setError(''); setResult(null); setBusy('Opening your PDF…');
     try {
       const pdfjs = await loadPdfJs();
       const data = new Uint8Array(await f.arrayBuffer());
@@ -79,7 +79,7 @@ export function CompressPdf() {
         `${plural(doc.numPages, 'page')} · ${eff.label} (${eff.dpi} DPI)`,
         pdf.size < f.size
           ? `Done ✓ ${fmtKB(f.size)} → ${fmtKB(pdf.size)} — ${saved}% smaller`
-          : `Heads up: the result (${fmtKB(pdf.size)}) is not smaller than your original (${fmtKB(f.size)}). Your PDF was already lean — try the Smallest preset, or keep the original.`));
+          : `Warning: the result (${fmtKB(pdf.size)}) is not smaller than your original (${fmtKB(f.size)}). Your PDF was already lean — try the Smallest preset, or keep the original.`));
       setBusy('');
     } catch (err) {
       setBusy('');
@@ -112,14 +112,12 @@ export function CompressPdf() {
       <p className="note">{eff.blurb}</p>
       <div style={{ marginTop: 16 }}>
         <Dropzone title="Drop your PDF here" hint="Scanned or photo PDFs shrink the most. One PDF at a time."
-          accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={run} small="or drag & drop" />
+          accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={pick} small="or drag & drop" />
       </div>
-      {file && !busy && (
-        <p className="note">{file.name} · {fmtKB(file.size)}
-          {' '}— changed your mind on strength? Pick a preset, then{' '}
-          <button className="minibtn plain" onClick={() => run()}>Compress again</button>
-        </p>
-      )}
+      {file && !busy && (<>
+        <p className="note">{file.name} · {fmtKB(file.size)} — check the strength above, then press compress.</p>
+        <button className="btn" onClick={() => run()}>{result ? 'Compress again' : `Compress PDF (${eff.label})`}</button>
+      </>)}
       {busy && <p className="note">{busy}</p>}
       {error && <div className="err" role="alert">{error}</div>}
       <p className="note">Honest limit: pages are rebuilt as images, so text in the result cannot be selected or copied.
@@ -261,10 +259,10 @@ export function MergePdf() {
   return (
     <div className="panel">
       <h2>Merge PDF</h2>
-      <p className="sub">Add two or more PDFs, put them in order, download one file. Merged on your phone — photo stays on your phone, text stays text.</p>
+      <p className="sub">Add two or more PDFs, put them in order, download one file. Merged on your phone — your files stay on your phone, text stays text.</p>
       <div style={{ marginTop: 16 }}>
         <Dropzone multiple title="Drop your PDFs here" hint="Add as many as you like — reorder files with the arrows, or reorder individual pages below."
-          accept="application/pdf,.pdf" buttonLabel="Pick a PDFs" onFiles={add} small="or drag & drop" />
+          accept="application/pdf,.pdf" buttonLabel="Pick PDF files" onFiles={add} small="or drag & drop" />
       </div>
       {busy && <p className="note">{busy}</p>}
       {error && <div className="err" role="alert">{error}</div>}
@@ -400,7 +398,7 @@ export function SplitPdf() {
     <div className="panel">
       <h2>Split PDF</h2>
       <p className="sub">Take the pages you need out of a PDF — one range into a new PDF, several ranges as
-        separate files, or every page on its own. Split on your phone, photo stays on your phone.</p>
+        separate files, or every page on its own. Split on your phone, your file stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
         <Dropzone title="Drop your PDF here" hint="One PDF at a time."
           accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={load} small="or drag & drop" />
@@ -483,7 +481,7 @@ export function RotatePdf() {
     <div className="panel">
       <h2>Rotate PDF</h2>
       <p className="sub">Scanned sideways or upside down? Turn every page — or only the ones you pick —
-        upright again. Rotated on your phone, photo stays on your phone.</p>
+        upright again. Rotated on your phone, your file stays on your phone.</p>
       <div style={{ marginTop: 16 }}>
         <Dropzone title="Drop your PDF here" hint="One PDF at a time."
           accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={load} small="or drag & drop" />

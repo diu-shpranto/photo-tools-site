@@ -86,10 +86,13 @@ export function ImageToText() {
       }
     } catch (err) {
       setStatus('');
-      setOcrError(
-        'The OCR engine could not load or run on this device. First use downloads the engine and language data (a few MB), so check your connection and try again. '
-        + `(${err instanceof Error ? err.message : 'unknown error'})`.slice(0, 220),
-      );
+      const raw = err instanceof Error ? err.message : String(err);
+      const reason = /fetch|network|load|cdn|import/i.test(raw)
+        ? 'The OCR engine could not download — first use needs a few MB, so check your connection and try again.'
+        : /memory|allocation/i.test(raw)
+          ? 'Your phone ran out of memory reading this image. Try a smaller screenshot or crop it first.'
+          : `The OCR engine stopped: ${raw}`.slice(0, 240);
+      setOcrError(reason);
     } finally {
       setRunning(false); setProgress(0);
     }
@@ -144,7 +147,7 @@ export function ImageToText() {
       {running && (
         <div className="ocrprogress" role="status" aria-live="polite">
           <div className="bar"><i style={{ width: `${Math.max(4, progress)}%` }} /></div>
-          <p className="note">{status}{progress > 0 ? ` ${progress}%` : ''}</p>
+          <p className="note">{status} {progress}%</p>
         </div>
       )}
       <ErrorBox error={ocrError} />
@@ -179,7 +182,8 @@ interface DetectedBarcode { rawValue: string }
 interface BarcodeDetectorLike { detect: (source: ImageBitmap) => Promise<DetectedBarcode[]> }
 
 export function QrCodeGenerator() {
-  const [value, setValue] = useState('https://example.com/your-link');
+  const [value, setValue] = useState('');
+  const [sizeMode, setSizeMode] = useState<'preset' | 'custom'>('preset');
   const [size, setSize] = useState<number>(512);
   const [fg, setFg] = useState('#22201c');
   const [bg, setBg] = useState('#ffffff');
@@ -209,7 +213,7 @@ export function QrCodeGenerator() {
     } catch (err) {
       setDataUrl('');
       setQrError('Text is too long for one QR code. Make it short and try again. '
-        + `(${err instanceof Error ? err.message : 'unknown error'})`.slice(0, 160));
+        + `(${err instanceof Error ? err.message : 'code too dense'})`.slice(0, 160));
     }
   }, [value, size, fg, bg, level]);
 
@@ -253,20 +257,24 @@ export function QrCodeGenerator() {
       <div className="controls">
         <label className="field">Text or link
           <textarea rows={3} value={value} aria-label="QR text or link"
-            placeholder="https://your-link.example"
+            placeholder="Type your link or text — e.g. https://example.com/your-link"
             onChange={e => setValue(e.target.value)} />
         </label>
         <div className="row">
+          {sizeMode === 'preset' ? (
           <label className="field">Size
-            <select value={QR_SIZES.includes(size as typeof QR_SIZES[number]) ? size : 'custom'}
+            <select value={QR_SIZES.includes(size as typeof QR_SIZES[number]) ? size : 512}
               aria-label="QR size"
-              onChange={e => { if (e.target.value !== 'custom') setSize(+e.target.value); }}>
+              onChange={e => { if (e.target.value === 'custom') setSizeMode('custom'); else setSize(+e.target.value); }}>
               {QR_SIZES.map(s => <option key={s} value={s}>{s}×{s} px</option>)}
-              <option value="custom">Custom size</option>
+              <option value="custom">Custom size…</option>
             </select></label>
+          ) : (
           <label className="field">Custom size (px)
             <input type="number" min={64} max={4096} value={size || ''} aria-label="Custom QR size in pixels"
-              onChange={e => setSize(Math.max(64, Math.min(4096, +e.target.value || 64)))} /></label>
+              onChange={e => setSize(Math.max(64, Math.min(4096, +e.target.value || 64)))} />
+            <button type="button" className="minibtn plain" onClick={() => { setSizeMode('preset'); setSize(512); }}>Use preset sizes</button></label>
+          )}
           <label className="field">Error correction
             <select value={level} aria-label="Error correction" onChange={e => setLevel(e.target.value as 'M' | 'Q' | 'H')}>
               <option value="M">M — normal</option>
@@ -281,6 +289,12 @@ export function QrCodeGenerator() {
         {lowContrast && <p className="note">Code and background are the same colour — scanners will not see it. Keep the code dark on a light background.</p>}
       </div>
       <ErrorBox error={qrError} />
+      {!value.trim() && (
+        <div className="preview qrpreview">
+          <p className="note" style={{ marginTop: 0 }}>Type your link or text above — your QR code will appear here.</p>
+          <button className="btn" disabled>Download QR PNG</button>
+        </div>
+      )}
       {dataUrl && (
         <div className="preview qrpreview">
           <img src={dataUrl} alt="Generated QR code" style={{ width: 'min(280px, 100%)', height: 'auto' }} />

@@ -206,7 +206,7 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
             {CATEGORIES.map(cat => (
               <div key={cat.id}>
                 <h3>{cat.label}</h3>
-                {cat.tools.slice(0, 4).map(t => (
+                {cat.tools.map(t => (
                   <a key={t.href} href={t.href} onClick={() => setMenuOpen(false)}>{t.name}</a>
                 ))}
               </div>
@@ -226,11 +226,11 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
           <Logo />
           <p>Free photo and image tools. Your photo stays on your phone — nothing is uploaded.</p>
         </div>
-        {CATEGORIES.slice(0, 4).map(cat => (
+        {CATEGORIES.map(cat => (
           <nav key={cat.id} className="foot-col" aria-label={cat.label}>
             <h2>{cat.label}</h2>
             <ul>
-              {cat.tools.slice(0, 4).map(t => (
+              {cat.tools.map(t => (
                 <li key={t.href}><a href={t.href}>{t.name}</a></li>
               ))}
             </ul>
@@ -330,13 +330,26 @@ export function Dropzone({ title, hint, multiple, accept, buttonLabel, onFiles, 
         onClick={() => input.current?.click()}>{buttonLabel ?? (multiple ? 'Choose photos' : 'Choose photo')}</button>
       <input ref={input} type="file" accept={acceptList} multiple={multiple} hidden
         onChange={e => { pick(e.target.files); e.target.value = ''; }} />
-      <small>{small ?? (noPaste ? 'JPG, PNG, WebP or HEIC' : 'or drag & drop, or press Ctrl+V to paste')}</small>
+      <small>{small ?? (noPaste ? 'JPG, PNG, WebP or HEIC' : <>or drag &amp; drop<span className="paste-hint">, or press Ctrl+V to paste</span></>)}</small>
       {dropError && <div className="err" role="alert">{dropError}</div>}
     </div>
   );
 }
 
 /** Single-photo state with honest decode errors (HEIC converted on-device). */
+/* After an upload, bring the controls into view — same behaviour in
+ * every tool (some tools had their own scroll, others had none). */
+function scrollToControls() {
+  setTimeout(() => {
+    const el = document.querySelector<HTMLElement>(
+      'main .controls, main .preview, main .filelist, main .metapreview, main .regionwrap, main .cropstage');
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.top > window.innerHeight * 0.65 || r.bottom < 0)
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 90);
+}
+
 export function usePhoto() {
   const [photo, setPhoto] = useState<LoadedImage | null>(null);
   const [previewUrl, setPreviewUrl] = useState('');
@@ -353,6 +366,7 @@ export function usePhoto() {
       c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
       drawStretch(c.getContext('2d')!, img.bitmap, c.width, c.height);
       setPreviewUrl(c.toDataURL('image/jpeg', 0.85));
+      scrollToControls();
     } catch (err) {
       setPhoto(null); setPreviewUrl('');
       setError(err instanceof Error ? err.message : 'Sorry, this photo could not open. Try another photo.');
@@ -385,6 +399,7 @@ export function usePhotos() {
     }
     setItems(prev => [...prev, ...fresh]);
     setBusy('');
+    if (fresh.length) scrollToControls();
   }, []);
   const remove = useCallback((id: number) => setItems(prev => {
     prev.find(i => i.id === id)?.photo?.bitmap.close();
@@ -465,7 +480,7 @@ export function BeforeAfter({ compare, outSize, afterUrl, afterLabel }: {
 
 /** "Done ✓ safely under 100 KB · 72.8 KB · 92% smaller" confirmation line. */
 export function kbNote(blobSize: number, limitKB: number, originalSize?: number): string {
-  const exact = (blobSize / 1024).toFixed(1);
+  const exact = (blobSize / 1000).toFixed(1);
   const saved = originalSize && originalSize > blobSize
     ? ` · ${Math.round((1 - blobSize / originalSize) * 100)}% smaller than before` : '';
   return `Done ✓ Under ${limitKB} KB — size is ${exact} KB${saved}`;
@@ -649,7 +664,7 @@ export function CropStage({ photo, w, h, crop, setCrop, resetCrop, contain, clea
         const blob = kbLimit
           ? (await encodeUnderKB(rendered, kbLimit)).blob
           : await canvasToBlob(rendered, 'image/jpeg', 0.95);
-        if (!cancelled) setEstKB(blob.size / 1024);
+        if (!cancelled) setEstKB(blob.size / 1000);
       } catch { if (!cancelled) setEstKB(null); }
     }, 300);
     return () => { cancelled = true; clearTimeout(t); };

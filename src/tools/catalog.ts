@@ -24,7 +24,7 @@ export const CATEGORIES: ToolCategory[] = [
     tools: [
       { name: 'Photo + Signature', desc: 'Both in one go. One ZIP file.', href: '/job-photo-and-signature', tag: 'ZIP', keywords: 'চাকরি আবেদন ছবি স্বাক্ষর একসাথে teletalk bpsc ntrca form kit' },
       { name: 'Job Photo', desc: '300×300 · less than 100KB. For job forms.', href: '/job-photo-resizer', tag: '300×300', keywords: 'চাকরির ছবি 300x300 আবেদন teletalk bpsc bcs ntrca admission' },
-      { name: 'Signature', desc: '300×80 · less than 60KB. White back.', href: '/signature-resizer', tag: '300×80', keywords: 'স্বাক্ষর সই 300x80 signature white background' },
+      { name: 'Signature', desc: '300×80 · less than 60KB. White back.', href: '/signature-resizer', tag: '300×80', keywords: 'স্বাক্ষর সই 300x80 signature white paper' },
       { name: 'Passport Photo', desc: 'Right size + print sheet.', href: '/passport-size-photo-maker', tag: '45×55 mm', keywords: 'পাসপোর্ট ছবি passport visa print sheet 45x55' },
     ],
   },

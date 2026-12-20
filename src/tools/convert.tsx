@@ -39,6 +39,9 @@ export function FormatConvert({ fixed, title, hint }: { fixed?: Fmt; title: stri
         <Dropzone multiple title="Drop photos here" hint="Many photos at once on your phone — no queue, no account." onFiles={add} />
       </div>
       {busy && <p className="note">{busy}</p>}
+      {title.includes('HEIC') && items.some(i => /\.jpe?g$/i.test(i.file.name) || i.file.type === 'image/jpeg') && (
+        <p className="note" role="status">Note: one of these files is already JPG — it does not need converting, but converting it again does no harm.</p>
+      )}
       {out === 'image/png' && (
         <p className="note">Heads up: PNG files are usually much larger than JPG — often 5–10× the size.
           That is normal; PNG keeps every pixel exactly.</p>
@@ -106,6 +109,7 @@ export function ImageToPdf() {
   const [error, setError] = useState('');
   const [pageId, setPageId] = useState<string>('a4');
   const [customPage, setCustomPage] = useState({ w: 210, h: 297 });
+  const [marginMm, setMarginMm] = useState(10);
   const pageErr = pageId === 'custom' &&
     (!(customPage.w >= 30) || !(customPage.h >= 30) || customPage.w > 1000 || customPage.h > 1000)
     ? 'Custom page: width and height must be from 30 to 1000 mm.' : '';
@@ -128,7 +132,7 @@ export function ImageToPdf() {
         const blob = await canvasToBlob(c, 'image/jpeg', 0.92);
         jpegs.push({
           bytes: new Uint8Array(await blob.arrayBuffer()), width: c.width, height: c.height,
-          pageWidth: pageMm[0] * 72 / 25.4, pageHeight: pageMm[1] * 72 / 25.4, fit: true,
+          pageWidth: pageMm[0] * 72 / 25.4, pageHeight: pageMm[1] * 72 / 25.4, fit: true, marginPt: marginMm * 72 / 25.4,
         });
       }
       const pdf = await imagesToPdf(jpegs);
@@ -180,6 +184,27 @@ export function ImageToPdf() {
             </div>
           ))}
         </div>
+        <div className="controls">
+          <div className="customsize-label">Margin round each photo</div>
+          <div className="chips" style={{ marginTop: 0 }} role="group" aria-label="PDF margin">
+            {[0, 10, 20].map(m => (
+              <button key={m} className={'chip' + (marginMm === m ? ' on' : '')} onClick={() => setMarginMm(m)}>
+                {m === 0 ? 'No margin' : `${m} mm margin`}</button>
+            ))}
+          </div>
+          {items.find(i => i.photo)?.thumb && (
+            <div className="preview">
+              <div style={{ background: '#fff', border: '1px solid var(--line)', margin: '0 auto',
+                width: 'min(260px, 80%)', aspectRatio: `${pageMm[0]} / ${pageMm[1]}`,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                padding: `${marginMm / pageMm[0] * 100}%`, boxSizing: 'border-box' }}>
+                <img src={items.find(i => i.photo)!.thumb} alt="First page preview"
+                  style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+              </div>
+              <div className="meta">First page preview — {pageLabel}, {marginMm} mm margin. Every photo gets its own page like this.</div>
+            </div>
+          )}
+        </div>
         <div className="row" style={{ marginTop: 16 }}>
           <button className="btn" style={{ flex: 1, marginTop: 0 }} disabled={working || !!pageErr} onClick={run}>
             {working ? 'Building PDF…' : 'Make PDF'}
@@ -200,8 +225,9 @@ export function PdfToJpg() {
   const [error, setError] = useState('');
   const [fmt, setFmt] = useState<'image/jpeg' | 'image/png'>('image/jpeg');
   const [dpi, setDpi] = useState(144);
-  const run = async (files: File[]) => {
-    const file = files[0]; if (!file) return;
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const run = async () => {
+    const file = pdfFile; if (!file) return;
     setError(''); setPages([]); setBusy('Opening your PDF…');
     try {
       const pdfjs = await import('pdfjs-dist');
@@ -246,8 +272,12 @@ export function PdfToJpg() {
       </div>
       <div style={{ marginTop: 16 }}>
         <Dropzone title="Drop your PDF here" hint="One PDF at a time. Higher DPI = bigger, sharper page images."
-          accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={run} small="or drag & drop" />
+          accept="application/pdf,.pdf" buttonLabel="Pick a PDF" onFiles={files => { if (files[0]) { setPdfFile(files[0]); setPages([]); setError(''); } }} small="or drag & drop" />
       </div>
+      {pdfFile && !busy && (<>
+        <p className="note">{pdfFile.name} · {fmtKB(pdfFile.size)} — check format and DPI above, then convert.</p>
+        <button className="btn" onClick={run}>{pages.length ? 'Convert again' : `Convert PDF at ${dpi} DPI`}</button>
+      </>)}
       {busy && <p className="note">{busy}</p>}
       {error && <div className="err" role="alert">{error}</div>}
       {pages.length > 0 && (

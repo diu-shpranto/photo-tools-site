@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dropzone, usePhoto, ResultPreview, makeResult, PhotoMeta, ErrorBox,
-  CustomSizeFields, sizeError, type Result,
+  CustomSizeFields, sizeError, FocalControls, type Result,
 } from '../components';
 import {
   makeCanvas, canvasToBlob, drawCover, drawStretch, baseName, fmtKB, downloadBlob,
@@ -60,6 +60,10 @@ export function DpiConverter() {
       <h2>DPI &amp; print size</h2>
       <p className="sub">How big will this photo print? Convert pixels to inches or centimetres at any DPI —
         or drop a photo and download it as a JPG with the DPI written into the file.</p>
+      <div style={{ marginTop: 16 }}>
+        <Dropzone title="Put a photo here" hint="JPG, PNG, WebP or HEIC — pixels stay exactly as they are."
+          onFiles={load} />
+      </div>
       <div className="controls">
         <div className="chips" style={{ marginTop: 0 }} role="group" aria-label="DPI">
           {DPI_PRESETS.map(d => (
@@ -108,10 +112,6 @@ export function DpiConverter() {
         <p className="note">Honest limit: writing a DPI number into a file does not add pixels or sharpness.
           It only tells print software what physical size you intend. A small photo at 300 DPI still prints small.</p>
       </div>
-      <div style={{ marginTop: 20 }}>
-        <Dropzone title="Put a photo here" hint="JPG, PNG, WebP or HEIC — pixels stay exactly as they are."
-          onFiles={load} />
-      </div>
       {busy && <p className="note">{busy}</p>}
       <ErrorBox error={error} />
       {photo && (<>
@@ -149,6 +149,7 @@ export function ImageMetadata() {
   const [previewUrl, setPreviewUrl] = useState('');
   const [sections, setSections] = useState<MetaSection[]>([]);
   const [hasGps, setHasGps] = useState(false);
+  const [gps, setGps] = useState<{ lat: number; lon: number } | null>(null);
   const [hasMeta, setHasMeta] = useState(false);
   const [outFmt, setOutFmt] = useState<'image/jpeg' | 'image/png'>('image/jpeg');
   const [busy, setBusy] = useState('');
@@ -160,7 +161,7 @@ export function ImageMetadata() {
   const load = useCallback(async (files: File[]) => {
     const f = files[0]; if (!f) return;
     setFile(f); setResult(null); setError(''); setSections([]);
-    setHasGps(false); setHasMeta(false);
+    setHasGps(false); setHasMeta(false); setGps(null);
     setBusy('Reading photo info…');
     try {
       const img = await loadImageFile(f, f.name, setBusy);
@@ -218,7 +219,7 @@ export function ImageMetadata() {
       const lat = typeof t.latitude === 'number' ? t.latitude : null;
       const lon = typeof t.longitude === 'number' ? t.longitude : null;
       if (lat !== null && lon !== null) {
-        setHasGps(true);
+        setHasGps(true); setGps({ lat, lon });
         push('GPS', [{
           label: 'Location (GPS)', warn: true,
           value: `Present — ${lat.toFixed(4)}, ${lon.toFixed(4)}. Anyone you send the original file to can see where this was taken.`,
@@ -289,6 +290,15 @@ export function ImageMetadata() {
             <div className="meta">{photo.width}×{photo.height} px · {fmtKB(file.size)}
               {hasGps ? ' · location inside' : hasMeta ? ' · metadata inside' : ' · no metadata found'}</div>
           </div>
+        </div>
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className="btn" style={{ marginTop: 0 }} onClick={clean} disabled={!!busy}>
+            Remove metadata{hasGps ? ' (removes location too)' : ''}
+          </button>
+          {gps && (
+            <a className="btn ghost" style={{ marginTop: 0 }} target="_blank" rel="noreferrer"
+              href={`https://www.google.com/maps?q=${gps.lat},${gps.lon}`}>See GPS place on map</a>
+          )}
         </div>
         {sections.map(s => (
           <table className="spectable" key={s.title}>
@@ -425,7 +435,7 @@ export function AddBorder() {
       {photo && (<>
         <PhotoMeta photo={photo} />
         <div className="preview"><canvas ref={previewRef} style={{ maxWidth: '100%', height: 'auto' }} />
-          <div className="meta">Preview — output {outW}×{outH} px</div>
+          <div className="meta">Preview — output {outW}×{outH} px ({photo.width}×{photo.height} photo + {pad + border}px padding/border each side)</div>
         </div>
         <div className="controls">
           <div className="chips" style={{ marginTop: 0 }}>
@@ -481,6 +491,7 @@ const FAVICON_SNIPPET = `<link rel="icon" href="/favicon.ico" sizes="16x16 32x32
 export function FaviconGenerator() {
   const { photo, error, busy, load } = usePhoto();
   const [padPct, setPadPct] = useState(0);
+  const [fx, setFx] = useState(0.5); const [fy, setFy] = useState(0.5); const [zoom, setZoom] = useState(1);
   const [bg, setBg] = useState('');
   const [customSizes, setCustomSizes] = useState<number[]>([]);
   const [customSize, setCustomSize] = useState(96);
@@ -496,10 +507,10 @@ export function FaviconGenerator() {
     const inset = Math.round(size * padPct / 100);
     ctx.save();
     ctx.translate(inset, inset);
-    drawCover(ctx, photo!.bitmap, size - 2 * inset, size - 2 * inset);
+    drawCover(ctx, photo!.bitmap, size - 2 * inset, size - 2 * inset, fx, fy, zoom);
     ctx.restore();
     return canvasToBlob(c, 'image/png');
-  }, [photo, padPct, bg]);
+  }, [photo, padPct, bg, fx, fy, zoom]);
 
   useEffect(() => {
     if (!photo) { setPreviews([]); setIco(null); return; }
@@ -571,6 +582,9 @@ export function FaviconGenerator() {
       {photo && (<>
         <PhotoMeta photo={photo} />
         <div className="controls">
+          <p className="note" style={{ marginTop: 0 }}>Square crop: drag the sliders to choose which part of a
+            non-square logo stays in the icon — zoom in so the mark fills the square.</p>
+          <FocalControls fx={fx} fy={fy} zoom={zoom} setFx={setFx} setFy={setFy} setZoom={setZoom} />
           <div className="row">
             <label className="field">Padding — {padPct}%
               <input type="range" min={0} max={30} value={padPct} aria-label="Favicon padding"
@@ -682,7 +696,7 @@ export function BlurImage() {
   const { photo, error, busy, load } = usePhoto();
   const [mode, setMode] = useState<'blur' | 'pixelate'>('pixelate');
   const [strength, setStrength] = useState(24);
-  const [areaMode, setAreaMode] = useState(false);
+  const [areaMode, setAreaMode] = useState(true);
   const [region, setRegion] = useState<Region | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [working, setWorking] = useState(false);
@@ -696,8 +710,11 @@ export function BlurImage() {
     const canvas = previewRef.current;
     if (!canvas || !photo) return;
     const t = setTimeout(() => {
-      const rendered = renderObscured(photo, mode, strength, areaMode ? region : null,
-        Math.min(1, 640 / photo.width));
+      const scale = Math.min(1, 640 / photo.width);
+      const rendered = areaMode && !region
+        ? (() => { const [c, ctx] = makeCanvas(photo.width * scale, photo.height * scale);
+            ctx.drawImage(photo.bitmap, 0, 0, c.width, c.height); return c; })()
+        : renderObscured(photo, mode, strength, areaMode ? region : null, scale);
       canvas.width = rendered.width; canvas.height = rendered.height;
       canvas.getContext('2d')!.drawImage(rendered, 0, 0);
     }, 60);
@@ -767,7 +784,7 @@ export function BlurImage() {
           {areaMode
             ? region && region.w > 0.01
               ? `Area selected: ${Math.round(region.w * photo.width)}×${Math.round(region.h * photo.height)} px. Drag again to redo it.`
-              : 'Drag on the photo. Draw a box on the part to hide.'
+              : 'This is your original photo — nothing hidden yet. Drag on the photo to draw a box on the part to hide.'
             : 'Full photo will be covered. Use “Select area” to hide one part.'}
         </p>
         <div className="controls">
@@ -788,7 +805,7 @@ export function BlurImage() {
           <p className="note">For anything truly sensitive use strong pixelate. A light blur can sometimes be
             partially sharpened back by software — pixels that are gone cannot.</p>
           <button className="btn" disabled={working || (areaMode && (!region || region.w < 0.01))} onClick={run}>
-            {working ? 'Working…' : areaMode && (!region || region.w < 0.01) ? 'Draw a box first' : `Apply ${mode} & download-ready`}
+            {working ? 'Working…' : areaMode && (!region || region.w < 0.01) ? 'Draw a box first' : `Make ${mode === 'blur' ? 'blurred' : 'pixelated'} photo`}
           </button>
         </div>
       </>)}
@@ -867,7 +884,7 @@ export function BrightnessContrast() {
           {slider('Saturation', saturation, setSaturation)}
           <div className="row">
             <button className="btn" style={{ marginTop: 0, flex: 1 }} disabled={working} onClick={run}>
-              {working ? 'Working…' : 'Apply & download-ready'}
+              {working ? 'Working…' : 'Make photo'}
             </button>
             <button className="minibtn plain" onClick={reset}>Reset</button>
           </div>

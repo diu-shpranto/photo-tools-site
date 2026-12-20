@@ -47,6 +47,7 @@ export function Passport() {
   const { photo, previewUrl, error, busy, load } = usePhoto();
   const [sizeId, setSizeId] = useState('45x55');
   const [custom, setCustom] = useState({ w: 413, h: 531, kb: 100, useKb: false });
+  const [kbLimit, setKbLimit] = useState({ use: false, kb: 100 });
   const [copies, setCopies] = useState<number | 'custom'>(4);
   const [customCopies, setCustomCopies] = useState(5);
   const [single, setSingle] = useState<Result | null>(null);
@@ -57,8 +58,8 @@ export function Passport() {
   const size = PASSPORT_SIZES.find(s => s.id === sizeId) ?? PASSPORT_SIZES[0];
   const pw0 = isCustom ? Math.min(8000, Math.max(10, custom.w || 10)) : mmToPx(size.mm[0]);
   const ph0 = isCustom ? Math.min(8000, Math.max(10, custom.h || 10)) : mmToPx(size.mm[1]);
-  const customErr = isCustom
-    ? (sizeError(custom.w, custom.h) || (custom.useKb ? kbError(custom.kb) : '')) : '';
+  const customErr = (isCustom ? sizeError(custom.w, custom.h) : '')
+    || (kbLimit.use ? kbError(kbLimit.kb) : '');
   const n = copies === 'custom' ? customCopies : copies;
   const copiesErr = copies === 'custom' && (!Number.isFinite(customCopies) || customCopies < 1 || customCopies > 50)
     ? 'Copies: type a number from 1 to 50.' : '';
@@ -86,14 +87,14 @@ export function Passport() {
     try {
       const pw = pw0, ph = ph0;
       const c = renderCropCanvas(photo, pw, ph, crop);
-      const blob = isCustom && custom.useKb
-        ? (await encodeUnderKB(c, custom.kb)).blob
+      const blob = kbLimit.use
+        ? (await encodeUnderKB(c, kbLimit.kb)).blob
         : await canvasToBlob(c, 'image/jpeg', 0.95);
       setSingle(makeResult(blob,
         isCustom ? `passport-custom-${pw}x${ph}.jpg` : `passport-${sizeId}.jpg`,
         isCustom
-          ? `Custom size · ${pw}×${ph} px${custom.useKb ? `, under ${custom.kb}KB` : ''}`
-          : `${size.label} · ${pw}×${ph} px at 300 DPI`, undefined,
+          ? `Custom size · ${pw}×${ph} px${kbLimit.use ? `, under ${kbLimit.kb}KB` : ''}`
+          : `${size.label} · ${pw}×${ph} px at 300 DPI${kbLimit.use ? `, under ${kbLimit.kb}KB` : ''}`, undefined,
         { origW: photo.width, origH: photo.height, origSize: photo.size, outW: pw, outH: ph, beforeUrl: previewUrl || undefined }));
       if (n < 2) { setSheet(null); return; }
       const [sc, sctx] = makeCanvas(SHEET_W, SHEET_H);
@@ -125,16 +126,21 @@ export function Passport() {
           <p className="note">{isCustom
             ? 'Your office asks a different px size? Type width and height here.'
             : size.note}</p>
-          {isCustom && (<>
-            <CustomSizeFields w={custom.w} h={custom.h} kb={custom.kb} kbDisabled={!custom.useKb}
+          {isCustom && (
+            <CustomSizeFields w={custom.w} h={custom.h}
               onW={v => setCustom(c => ({ ...c, w: v }))}
-              onH={v => setCustom(c => ({ ...c, h: v }))}
-              onKb={v => setCustom(c => ({ ...c, kb: v }))} />
-            <label className="check"><input type="checkbox" checked={custom.useKb}
-              onChange={e => setCustom(c => ({ ...c, useKb: e.target.checked }))} />
-              Keep file under KB limit</label>
-            <ErrorBox error={customErr} />
-          </>)}
+              onH={v => setCustom(c => ({ ...c, h: v }))} />
+          )}
+          <div className="row">
+            <label className="check"><input type="checkbox" checked={kbLimit.use}
+              onChange={e => setKbLimit(k => ({ ...k, use: e.target.checked }))} />
+              Keep single photo under KB limit (online forms)</label>
+            <label className="field">Max size (KB)
+              <input type="number" min={5} max={10240} value={kbLimit.kb || ''} disabled={!kbLimit.use}
+                aria-label="Passport max size in KB"
+                onChange={e => setKbLimit(k => ({ ...k, kb: +e.target.value }))} /></label>
+          </div>
+          <ErrorBox error={customErr} />
         </div>
         <CropStage photo={photo} w={pw0} h={ph0} crop={crop} setCrop={setCrop} resetCrop={resetCrop}
           previewUrl={previewUrl} badge={isCustom ? `Custom ${pw0}×${ph0}` : `${size.label} · 300 DPI`} />
@@ -328,7 +334,7 @@ export function Rotate() {
           <ErrorBox error={angleErr} />
           <p className="note">Rotation: {norm}°{flipH ? ' · flipped ↔' : ''}{flipV ? ' · flipped ↕' : ''}
             {' '}· output {outW}×{outH} px{norm % 90 !== 0 ? ' (white corners where the photo turns)' : ''}</p>
-          <button className="btn" disabled={working || !!angleErr} onClick={run}>{working ? 'Working…' : 'Apply & download-ready'}</button>
+          <button className="btn" disabled={working || !!angleErr} onClick={run}>{working ? 'Working…' : 'Make photo'}</button>
         </div>
       </>)}
       {result && <ResultPreview result={result} />}
@@ -445,7 +451,7 @@ export function TextTool({ mode: initialMode }: { mode: 'watermark' | 'text' }) 
           {mode === 'watermark' && (
             <label className="check"><input type="checkbox" checked={tile} onChange={e => setTile(e.target.checked)} /> Tile it diagonally across the whole photo</label>
           )}
-          <button className="btn" disabled={working} onClick={run}>{working ? 'Working…' : mode === 'watermark' ? 'Add watermark' : 'Add text'}</button>
+          <button className="btn" disabled={working || !text.trim()} onClick={run}>{working ? 'Working…' : !text.trim() ? 'Type text first' : mode === 'watermark' ? 'Add watermark' : 'Add text'}</button>
         </div>
       </>)}
       {result && <ResultPreview result={result} />}
@@ -456,7 +462,7 @@ export function TextTool({ mode: initialMode }: { mode: 'watermark' | 'text' }) 
 /** Collage: side-by-side or grid from 2–6 photos. */
 export function Collage() {
   const { items, busy, add, remove, move, clear } = usePhotos();
-  const [layout, setLayout] = useState<'side' | 'grid' | 'custom'>('side');
+  const [layout, setLayout] = useState<'side' | 'grid' | 'custom'>('grid');
   const [columns, setColumns] = useState(3);
   const [cellSize, setCellSize] = useState(800);
   const [gap, setGap] = useState(16);
@@ -539,12 +545,14 @@ export function Collage() {
                 <div className="name">{item.file.name}</div>
                 <div className="meta">{item.error ?? (item.photo ? `${item.photo.width}×${item.photo.height}` : '')}</div>
               </div>
-              <button className="minibtn plain" aria-label={`Move ${item.file.name} up`}
-                onClick={() => move(item.id, -1)}>↑</button>
-              <button className="minibtn plain" aria-label={`Move ${item.file.name} down`}
-                onClick={() => move(item.id, 1)}>↓</button>
-              <button className="minibtn plain" aria-label={`Remove ${item.file.name}`}
-                onClick={() => remove(item.id)}>✕</button>
+              <div className="rowbtns">
+                <button className="minibtn plain" aria-label={`Move ${item.file.name} up`}
+                  onClick={() => move(item.id, -1)}>↑</button>
+                <button className="minibtn plain" aria-label={`Move ${item.file.name} down`}
+                  onClick={() => move(item.id, 1)}>↓</button>
+                <button className="minibtn plain" aria-label={`Remove ${item.file.name}`}
+                  onClick={() => remove(item.id)}>✕</button>
+              </div>
             </div>
           ))}
         </div>
@@ -591,13 +599,15 @@ export function Collage() {
 }
 
 const SOCIAL: [string, number, number][] = [
-  ['Facebook cover 820×312', 820, 312],
+  ['Facebook cover 851×315', 851, 315],
   ['Facebook profile 720×720', 720, 720],
   ['Facebook post 1200×630', 1200, 630],
+  ['Facebook portrait 1080×1350', 1080, 1350],
   ['YouTube thumbnail 1280×720', 1280, 720],
   ['YouTube banner 2560×1440', 2560, 1440],
   ['Instagram post 1080×1080', 1080, 1080],
   ['Instagram portrait 1080×1350', 1080, 1350],
+  ['Instagram tall 1080×1440', 1080, 1440],
   ['Instagram story 1080×1920', 1080, 1920],
 ];
 

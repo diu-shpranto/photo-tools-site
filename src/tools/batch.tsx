@@ -66,7 +66,7 @@ async function processOne(
 /** Batch resize / exact-KB / convert with per-file results + ZIP download. */
 export function BatchResizer() {
   const { items, busy, add, remove, clear } = usePhotos();
-  const [mode, setMode] = useState<Mode>('resize');
+  const [mode, setMode] = useState<Mode>('exactkb');
   const [w, setW] = useState(300); const [h, setH] = useState(300);
   const [fit, setFit] = useState<Fit>('fill');
   const [kb, setKb] = useState(100);
@@ -256,8 +256,8 @@ export function BatchResizer() {
               <div className="bar"><i style={{ width: `${Math.round(progress.done / progress.total * 100)}%` }} /></div>
               <p className="note" style={{ marginTop: 6 }} role="status">
                 {working
-                  ? `Processing ${Math.min(progress.done + 1, progress.total)} of ${progress.total} photos…`
-                  : `Processed ${progress.done} of ${progress.total} photos${failedIds.length ? ` · ${plural(failedIds.length, 'photo')} failed` : ''}`}
+                  ? `Processing ${Math.min(progress.done + 1, progress.total)} of ${progress.total} ${progress.total === 1 ? 'photo' : 'photos'}…`
+                  : `Processed ${progress.done} of ${progress.total} ${progress.total === 1 ? 'photo' : 'photos'}${failedIds.length ? ` · ${plural(failedIds.length, 'photo')} failed` : ''}`}
               </p>
             </div>
           )}

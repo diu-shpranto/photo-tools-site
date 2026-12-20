@@ -161,7 +161,7 @@ await clickBtn('Resize photo'); await page.waitForTimeout(800);
 {
   const { name, bytes } = await downloadAfter(() => clickBtn('Download'));
   const [w, h] = jpgDims(bytes);
-  check('hero resize 300×300 <100KB', w === 300 && h === 300 && bytes.length <= 100 * 1024, `${name} ${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
+  check('hero resize 300×300 <100KB', w === 300 && h === 300 && bytes.length <= 100 * 1000, `${name} ${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
 }
 // job photo
 await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`);
@@ -169,7 +169,7 @@ await clickBtn('Make 300×300'); await page.waitForTimeout(800);
 {
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
   const [w, h] = jpgDims(bytes);
-  check('job photo 300×300 <100KB', w === 300 && h === 300 && bytes.length <= 100 * 1024, `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
+  check('job photo 300×300 <100KB', w === 300 && h === 300 && bytes.length <= 100 * 1000, `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
 }
 // signature
 await goto('/signature-resizer'); await upload(`${T}/signature.jpg`);
@@ -177,7 +177,7 @@ await clickBtn('Make 300×80'); await page.waitForTimeout(800);
 {
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
   const [w, h] = jpgDims(bytes);
-  check('signature 300×80 <60KB', w === 300 && h === 80 && bytes.length <= 60 * 1024, `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
+  check('signature 300×80 <60KB', w === 300 && h === 80 && bytes.length <= 60 * 1000, `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
 }
 // exact KB 100 and 20
 for (const kb of [100, 20]) {
@@ -185,7 +185,7 @@ for (const kb of [100, 20]) {
   await clickBtn(`Compress under ${kb}KB`); await page.waitForTimeout(1500);
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
   const [w, h] = jpgDims(bytes);
-  check(`compress ≤${kb}KB`, isJpg(bytes) && bytes.length <= kb * 1024, `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB (from 927KB)`);
+  check(`compress ≤${kb}KB`, isJpg(bytes) && bytes.length <= kb * 1000, `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB (from 927KB)`);
 }
 // passport single + sheet
 await goto('/passport-size-photo-maker'); await upload(`${T}/photo.jpg`);
@@ -233,6 +233,7 @@ await clickBtn('Make PDF'); await page.waitForTimeout(800);
 }
 // pdf->jpg
 await goto('/pdf-to-jpg'); await upload(`${T}/doc.pdf`);
+await clickBtn('Convert PDF');
 await page.waitForSelector('.filerow', { timeout: 30000 });
 {
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
@@ -263,7 +264,7 @@ await clickBtn('Make collage'); await page.waitForTimeout(800);
 {
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
   const [w, h] = jpgDims(bytes);
-  check('collage side-by-side', isJpg(bytes) && w === 2 * 800 + 3 * 16 && h === 800 + 2 * 16, `${w}×${h}`);
+  check('collage default grid', isJpg(bytes) && w === 2 * 800 + 3 * 16 && h === 800 + 2 * 16, `${w}×${h}`);
 }
 // compressor batch (for screenshot too)
 await goto('/image-compressor');
@@ -367,7 +368,7 @@ await goto('/job-photo-resizer'); await upload(`${T}/photo.jpg`); await page.wai
   await clickBtn('Make 300×300'); await page.waitForTimeout(800);
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
   const [w, h] = jpgDims(bytes);
-  check('job photo exact spec after crop interactions', w === 300 && h === 300 && bytes.length <= 100 * 1024,
+  check('job photo exact spec after crop interactions', w === 300 && h === 300 && bytes.length <= 100 * 1000,
     `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
 }
 await goto('/signature-resizer'); await upload(`${T}/signature.jpg`); await page.waitForTimeout(700);
@@ -463,9 +464,9 @@ await goto('/job-photo-and-signature');
   const sigEntry = entries.find(e => e.ename.includes('signature'));
   const [pw, ph] = photoEntry ? jpgDims(photoEntry.data) : [0, 0];
   const [sw, sh] = sigEntry ? jpgDims(sigEntry.data) : [0, 0];
-  check('combined ZIP photo exact spec', !!photoEntry && pw === 300 && ph === 300 && photoEntry.data.length <= 100 * 1024,
+  check('combined ZIP photo exact spec', !!photoEntry && pw === 300 && ph === 300 && photoEntry.data.length <= 100 * 1000,
     `${name} ${photoEntry?.ename} ${pw}×${ph} ${((photoEntry?.data.length ?? 0) / 1024).toFixed(1)}KB`);
-  check('combined ZIP signature exact spec', !!sigEntry && sw === 300 && sh === 80 && sigEntry.data.length <= 60 * 1024,
+  check('combined ZIP signature exact spec', !!sigEntry && sw === 300 && sh === 80 && sigEntry.data.length <= 60 * 1000,
     `${sigEntry?.ename} ${sw}×${sh} ${((sigEntry?.data.length ?? 0) / 1024).toFixed(1)}KB`);
   check('combined ZIP has end-of-central-directory', bytes.includes(Buffer.from([0x50, 0x4b, 0x05, 0x06])));
 }
@@ -574,6 +575,9 @@ for (const path of ['/image-to-text', '/qr-code-generator']) {
   await goto('/compress-pdf');
   await clickBtn('Smallest');
   await page.setInputFiles('input[type=file]', `${T}/big-scan.pdf`);
+  await page.waitForTimeout(500);
+  check('compress pdf does not auto-run', !(await page.evaluate(() => document.body.innerText.includes('Download'))));
+  await clickBtn('Compress PDF');
   await page.waitForFunction(() => document.body.innerText.includes('smaller'), null, { timeout: 60000 });
   const { name, bytes } = await downloadAfter(() => clickBtn('Download'));
   check('compress pdf shrinks big scan', name.endsWith('.pdf') && bytes.toString('ascii', 0, 4) === '%PDF' && bytes.length < orig,
@@ -581,6 +585,7 @@ for (const path of ['/image-to-text', '/qr-code-generator']) {
   writeFileSync(`${T}/compressed-out.pdf`, bytes);
   await goto('/pdf-to-jpg');
   await page.setInputFiles('input[type=file]', `${T}/compressed-out.pdf`);
+  await clickBtn('Convert PDF');
   await page.waitForFunction(() => document.querySelectorAll('.filerow').length >= 2, null, { timeout: 60000 });
   const rows = await page.locator('.filerow').count();
   check('compressed pdf keeps 2 pages', rows === 2, `rows=${rows}`);
@@ -597,6 +602,7 @@ for (const path of ['/image-to-text', '/qr-code-generator']) {
   writeFileSync(`${T}/merged-out.pdf`, bytes);
   await goto('/pdf-to-jpg');
   await page.setInputFiles('input[type=file]', `${T}/merged-out.pdf`);
+  await clickBtn('Convert PDF');
   await page.waitForFunction(() => document.querySelectorAll('.filerow').length >= 3, null, { timeout: 90000 });
   const rows = await page.locator('.filerow').count();
   check('merged pdf has 1+2=3 pages', rows === 3, `rows=${rows}`);
@@ -657,6 +663,9 @@ await goto('/');
 await goto('/batch-image-resizer');
 await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`, `${T}/photo.png`]);
 await page.waitForTimeout(1500);
+check('batch default mode is Exact KB (no crop)', await page.evaluate(() =>
+  [...document.querySelectorAll('.chip.on')].some(c => c.textContent.trim() === 'Exact KB')));
+await clickBtn('Resize to px');
 await clickBtn('Process 3 photos');
 await page.waitForFunction(() => document.body.innerText.includes('Batch total:'), null, { timeout: 60000 });
 {
@@ -679,7 +688,7 @@ await page.waitForFunction(() => document.body.innerText.includes('Batch total:'
   check('batch ZIP has 3 files, all 300×300 under 100KB',
     name.endsWith('.zip') && entries.length === 3
     && dims.every(([w, h]) => w === 300 && h === 300)
-    && entries.every(e => e.data.length <= 100 * 1024),
+    && entries.every(e => e.data.length <= 100 * 1000),
     `${name} entries=${entries.map(e => e.ename).join(',')} dims=${JSON.stringify(dims)}`);
 }
 // batch exact-KB mode
@@ -741,6 +750,7 @@ await clickBtn('Make 300×300'); await page.waitForTimeout(900);
 }
 // hero fit / fill / stretch: exact 400x200 out, fit has white bars, fill does not
 await goto('/'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
+await clickBtn('Custom size'); await page.waitForTimeout(300);
 {
   const setPx = async (label, v) => {
     const input = page.locator('label.field', { hasText: label }).locator('input').first();
@@ -777,7 +787,7 @@ await goto('/compress-image-to-200kb'); await upload(`${T}/photo.jpg`);
 await clickBtn('Compress under 200KB'); await page.waitForTimeout(1500);
 {
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
-  check('compress ≤200KB', isJpg(bytes) && bytes.length <= 200 * 1024, `${(bytes.length / 1024).toFixed(1)}KB`);
+  check('compress ≤200KB', isJpg(bytes) && bytes.length <= 200 * 1000, `${(bytes.length / 1024).toFixed(1)}KB`);
   const chips = await page.locator('.chips a.chip').count();
   check('exact-KB preset chips 20/50/100/200/500', chips >= 5, `chips=${chips}`);
 }
@@ -895,6 +905,7 @@ await clickBtn('Extract as one PDF'); await page.waitForTimeout(900);
   writeFileSync(`${T}/split-out.pdf`, bytes);
   await goto('/pdf-to-jpg');
   await page.setInputFiles('input[type=file]', `${T}/split-out.pdf`);
+  await clickBtn('Convert PDF');
   await page.waitForFunction(() => document.querySelectorAll('.filerow').length >= 1, null, { timeout: 60000 });
   await page.waitForTimeout(1200);
   const rows = await page.locator('.filerow').count();
@@ -933,6 +944,7 @@ await clickBtn('Rotate all pages 90°'); await page.waitForTimeout(900);
   writeFileSync(`${T}/rotated-out.pdf`, bytes);
   await goto('/pdf-to-jpg');
   await page.setInputFiles('input[type=file]', `${T}/rotated-out.pdf`);
+  await clickBtn('Convert PDF');
   await page.waitForSelector('.filerow', { timeout: 60000 });
   const dl = await downloadAfter(() => clickBtn('Download'));
   const [w, h] = jpgDims(dl.bytes);
@@ -960,6 +972,7 @@ await page.waitForFunction(() => document.querySelectorAll('.thumbcard').length 
   writeFileSync(`${T}/reordered-out.pdf`, bytes);
   await goto('/pdf-to-jpg');
   await page.setInputFiles('input[type=file]', `${T}/reordered-out.pdf`);
+  await clickBtn('Convert PDF');
   await page.waitForFunction(() => document.querySelectorAll('.filerow').length >= 3, null, { timeout: 90000 });
   const rows = await page.locator('.filerow').count();
   check('reordered merge keeps 3 pages', rows === 3, `rows=${rows}`);
@@ -1017,7 +1030,8 @@ const imgStats = b64 => page.evaluate(async b64 => {
 const origStats = await imgStats(readFileSync(`${T}/photo.jpg`).toString('base64'));
 // blur/pixelate whole image: detail (stddev) must drop hard
 await goto('/blur-image'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(900);
-await clickBtn('Apply pixelate'); await page.waitForTimeout(1200);
+await clickBtn('Whole image'); await page.waitForTimeout(300);
+await clickBtn('Make pixelated photo'); await page.waitForTimeout(1200);
 {
   const { bytes } = await downloadAfter(() => page.getByRole('button', { name: /Download photo-pixelated/ }).click());
   const st = await imgStats(bytes.toString('base64'));
@@ -1039,7 +1053,7 @@ await clickBtn('Select area'); await page.waitForTimeout(400);
   const status = await page.locator('.note[role=status]').textContent();
   check('blur region drag selects area', /Area selected: \d+×\d+ px/.test(status ?? ''), (status ?? '').trim());
   await clickBtn('Blur'); await page.waitForTimeout(400);
-  await clickBtn('Apply blur'); await page.waitForTimeout(1200);
+  await clickBtn('Make blurred photo'); await page.waitForTimeout(1200);
   const { bytes } = await downloadAfter(() => page.getByRole('button', { name: /Download photo-blurred/ }).click());
   const [w, h] = jpgDims(bytes);
   check('blur selected area downloads full-size JPG', isJpg(bytes) && w === 1600 && h === 1200, `${w}x${h}`);
@@ -1054,7 +1068,7 @@ await page.evaluate(() => {
   el.dispatchEvent(new Event('change', { bubbles: true }));
 });
 await page.waitForTimeout(600);
-await clickBtn('Apply & download-ready'); await page.waitForTimeout(1200);
+await clickBtn('Make photo'); await page.waitForTimeout(1200);
 {
   const { bytes } = await downloadAfter(() => page.getByRole('button', { name: /Download photo-edited/ }).click());
   const st = await imgStats(bytes.toString('base64'));
@@ -1173,6 +1187,7 @@ await mobile.screenshot({ path: join(root, 'screenshots/feature2-qr-mobile.png')
 // feature3 screenshots: compress result, merge list
 await goto('/compress-pdf');
 await page.setInputFiles('input[type=file]', `${T}/big-scan.pdf`);
+await clickBtn('Compress PDF');
 await page.waitForFunction(() => document.body.innerText.includes('smaller'), null, { timeout: 60000 });
 await page.evaluate(() => window.scrollTo(0, 0));
 await page.screenshot({ path: join(root, 'screenshots/feature3-compress-pdf-desktop.png') });
@@ -1198,6 +1213,9 @@ await mobile.screenshot({ path: join(root, 'screenshots/phase12-home-mobile.png'
 await goto('/batch-image-resizer');
 await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`, `${T}/signature.jpg`, `${T}/photo.png`]);
 await page.waitForTimeout(1500);
+check('batch default mode is Exact KB (no crop)', await page.evaluate(() =>
+  [...document.querySelectorAll('.chip.on')].some(c => c.textContent.trim() === 'Exact KB')));
+await clickBtn('Resize to px');
 await clickBtn('Process 3 photos');
 await page.waitForFunction(() => document.body.innerText.includes('Batch total:'), null, { timeout: 60000 });
 await page.evaluate(() => window.scrollTo(0, 0));
@@ -1422,12 +1440,15 @@ await clickBtn('Make 300×300'); await page.waitForTimeout(900);
 }
 // settings persist + reset (hero resizer width)
 await goto('/'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
+await clickBtn('Custom size'); await page.waitForTimeout(300);
 {
   const width = page.locator('label.field', { hasText: 'Width (px)' }).locator('input').first();
   await width.fill('450'); await page.waitForTimeout(400);
   await goto('/'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(700);
+  await clickBtn('Custom size'); await page.waitForTimeout(300);
   const kept = await page.locator('label.field', { hasText: 'Width (px)' }).locator('input').first().inputValue();
   await clickBtn('Reset settings'); await page.waitForTimeout(300);
+  await clickBtn('Custom size'); await page.waitForTimeout(300);
   const reset = await page.locator('label.field', { hasText: 'Width (px)' }).locator('input').first().inputValue();
   check('cleanup: hero settings remembered + reset works',
     kept === '450' && reset === '300', `kept=${kept} reset=${reset}`);
@@ -1525,7 +1546,7 @@ await upload(`${T}/photo.jpg`);
 await clickBtn('Compress under 75KB'); await page.waitForTimeout(1500);
 {
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
-  check('exact-KB custom 75KB output under', isJpg(bytes) && bytes.length <= 75 * 1024,
+  check('exact-KB custom 75KB output under', isJpg(bytes) && bytes.length <= 75 * 1000,
     `${(bytes.length / 1024).toFixed(1)}KB`);
 }
 
@@ -1540,13 +1561,15 @@ await clickBtn('Make 250×250'); await page.waitForTimeout(800);
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
   const [w, h] = jpgDims(bytes);
   check('job photo custom size 250×250 <80KB',
-    w === 250 && h === 250 && bytes.length <= 80 * 1024,
+    w === 250 && h === 250 && bytes.length <= 80 * 1000,
     `${w}×${h} ${(bytes.length / 1024).toFixed(1)}KB`);
 }
 
 await mobile.goto(base + '/', { waitUntil: 'networkidle' });
 await mobile.setInputFiles('input[type=file]', `${T}/photo.jpg`);
 await mobile.waitForTimeout(800);
+await mobile.getByRole('button', { name: 'Custom size' }).first().click();
+await mobile.waitForTimeout(300);
 await mobile.evaluate(() => document.querySelector('.customsize')?.scrollIntoView({ block: 'center' }));
 await mobile.waitForTimeout(400);
 {
@@ -1721,7 +1744,7 @@ await clickBtn('Compress under 75KB'); await page.waitForTimeout(1500);
 {
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
   check('Custom KB page: 75KB output under target',
-    isJpg(bytes) && bytes.length <= 75 * 1024, `${(bytes.length / 1024).toFixed(1)}KB`);
+    isJpg(bytes) && bytes.length <= 75 * 1000, `${(bytes.length / 1024).toFixed(1)}KB`);
 }
 
 // Image Upscaler card + 300x300 -> 600x600 exact
@@ -1878,7 +1901,7 @@ await mobile.screenshot({ path: join(root, 'screenshots/passport-copies-mobile.p
 // QR size, PDF compress DPI, PDF-to-JPG DPI, image-to-PDF page size
 await goto('/rotate-image'); await upload(`${T}/photo.jpg`);
 await page.getByLabel('Custom angle number').fill('30'); await page.waitForTimeout(300);
-await clickBtn('Apply & download-ready'); await page.waitForTimeout(900);
+await clickBtn('Make photo'); await page.waitForTimeout(900);
 {
   const { bytes } = await downloadAfter(() =>
     page.getByRole('button', { name: /Download .*rotated/ }).click());
@@ -1948,7 +1971,8 @@ await goto('/add-watermark'); await upload(`${T}/photo.jpg`);
 }
 await goto('/blur-image'); await upload(`${T}/photo.jpg`);
 await page.getByLabel('Custom strength in pixels').fill('120'); await page.waitForTimeout(400);
-await clickBtn('Apply pixelate'); await page.waitForTimeout(900);
+await clickBtn('Whole image'); await page.waitForTimeout(300);
+await clickBtn('Make pixelated photo'); await page.waitForTimeout(900);
 {
   const { bytes } = await downloadAfter(() =>
     page.getByRole('button', { name: /Download .*pixelated/ }).click());
@@ -1977,6 +2001,8 @@ await page.waitForFunction(() =>
   check('favicon custom size 96 added', has96);
 }
 await goto('/qr-code-generator');
+await page.locator('textarea[aria-label="QR text or link"]').fill('https://example.com/size-test');
+await page.getByLabel('QR size').selectOption('custom');
 await page.getByLabel('Custom QR size in pixels').fill('384');
 await page.waitForTimeout(900);
 {
@@ -1987,7 +2013,7 @@ await goto('/compress-pdf');
 await clickBtn('Custom');
 await page.getByLabel('Custom PDF DPI').fill('90');
 await page.getByLabel('Custom PDF JPG quality percent').fill('60');
-await upload(`${T}/doc.pdf`); await page.waitForTimeout(2500);
+await upload(`${T}/doc.pdf`); await clickBtn('Compress PDF'); await page.waitForTimeout(2500);
 {
   const meta = await page.locator('.preview .meta').first().textContent().catch(() => '');
   check('compress PDF custom DPI 90', (meta ?? '').includes('Custom (90 DPI)'), (meta ?? '').trim());
@@ -1995,6 +2021,7 @@ await upload(`${T}/doc.pdf`); await page.waitForTimeout(2500);
 await goto('/pdf-to-jpg');
 await page.getByLabel('Custom render DPI').fill('72');
 await upload(`${T}/doc.pdf`);
+await clickBtn('Convert PDF');
 await page.waitForSelector('.filerow', { timeout: 30000 });
 {
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
@@ -2029,7 +2056,7 @@ await mobile.waitForTimeout(400);
     return {
       present: !!f,
       centered: f ? getComputedStyle(f).backgroundColor === 'rgb(12, 70, 54)'
-        && f.querySelectorAll('.foot-col').length === 4 : false,
+        && f.querySelectorAll('.foot-col').length === 5 : false,
       links,
       copy: f?.querySelector('.foot-copy')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
       bigword: f?.querySelector('.foot-bigword')?.textContent.trim() ?? '',
@@ -2108,6 +2135,86 @@ await goto('/compress-pdf');
   });
   check('drag-drop PDF tool: wrong format clear error', /not a PDF/.test(err), err);
 }
+
+
+// --- audit fixes (20 Dec) ---
+{
+  const home = await (await fetch(base + '/')).text();
+  const footLinks = (home.match(/foot-col[\s\S]*?foot-bottom/)?.[0].match(/href="\//g) ?? []).length;
+  check('footer lists all tools (34+)', footLinks >= 34, `links=${footLinks}`);
+  await goto('/');
+  await page.locator('input[aria-label="Search tools"]').fill('background');
+  await page.waitForTimeout(400);
+  const tiles = await page.locator('.ttile').allTextContents();
+  check('search "background" does not return Signature', !tiles.some(t => t.includes('Signature')), tiles.join('|').slice(0, 100));
+  await page.locator('input[aria-label="Search tools"]').fill('');
+  await page.evaluate(() => localStorage.clear());
+  await goto('/');
+  await upload(`${T}/photo.jpg`);
+  await page.waitForTimeout(600);
+  check('hero custom fields collapsed until Custom size chip',
+    await page.locator('input[aria-label="Custom width in pixels"]').count() === 0);
+  await clickBtn('Custom size');
+  check('hero custom fields open on chip',
+    await page.locator('input[aria-label="Custom width in pixels"]').count() === 1);
+}
+await goto('/qr-code-generator');
+{
+  const val = await page.locator('textarea[aria-label="QR text or link"]').inputValue();
+  const dlDisabled = await page.getByRole('button', { name: 'Download QR PNG' }).isDisabled();
+  const customVisible = await page.locator('input[aria-label="Custom QR size in pixels"]').count();
+  check('QR empty field, download disabled, preset-or-custom size', val === '' && dlDisabled && customVisible === 0,
+    `val="${val}" disabled=${dlDisabled} custom=${customVisible}`);
+}
+await goto('/compress-image-to-100kb'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(600);
+check('exact-KB dimension-shrink warning before run',
+  (await page.evaluate(() => document.body.innerText)).includes("pixel size may also shrink"));
+await goto('/image-compressor');
+await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`]);
+await page.waitForFunction(() => document.body.innerText.includes('estimate, exact sizes'), null, { timeout: 15000 }).catch(() => {});
+check('compressor shows estimated size before compressing',
+  (await page.evaluate(() => document.body.innerText)).includes('estimate'));
+await goto('/blur-image'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(800);
+check('blur default preview is original + select area first',
+  (await page.evaluate(() => document.body.innerText)).includes('nothing hidden yet'));
+await goto('/dpi-converter');
+{
+  const ys = await page.evaluate(() => ({
+    drop: document.querySelector('.drop')?.getBoundingClientRect().top + window.scrollY,
+    table: document.querySelector('.spectable')?.getBoundingClientRect().top + window.scrollY,
+  }));
+  check('DPI upload above calculator table', ys.drop < ys.table, JSON.stringify(ys));
+}
+await goto('/passport-size-photo-maker'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(600);
+check('passport KB limit option beside presets',
+  await page.locator('input[aria-label="Passport max size in KB"]').count() === 1);
+await goto('/social-media-image-size'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(600);
+check('social sizes current (FB cover 851x315, IG tall 1080x1440)',
+  (await page.evaluate(() => document.body.innerText)).includes('Facebook cover 851×315'));
+await goto('/add-text-to-photo'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(600);
+await page.locator('.controls input[type=text]').fill('');
+check('add-text empty text disables button',
+  await page.getByRole('button', { name: 'Type text first' }).isDisabled());
+await goto('/heic-to-jpg');
+await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`]);
+await page.waitForTimeout(1000);
+check('HEIC tool notes JPG input needs no converting',
+  (await page.evaluate(() => document.body.innerText)).includes('already JPG'));
+await goto('/image-to-pdf');
+await page.setInputFiles('input[type=file]', [`${T}/photo.jpg`]);
+await page.waitForTimeout(1000);
+check('image-to-PDF margin + first page preview',
+  (await page.evaluate(() => document.body.innerText)).includes('First page preview'));
+await goto('/favicon-generator'); await upload(`${T}/photo.jpg`); await page.waitForTimeout(800);
+check('favicon square-crop sliders present',
+  (await page.evaluate(() => document.body.innerText)).includes('Square crop'));
+await goto('/job-photo-and-signature');
+check('kit Make both bar sticky', await page.evaluate(() =>
+  getComputedStyle(document.querySelector('.bothbox')).position === 'sticky'));
+await mobile.goto(base + '/', { waitUntil: 'networkidle' });
+check('Ctrl+V hint hidden on touch/mobile', await mobile.evaluate(() =>
+  getComputedStyle(document.querySelector('.paste-hint')).display === 'none'));
+await page.screenshot({ path: join(root, 'screenshots/audit-fixes-kit.png') });
 
 console.log('screenshots written');
 

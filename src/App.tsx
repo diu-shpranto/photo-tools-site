@@ -639,7 +639,7 @@ export const PAGES: PageDef[] = [
     title: `Compress PDF Online Free — Shrink PDF Size, No Upload | ${BRAND}`,
     description: 'Compress a PDF to a smaller file size for email and form uploads, free and unlimited. Runs in your browser — your PDF stays on your phone. Best for scanned documents.',
     render: () => (
-      <ToolPage spec="Smaller PDF · 3 strengths · Photo stays on your phone"
+      <ToolPage spec="Smaller PDF · 3 strengths · File stays on your phone"
         title={<>Compress <span className="hl">PDF</span></>}
         lede="Form says the PDF must be under 2MB and yours is 18MB? Pick a strength, drop the file, download a lighter PDF — made on your phone, never uploaded."
         faq={[['How does it shrink the PDF?', 'Each page is re-rendered as a JPEG image at the resolution you pick (100, 150 or 200 DPI) and the PDF is rebuilt at the same page size. Scanned and photo PDFs usually shrink a lot; a PDF that is already lean may barely change, and the page will tell you honestly if so.'],
@@ -657,7 +657,7 @@ export const PAGES: PageDef[] = [
     title: `Merge PDF Online Free — Combine PDFs, No Upload | ${BRAND}`,
     description: 'Combine two or more PDFs into one file, in the order you choose. Free, unlimited, in your browser — your PDFs never upload and text stays text.',
     render: () => (
-      <ToolPage spec="Combine PDFs · Your order · Photo stays on your phone"
+      <ToolPage spec="Combine PDFs · Your order · Files stay on your phone"
         title={<>Merge <span className="hl">PDF</span></>}
         lede="Certificate, transcript, NID copy — three PDFs, one upload slot. Merge them into a single file in exactly your order, on your phone. Need page-level control? Reorder individual pages with thumbnails before merging."
         faq={[['Is quality lost when merging?', 'No. Pages are copied across exactly as they are — text stays selectable, images keep their quality. Only the container changes.'],
@@ -676,7 +676,7 @@ export const PAGES: PageDef[] = [
     title: `Split PDF Online Free — Extract Pages, No Upload | ${BRAND}`,
     description: 'Split a PDF by page ranges: extract pages into one PDF, separate PDFs in a ZIP, or every page on its own. Free, in your browser — your PDF stays on your phone.',
     render: () => (
-      <ToolPage spec="Page ranges · ZIP option · Photo stays on your phone"
+      <ToolPage spec="Page ranges · ZIP option · File stays on your phone"
         title={<>Split <span className="hl">PDF</span></>}
         lede="The form wants page 2 only, or the certificate pages without the rest? Type the pages, take them out — text and quality kept exactly, on your phone."
         faq={[['How do I write page ranges?', 'Commas and dashes: 1-3, 5 means pages 1, 2, 3 and 5. Extract them together as one PDF, or each range as its own file in a ZIP.'],
