@@ -643,13 +643,13 @@ for (const path of ['/compress-pdf', '/merge-pdf', '/bn', '/bn/job-photo-resizer
     && home.includes('Search tools') && home.includes('stays on your phone')
     && home.includes('Free Online Photo &amp; Image Tools')
     && home.includes('Common questions') && home.includes('Common sizes:'));
-  check('footer minimal centered: popular tools row + privacy/about/language + copy',
-    home.includes('foot-min') && home.includes('foot-popular')
+  check('footer dark green columns: categories + privacy/about/language + copy',
+    home.includes('foot-dark') && home.includes('foot-col')
     && home.includes('href="/job-photo-resizer"') && home.includes('href="/signature-resizer"')
-    && home.includes('href="/compress-image-to-100kb"') && home.includes('href="/passport-size-photo-maker"')
+    && home.includes('href="/passport-size-photo-maker"')
     && home.includes('href="/image-compressor"') && home.includes('href="/privacy"')
     && home.includes('href="/about"') && home.includes('বাংলা')
-    && home.includes('© 2026') && home.includes('XolveKart') && !home.includes('foot-col'));
+    && home.includes('© 2026') && home.includes('XolveKart'));
   check('batch + 200/500KB pages in sitemap',
     sitemap.includes('/batch-image-resizer') && sitemap.includes('/compress-image-to-200kb')
     && sitemap.includes('/compress-image-to-500kb'));
@@ -2055,23 +2055,24 @@ await clickBtn('Make PDF'); await page.waitForTimeout(800);
     mb ? `${mb[1]}x${mb[2]}pt` : 'no MediaBox');
 }
 
-// footer minimal centered on mobile + screenshot
+// footer dark green columns on mobile + screenshot
 await mobile.goto(base + '/', { waitUntil: 'networkidle' });
 await mobile.evaluate(() => document.querySelector('footer')?.scrollIntoView());
 await mobile.waitForTimeout(400);
 {
   const foot = await mobile.evaluate(() => {
-    const f = document.querySelector('footer.foot-min');
+    const f = document.querySelector('footer.foot-dark');
     const links = f ? [...f.querySelectorAll('a')].map(a => a.getAttribute('href')) : [];
     return {
       present: !!f,
-      centered: f ? getComputedStyle(f).textAlign === 'center' : false,
+      centered: f ? getComputedStyle(f).backgroundColor === 'rgb(12, 70, 54)'
+        && f.querySelectorAll('.foot-col').length === 4 : false,
       links,
       copy: f?.querySelector('.foot-copy')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
       overflow: document.documentElement.scrollWidth > 390,
     };
   });
-  check('footer minimal centered mobile, popular links, no overflow',
+  check('footer dark green columns mobile, category links, no overflow',
     foot.present && foot.centered && !foot.overflow
     && foot.links.includes('/job-photo-resizer') && foot.links.includes('/privacy')
     && foot.links.includes('/about') && foot.copy.includes('PhotoResizeX by XolveKart'),

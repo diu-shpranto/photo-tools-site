@@ -244,24 +244,32 @@ export function Layout({ children, path = '/' }: { children: React.ReactNode; pa
     )}
     </header>
     <main className="wrap"><Breadcrumb path={path} />{children}</main>
-    <footer className="foot-min"><div className="wrap">
-      <Logo />
-      <p className="foot-tag">Free photo tools. Your photo stays on your phone.</p>
-      <nav className="foot-popular" aria-label="Popular tools">
-        <a href="/job-photo-resizer">Job Photo</a>
-        <a href="/signature-resizer">Signature</a>
-        <a href="/compress-image-to-100kb">Under 100KB</a>
-        <a href="/passport-size-photo-maker">Passport</a>
-        <a href="/image-compressor">Compressor</a>
-        <a href="/#categories">PDF Tools</a>
-        <a href="/#tools">All Tools</a>
-      </nav>
-      <div className="foot-meta">
-        <a href="/privacy">Privacy</a>
-        <a href="/about">About</a>
-        <LanguageSwitcher path={path} />
+    <footer className="foot-dark"><div className="wrap">
+      <div className="foot-cols">
+        <div className="foot-brand">
+          <Logo />
+          <p>Free photo and image tools. Your photo stays on your phone — nothing is uploaded.</p>
+        </div>
+        {CATEGORIES.slice(0, 4).map(cat => (
+          <nav key={cat.id} className="foot-col" aria-label={cat.label}>
+            <h2>{cat.label}</h2>
+            <ul>
+              {cat.tools.slice(0, 4).map(t => (
+                <li key={t.href}><a href={t.href}>{t.name}</a></li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
-      <p className="foot-copy">© 2026 {BRAND} by <a href="https://xolvekart.netlify.app"><b>XolveKart</b></a></p>
+      <div className="foot-bottom">
+        <p className="foot-copy">© 2026 {BRAND} by <a href="https://xolvekart.netlify.app"><b>XolveKart</b></a></p>
+        <div className="foot-meta">
+          <a href="/#tools">All Tools</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/about">About</a>
+          <LanguageSwitcher path={path} />
+        </div>
+      </div>
     </div></footer>
   </>);
 }
