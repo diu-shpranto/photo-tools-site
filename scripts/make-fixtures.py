@@ -92,3 +92,29 @@ sd.ellipse([75, 45, 225, 195], fill=(235, 190, 150))
 sd.rectangle([45, 195, 255, 300], fill=(25, 60, 90))
 small.save('/tmp/pt-test/small-300.jpg', quality=92)
 print('small fixture done')
+# Image upscaler zoom preview: detailed centre (sign + windows) so the
+# before/after edge difference is measurable, not flat colour.
+det = Image.new('RGB', (640, 480), (135, 190, 225))
+dd = ImageDraw.Draw(det)
+for x in range(0, 640, 64):
+    dd.line([(x, 0), (x - 80, 480)], fill=(105, 165, 205), width=3)
+for bx, by, bw, bh, c in [(30, 150, 180, 330, (190, 105, 70)),
+                          (225, 90, 210, 390, (225, 190, 130)),
+                          (450, 170, 170, 310, (120, 150, 170))]:
+    dd.rectangle([bx, by, bx + bw, by + bh], fill=c, outline=(70, 60, 55), width=3)
+    for yy in range(by + 25, by + bh - 35, 48):
+        for xx in range(bx + 18, bx + bw - 35, 42):
+            dd.rectangle([xx, yy, xx + 24, yy + 30], fill=(45, 75, 105),
+                         outline=(245, 240, 220), width=2)
+            dd.line([(xx, yy + 15), (xx + 24, yy + 15)], fill=(245, 240, 220), width=1)
+bold34 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 34)
+reg22 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 22)
+dd.rectangle([205, 205, 435, 285], fill=(250, 248, 238), outline=(15, 92, 70), width=4)
+dd.text((222, 218), 'PHOTO 2x', fill=(15, 92, 70), font=bold34)
+dd.text((224, 256), 'sharp edges', fill=(35, 35, 35), font=reg22)
+for cx, cy, r in [(95, 390, 55), (150, 420, 42), (540, 405, 58), (585, 440, 40)]:
+    dd.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(35, 125, 70), outline=(20, 85, 45), width=3)
+    for a in range(-r, r, 14):
+        dd.line([(cx + a, cy - r + 8), (cx - a // 2, cy + r - 8)], fill=(70, 165, 90), width=2)
+det.save('/tmp/pt-test/upscaler-detail.jpg', quality=92)
+print('upscaler detail fixture done')

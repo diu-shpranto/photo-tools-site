@@ -233,9 +233,71 @@ export function drawStretch(ctx: CanvasRenderingContext2D, img: Drawable, w: num
 }
 
 /**
- * High-quality upscale: grow in ≤1.5× steps with smoothing on, then a
- * mild sharpen. One big drawImage jump is softer. This makes more
- * pixels, not more detail — a soft photo stays soft, just bigger.
+ * Edge enhancement for upscaled output: a real unsharp mask (fine blur,
+ * amount ~0.9) plus a gentler wide-radius clarity pass and a touch of
+ * contrast/saturation. The old 3×3 sharpen at 0.15 was invisible — and
+ * skipped entirely above 16 MP, which is exactly a 2× phone photo.
+ * Corrections are capped and tiny details are soft-thresholded so edges
+ * get crisper without halos or amplified JPEG noise. This is still not
+ * AI: it strengthens edges that exist, it cannot invent detail.
+ * Processed in horizontal strips so a 32 MP output never needs several
+ * full-size pixel buffers at once on a phone.
+ */
+export function enhanceUpscaledCanvas(canvas: HTMLCanvasElement, scale = 2) {
+  const { width: w, height: h } = canvas;
+  if (w < 8 || h < 8) return;
+  const ctx = canvas.getContext('2d')!;
+  // Blurred copies via downscale→upscale (fast, works everywhere).
+  const blurred = (divisor: number) => {
+    const [small, sctx] = makeCanvas(Math.max(1, Math.round(w / divisor)), Math.max(1, Math.round(h / divisor)));
+    sctx.drawImage(canvas, 0, 0, small.width, small.height);
+    return small;
+  };
+  const fineSmall = blurred(2);    // unsharp reference
+  const claritySmall = blurred(8); // local-contrast reference
+  const detailAmount = scale >= 3 ? 0.95 : 0.9;
+  const clarityAmount = 0.24;
+  const cap = 32;
+  const stripH = Math.max(64, Math.min(512, Math.round(4_000_000 / w)));
+  for (let y0 = 0; y0 < h; y0 += stripH) {
+    const sh = Math.min(stripH, h - y0);
+    const strip = (small: HTMLCanvasElement) => {
+      const [c, cctx] = makeCanvas(w, sh);
+      cctx.drawImage(small,
+        0, y0 * small.height / h, small.width, sh * small.height / h,
+        0, 0, w, sh);
+      return cctx.getImageData(0, 0, w, sh).data;
+    };
+    const img = ctx.getImageData(0, y0, w, sh);
+    const d = img.data;
+    const fine = strip(fineSmall);
+    const clarity = strip(claritySmall);
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 250) continue; // leave transparency edges alone
+      let r = 0, g = 0, b = 0;
+      for (let ch = 0; ch < 3; ch++) {
+        const v = d[i + ch];
+        let detail = v - fine[i + ch];
+        if (Math.abs(detail) < 3) detail *= Math.abs(detail) / 3;
+        let corr = detail * detailAmount + (v - clarity[i + ch]) * clarityAmount;
+        corr = Math.max(-cap, Math.min(cap, corr));
+        const out = (v + corr - 128) * 1.03 + 128; // slight contrast
+        if (ch === 0) r = out; else if (ch === 1) g = out; else b = out;
+      }
+      const gray = (r + g + b) / 3; // slight saturation
+      d[i] = gray + (r - gray) * 1.025;
+      d[i + 1] = gray + (g - gray) * 1.025;
+      d[i + 2] = gray + (b - gray) * 1.025;
+    }
+    ctx.putImageData(img, 0, y0);
+  }
+}
+
+/**
+ * High-quality upscale: grow in ≤1.5× steps with smoothing on, then
+ * edge enhancement (unsharp + clarity). One big drawImage jump is
+ * softer. This makes more pixels, not more detail — a soft photo
+ * stays soft, just bigger, with crisper existing edges.
  */
 export function upscaleCanvas(img: ImageBitmap, w: number, h: number): HTMLCanvasElement {
   let cur: Drawable = img;
@@ -254,8 +316,7 @@ export function upscaleCanvas(img: ImageBitmap, w: number, h: number): HTMLCanva
   octx.imageSmoothingEnabled = true;
   octx.imageSmoothingQuality = 'high';
   octx.drawImage(cur, 0, 0, cw, ch, 0, 0, w, h);
-  // Mild sharpen; skip very large outputs (slow, little gain).
-  if (w * h <= 16_000_000) sharpenCanvas(out, 0.15);
+  enhanceUpscaledCanvas(out, Math.max(w / img.width, h / img.height));
   return out;
 }
 

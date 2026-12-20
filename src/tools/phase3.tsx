@@ -828,10 +828,13 @@ export function ImageUpscaler() {
         ? 'That is too big for a phone browser. Pick a smaller size (max 8000 px each side).'
         : '';
 
-  // Live before/after preview: a zoomed centre crop, original vs the
-  // upscaled crop at the same display size, so the change is visible.
-  // Rendered small (640px wide) and debounced; the download below is
-  // still the full-size output. Re-renders when scale/format changes.
+  // Live before/after preview: a tightly zoomed centre crop, original
+  // vs the upscaled+enhanced crop at the same display size. The crop is
+  // only ~120–170 original px wide, so on a phone (~330 CSS px wide
+  // preview) it shows at roughly 200–270% — at the old 480px crop the
+  // preview was actually a downscale and no difference could be seen.
+  // Rendered at 680px wide and debounced; the download below is still
+  // the full-size output. Re-renders when scale/format changes.
   useEffect(() => {
     if (!photo) { setLive(null); return; }
     if (err || outW <= 0) return; // keep last good preview; error shows below
@@ -839,15 +842,16 @@ export function ImageUpscaler() {
     const timer = setTimeout(async () => {
       try {
         const factor = outW / photo.width;
-        // Centre crop, 4:3, at most 480 original px wide.
-        let cw = Math.min(photo.width, Math.round(photo.height * 4 / 3), 480);
+        // Centre crop, 4:3, 120–170 original px wide (tighter at 3×/4×).
+        const targetCropW = Math.round(Math.min(170, Math.max(120, 340 / factor)));
+        let cw = Math.min(photo.width, Math.round(photo.height * 4 / 3), targetCropW);
         let ch = Math.round(cw * 3 / 4);
         if (ch > photo.height) { ch = photo.height; cw = Math.round(ch * 4 / 3); }
         cw = Math.max(1, cw); ch = Math.max(1, ch);
         const sx = Math.round((photo.width - cw) / 2);
         const sy = Math.round((photo.height - ch) / 2);
         const crop = await createImageBitmap(photo.bitmap, sx, sy, cw, ch);
-        const DW = 640, DH = Math.max(1, Math.round(DW * ch / cw));
+        const DW = 680, DH = Math.max(1, Math.round(DW * ch / cw));
         const [beforeC, beforeCtx] = makeCanvas(DW, DH);
         beforeCtx.imageSmoothingEnabled = true;
         beforeCtx.imageSmoothingQuality = 'high';
@@ -915,10 +919,14 @@ export function ImageUpscaler() {
                 onChange={e => setSplit(+e.target.value)} />
             </div>
             <div className="meta">
-              Live preview — zoomed centre part, same display size. Drag the line to compare.<br />
+              <strong>Zoomed view</strong> — the centre part shown big (about 200% on a
+              phone), same display size both sides. Drag the line to compare the edges.<br />
               Before <strong>{photo.width}×{photo.height} px</strong> ({fmtKB(photo.size)})
               {' → '}After <strong>{live.outW}×{live.outH} px</strong> {live.format.toUpperCase()}.
               Download is the full size.
+              {Math.max(photo.width, photo.height) >= 1600 && (<><br />
+                Your photo is already large, so the visible difference will be small —
+                the main gain is the bigger size with crisper edges.</>)}
             </div>
           </div>
         )}
@@ -947,8 +955,9 @@ export function ImageUpscaler() {
           <button className="btn" disabled={working || !!err} onClick={run}>
             {working ? 'Working…' : `Make it ${outW}×${outH}`}
           </button>
-          <p className="note">Honest note: this makes the photo bigger, it is not AI.
-            New detail cannot be created — a soft or blurry photo stays soft, just bigger.
+          <p className="note">Honest note: this makes the photo bigger and sharpens the
+            edges that are already there — it is not AI. New detail cannot be created,
+            so a soft or blurry photo stays soft, just bigger with crisper edges.
             It helps when a form or print shop asks for a bigger size.</p>
         </div>
       </>)}

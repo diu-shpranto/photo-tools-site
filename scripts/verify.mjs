@@ -1773,14 +1773,43 @@ await page.waitForTimeout(600);
   // restore 2x JPG for the exact-size download check below
   await clickBtn('2× bigger'); await clickBtn('JPG'); await page.waitForTimeout(900);
 }
-// mobile screenshot of the live preview
+// mobile zoomed before/after: detailed fixture, sharpness must measurably rise
 await mobile.goto(base + '/image-upscaler', { waitUntil: 'networkidle' });
-await mobile.setInputFiles('input[type=file]', `${T}/photo.jpg`);
+await mobile.setInputFiles('input[type=file]', `${T}/upscaler-detail.jpg`);
 await mobile.waitForSelector('.ba-live .ba-img', { timeout: 5000 }).catch(() => {});
 await mobile.waitForTimeout(900);
+{
+  const sharp = await mobile.evaluate(async () => {
+    const imgs = [...document.querySelectorAll('.ba-live .ba-img')];
+    const lapVar = async (src) => {
+      const img = new Image(); img.src = src; await img.decode();
+      const c = document.createElement('canvas'); c.width = 340; c.height = 255;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, 340, 255);
+      const d = x.getImageData(0, 0, 340, 255).data;
+      const g = new Float64Array(340 * 255);
+      for (let i = 0; i < g.length; i++)
+        g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+      let mean = 0, n = 0; const laps = [];
+      for (let yy = 1; yy < 254; yy++) for (let xx = 1; xx < 339; xx++) {
+        const i = yy * 340 + xx;
+        const l = -4 * g[i] + g[i - 340] + g[i + 340] + g[i - 1] + g[i + 1];
+        laps.push(l); mean += l; n++;
+      }
+      mean /= n;
+      return laps.reduce((s, l) => s + (l - mean) ** 2, 0) / n;
+    };
+    return {
+      after: await lapVar(imgs[0].src), before: await lapVar(imgs[1].src),
+      caption: document.querySelector('.ba-live .meta')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+    };
+  });
+  check('Image Upscaler: zoomed preview after is measurably sharper (Laplacian)',
+    sharp.caption.includes('Zoomed view') && sharp.after > sharp.before * 1.2,
+    `before=${sharp.before.toFixed(1)} after=${sharp.after.toFixed(1)} ratio=${(sharp.after / sharp.before).toFixed(2)}`);
+}
 await mobile.evaluate(() => document.querySelector('.ba-live')?.scrollIntoView({ block: 'center' }));
 await mobile.waitForTimeout(300);
-await mobile.screenshot({ path: join(root, 'screenshots/upscaler-preview-mobile.png') });
+await mobile.screenshot({ path: join(root, 'screenshots/upscaler-zoom-mobile.png') });
 await clickBtn('Make it 600×600'); await page.waitForTimeout(1200);
 {
   const { bytes } = await downloadAfter(() => clickBtn('Download'));
